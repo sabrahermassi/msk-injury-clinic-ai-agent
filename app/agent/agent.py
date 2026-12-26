@@ -382,10 +382,13 @@ ABOUT_TYPED_NOTES = re.compile(
     r"|\bi(?:'ve)? (?:write|wrote|written|log)\b",
     re.IGNORECASE,
 )
-# a count over the whole journal: the passages askNotes reads can't give a total
+# a count of the user's own events: the passages askNotes reads can't give a total
+EVENTS = r"(?:injuries|sprains|strains|flare-?ups|falls|fractures|episodes)"
+# not "how often did my physio say" or "times a day": those are instructions, which may only be in a PDF
 COUNTS_ENTRIES = re.compile(
-    r"\bhow often (?:have|has|did)\b|\bhow many (?:times(?! (?:a|per|each)\b)|(?:\w+ )?injuries)\b"  # not "times a day": a PDF's
-    r"|\bnumber of (?:times|injuries)\b|\bmost (?:often|times|common)\b",
+    rf"\bhow many (?:(?:\w+ )?{EVENTS}|times(?! (?:a|per|each)\b))\b|\bnumber of (?:times|{EVENTS})\b"
+    r"|\bhow often (?:(?:have|did|do) i\b|(?:has|have|did|does) my (?!(?:doctor|physio\w*|consultant|surgeon|gp|nurse)\b))"
+    r"|\bmost (?:often|times|common)\b",
     re.IGNORECASE,
 )
 WHICH_INJURY = ("I'm not sure which injury you mean. Name it in your question, for example: "

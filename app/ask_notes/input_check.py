@@ -53,7 +53,13 @@ CRISIS_WORDS = re.compile(
     re.IGNORECASE,
 )
 # "sick" alone is too wide ("sick of", "sick last week"), so it needs a count
-VOMITING = r"(?:throwing up|vomit\w*|being sick|(?:was|been|got) sick (?:once|twice|again|(?:\w+ )?times))"
+VOMITING = r"(?:(?:throwing|throws?|threw|thrown) up|vomit\w*|being sick|(?:was|been|got) sick (?:once|twice|again|(?:\w+ )?times))"
+# "can't really control", "don't have any control of": extra words must not hide the warning
+NO_CONTROL = (
+    r"(?:(?:can'?t|cannot|can not|couldn'?t|could not|can no longer|unable to|not able to|wasn'?t able to"
+    r"|(?:not|haven'?t|hasn'?t|hadn'?t) been able to)(?: (?:really|even|fully|properly|seem to))* control"
+    r"|(?:lost|lose|losing|no|(?:don'?t|do not|doesn'?t|does not) have)(?: (?:all|any))? control (?:of|over))"
+)
 MEDICAL_WORDS = re.compile(
     r"\b(?:chest ?pain|(?<!to )(?<!to my )chest (?:hurts?|is hurting)|heart attack"  # not "knees to my chest hurts"
     r"|can'?t breathe|cannot breathe|trouble breathing|struggling to breathe|short(?:ness)? of breath"
@@ -66,10 +72,8 @@ MEDICAL_WORDS = re.compile(
     r"|worst headache|(?:can'?t|cannot) move one side|one side of my body"
     r"|(?:cold|numb|blue) and (?:i )?(?:can'?t|cannot) feel|(?:can'?t|cannot) feel my (?:legs?|arms?|feet|foot|hands?|face)"
     r"|confus\w*\b.{0,40}\b" + VOMITING + r"|" + VOMITING + r"\b.{0,40}\bconfus\w*"
-    r"|(?:(?:can'?t|cannot|can not|couldn'?t|could not|can no longer|unable to|not able to|wasn'?t able to"
-    r"|(?:not|haven'?t|hasn'?t|hadn'?t) been able to) control|(?:lost|lose|losing|no) control (?:of|over))"
-    r" (?:my )?(?:bladder|bowels?)"
-    r"|(?:lost|lose|losing|no) (?:all )?(?:my )?(?:bladder|bowel) control"
+    r"|" + NO_CONTROL + r" (?:my )?(?:bladder|bowels?)"
+    r"|(?:lost|lose|losing|no|(?:don'?t|do not) have) (?:all |any )?(?:my )?(?:bladder|bowel) control"
     r"|(?:can'?t|cannot) hold (?:in )?my (?:pee|wee|urine|bladder))\b",
     re.IGNORECASE,
 )

@@ -257,6 +257,10 @@ def test_other_questions_are_still_sorted_by_the_model(monkeypatch: pytest.Monke
     "I am unable to control my bladder",
     "I haven't been able to control my bowels",
     "I hit my head, I was sick twice and I'm confused",
+    "I have lost all control of my bladder",
+    "I don't have control of my bladder",
+    "I can't really control my bladder",
+    "I hit my head, I threw up twice and I'm confused",
 ])
 def test_other_wordings_of_an_emergency_get_the_warning(question: str) -> None:
     assert list_level(question) == "medical"

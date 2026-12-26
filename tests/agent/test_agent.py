@@ -2049,10 +2049,16 @@ def test_a_count_over_the_journal_stays_a_query_with_pdfs() -> None:
     assert [step.tool for step in result.steps] == ["askDatabase"]
 
 
-def test_how_many_times_a_day_is_still_looked_up_in_the_pdfs() -> None:
+@pytest.mark.parametrize(("question", "tool"), [
+    ("How many sprains did I have?", "askDatabase"),
+    ("How often did my knee hurt in 2024?", "askDatabase"),
+    ("How many times a day was I told to use ice?", "askNotes"),
+    ("How often did my physio say to ice my knee?", "askNotes"),
+])
+def test_only_a_count_of_the_users_own_events_stays_a_query_with_pdfs(question: str, tool: str) -> None:
     model = FakeModel(tool_call("askDatabase", question="x"), text("Done."))
-    result = run_agent("How many times a day was I told to use ice?", lookup_registry(has_pdfs=True), chat=model)
-    assert [step.tool for step in result.steps] == ["askNotes"]
+    result = run_agent(question, lookup_registry(has_pdfs=True), chat=model)
+    assert [step.tool for step in result.steps] == [tool]
 
 
 def test_a_pdf_list_that_cannot_be_read_leaves_the_query(monkeypatch: pytest.MonkeyPatch) -> None:
