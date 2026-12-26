@@ -1,7 +1,7 @@
 // Project 4.2, Medical PDFs: the shapes the TS API sends back, and the calls the Upload page makes.
 
 import { callApi } from "../call-api";
-import { failure } from "../server-message";
+import { failure, fixFailure } from "../server-message";
 
 export type DocType = "report" | "letter" | "lab_result";
 
@@ -70,9 +70,6 @@ export async function fetchDocuments(): Promise<SavedDocument[]> {
   return (await response.json()).documents;
 }
 
-// The API refused the fixes and says why (a value that is too long, for example): the text is for the user.
-export class FixRefused extends Error {}
-
 // All 8 fields are sent; null means unknown.
 export async function fixDocumentFields(id: number, fields: DocumentFields): Promise<SavedDocument> {
   const response = await callApi(`/api/documents/${id}/fields`, {
@@ -80,11 +77,7 @@ export async function fixDocumentFields(id: number, fields: DocumentFields): Pro
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(fields),
   });
-  if (!response.ok) {
-    if (response.status !== 400) throw await failure(response, "Saving the fixes failed");
-    const body: { error?: unknown } | null = await response.json().catch(() => null);
-    throw typeof body?.error === "string" ? new FixRefused(body.error) : new Error("Saving the fixes failed");
-  }
+  if (!response.ok) throw await fixFailure(response);
   return response.json();
 }
 

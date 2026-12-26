@@ -3,6 +3,7 @@
 import hashlib
 import logging
 from datetime import date
+from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
@@ -97,7 +98,9 @@ def ingest_note(text: str, embed_model: str, user_id: str) -> IngestResult:
 class Note(BaseModel):
     id: int
     text: str
+    injury: str | None
     body_part: str | None
+    cause: str | None
     severity: int | None
     note_date: date | None
 
@@ -106,12 +109,16 @@ def get_note(note_id: int, user_id: str) -> Note | None:
     """One saved note of this user, for showing a citation in its full note. None if it isn't theirs."""
     with connect(read_limits=True) as conn:
         row = conn.execute(
-            "SELECT id, text, body_part, severity, note_date FROM notes WHERE id = %s AND user_id = %s",
+            "SELECT id, text, injury, body_part, cause, severity, note_date FROM notes WHERE id = %s AND user_id = %s",
             (note_id, user_id),
         ).fetchone()
     if row is None:
         return None
-    return Note(id=row[0], text=row[1], body_part=row[2], severity=row[3], note_date=row[4])
+    return _note(row)
+
+
+def _note(row: tuple[Any, ...]) -> Note:
+    return Note(id=row[0], text=row[1], injury=row[2], body_part=row[3], cause=row[4], severity=row[5], note_date=row[6])
 
 
 def delete_note(note_id: int, user_id: str) -> bool:
@@ -130,7 +137,9 @@ def delete_note(note_id: int, user_id: str) -> bool:
 class NoteFields(BaseModel):
     """The fields a person can correct. None clears a field (unknown)."""
 
+    injury: str | None
     body_part: str | None
+    cause: str | None
     severity: int | None
     note_date: date | None
 
@@ -145,13 +154,13 @@ def fix_fields(note_id: int, fields: NoteFields, user_id: str) -> Note | None:
     with connect() as conn:
         audit.lock_user(conn, user_id)
         row = conn.execute(
-            "UPDATE notes SET body_part = %s, severity = %s, note_date = %s WHERE id = %s AND user_id = %s"
-            " RETURNING id, text, body_part, severity, note_date",
-            (fields.body_part, fields.severity, fields.note_date, note_id, user_id),
+            "UPDATE notes SET injury = %s, body_part = %s, cause = %s, severity = %s, note_date = %s"
+            " WHERE id = %s AND user_id = %s RETURNING id, text, injury, body_part, cause, severity, note_date",
+            (fields.injury, fields.body_part, fields.cause, fields.severity, fields.note_date, note_id, user_id),
         ).fetchone()
         if row is not None:
             audit.record(conn, "fields_corrected", user_id, note_id)
     if row is None:
         return None
     logger.info("note %s fields corrected", note_id)  # the id only: fields can be health data too
-    return Note(id=row[0], text=row[1], body_part=row[2], severity=row[3], note_date=row[4])
+    return _note(row)

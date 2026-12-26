@@ -181,7 +181,7 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 
 **Request:** `id` in the path, a whole number of at least 1.
 
-**Success:** `200`, `{"id": 42, "text": "...", "body_part": "left knee", "severity": 4, "note_date": "2022-04-03"}`. The three fields can be null.
+**Success:** `200`, `{"id": 42, "text": "...", "injury": "sprain", "body_part": "left knee", "cause": "running", "severity": 4, "note_date": "2022-04-03"}`. The five fields can be null. The notes in `POST /api/journal` carry the same fields.
 
 **Errors**
 
@@ -194,21 +194,26 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 
 ### `PUT /api/notes/:id/fields`
 
-**Request:** all three fields are required, and null means unknown (a missing field would clear it, so leaving one out is an error).
+**Request:** all five fields are required, and null means unknown (a missing field would clear it, so leaving one out is an error).
 
 | Field | Type | Rules |
 | --- | --- | --- |
-| `body_part` | string or null | Up to 100 characters, no NUL. Only spaces counts as null. |
+| `injury` | string or null | No NUL. Only spaces counts as null. A changed value is up to 200 characters. |
+| `body_part` | string or null | No NUL. Only spaces counts as null. A changed value is up to 100 characters. |
+| `cause` | string or null | No NUL. Only spaces counts as null. A changed value is up to 200 characters. |
 | `severity` | number or null | A whole number from 1 to 10. |
 | `note_date` | string or null | A real date as `YYYY-MM-DD` (`2026-02-30` is refused). |
 
-**Success:** `200`, the corrected note, in the same shape as `GET /api/notes/:id`.
+**Success:** `200`, the corrected note, in the same shape as `GET /api/notes/:id`. The chats forget their memory, so the agent does not repeat an old value.
+
+The length limits are checked in Python only: a longer value the model saved may stay while another field is corrected. Python refuses a new one with `422` and `{"detail": {"code": "too_long", "message": "..."}}`, and the TS API passes the message on as a `400`.
 
 **Errors**
 
 | Status | Body | When |
 | --- | --- | --- |
 | `400` | `{"error": "Invalid note id or fields."}` | The id or the body fails the schema. |
+| `400` | `{"error": "The cause is longer than 200 characters. Shorten it."}` | A changed `injury`, `body_part` or `cause` is over its limit. |
 | `404` | `{"error": "Note not found."}` | No such note for this user. |
 | `503` | `{"error": "..."}`, Python's message | The database can't be reached. |
 | `502` | `{"error": "The notes service is not available."}` | Python failed or can't be reached. |

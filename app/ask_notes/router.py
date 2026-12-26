@@ -38,19 +38,26 @@ class NoteRequest(StrictRequest):
 
 
 class NoteFieldsRequest(StrictRequest):
-    """The corrected fields. All three are required (a missing one would clear it); null means unknown."""
+    """The corrected fields. All five are required (a missing one would clear it); null means unknown."""
 
-    body_part: str | None = Field(max_length=100)
+    # No length limit here: a longer value the model saved must not block an edit of another field. The route checks
+    # NOTE_FIELD_LIMITS on a value that changes. The body is capped as a whole (1 MB).
+    injury: str | None
+    body_part: str | None
+    cause: str | None
     severity: int | None = Field(ge=1, le=10)
     note_date: date | None
 
-    @field_validator("body_part")
+    @field_validator("injury", "body_part", "cause")
     @classmethod
-    def clean_body_part(cls, body_part: str | None) -> str | None:
-        if body_part is None:
+    def clean(cls, text: str | None) -> str | None:
+        if text is None:
             return None
-        reject_nul(body_part)
-        return body_part.strip() or None  # only spaces = unknown
+        reject_nul(text)
+        return text.strip() or None  # only spaces = unknown
+
+
+NOTE_FIELD_LIMITS = {"injury": 200, "body_part": 100, "cause": 200}
 
 
 @router.post("/notes")
@@ -69,11 +76,21 @@ def get_note_endpoint(note_id: int, user: CurrentUser) -> Note:
 
 
 @router.put("/notes/{note_id}/fields")
-def fix_fields_endpoint(note_id: int, request: NoteFieldsRequest, user: CurrentUser) -> Note:
-    """Correct a note's extracted fields (New entry: confirm or fix after saving). 404 if it isn't yours."""
-    note = fix_fields(note_id, NoteFields(**request.model_dump()), user.id)
+def fix_fields_endpoint(note_id: int, body: NoteFieldsRequest, request: Request, user: CurrentUser) -> Note:
+    """Correct a note's extracted fields. 404 if it isn't yours. A value longer than its limit is refused unless it is
+    the value already saved; the answer is 422 with the code `too_long`."""
+    values = NoteFields(**body.model_dump())
+    stored = get_note(note_id, user.id)
+    if stored is None:
+        raise HTTPException(status_code=404, detail="Note not found.")
+    for name, limit in NOTE_FIELD_LIMITS.items():
+        new = getattr(values, name)
+        if new is not None and len(new) > limit and new != (getattr(stored, name) or "").strip():
+            raise HTTPException(status_code=422, detail={"code": "too_long", "message": f"The {name.replace('_', ' ')} is longer than {limit} characters. Shorten it."})
+    note = fix_fields(note_id, values, user.id)
     if note is None:
         raise HTTPException(status_code=404, detail="Note not found.")
+    request.app.state.forget_chats(user.id)  # or the agent could repeat the old value from an earlier answer
     return note
 
 

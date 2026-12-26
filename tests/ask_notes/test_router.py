@@ -46,30 +46,35 @@ def fixes(monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, NoteFields]]:
         received.append((note_id, fields))
         if note_id != 5:
             return None
-        return Note(id=5, text="knee pain", body_part=fields.body_part, severity=fields.severity, note_date=fields.note_date)
+        return Note(id=5, text="knee pain", **fields.model_dump())
 
     monkeypatch.setattr("app.ask_notes.router.fix_fields", fake)
+    monkeypatch.setattr("app.ask_notes.router.get_note", lambda note_id, user_id: STORED if note_id == 5 else None)
     return received
 
 
+# the cause is longer than the limit, as the model may save it
+STORED = Note(id=5, text="knee pain", injury=None, body_part="knee", cause="x" * 250, severity=3, note_date=None)
+
+
 def test_fixing_fields_returns_the_corrected_note(fixes: list[tuple[int, NoteFields]]) -> None:
-    body = {"body_part": " knee ", "severity": 3, "note_date": "2026-04-03"}
+    body = {**ALL, "injury": " sprain ", "body_part": " knee ", "cause": "running"}
     response = client.put("/notes/5/fields", json=body)
     assert response.status_code == 200
-    assert response.json() == {"id": 5, "text": "knee pain", "body_part": "knee", "severity": 3, "note_date": "2026-04-03"}
-    assert fixes == [(5, NoteFields(body_part="knee", severity=3, note_date=date(2026, 4, 3)))]
+    assert response.json() == {"id": 5, "text": "knee pain", **ALL, "injury": "sprain", "cause": "running"}
+    assert fixes == [(5, NoteFields(injury="sprain", body_part="knee", cause="running", severity=3, note_date=date(2026, 4, 3)))]
 
 
 def test_null_or_blank_clears_a_field(fixes: list[tuple[int, NoteFields]]) -> None:
-    client.put("/notes/5/fields", json={"body_part": "   ", "severity": None, "note_date": None})
-    assert fixes == [(5, NoteFields(body_part=None, severity=None, note_date=None))]
+    client.put("/notes/5/fields", json={"injury": "", "body_part": "   ", "cause": " ", "severity": None, "note_date": None})
+    assert fixes == [(5, NoteFields(injury=None, body_part=None, cause=None, severity=None, note_date=None))]
 
 
 def test_someone_elses_or_a_missing_note_is_404(fixes: list[tuple[int, NoteFields]]) -> None:
     assert client.put("/notes/6/fields", json=ALL).status_code == 404
 
 
-ALL = {"body_part": "knee", "severity": 3, "note_date": "2026-04-03"}
+ALL = {"injury": None, "body_part": "knee", "cause": None, "severity": 3, "note_date": "2026-04-03"}
 
 
 @pytest.mark.parametrize("body", [
@@ -79,15 +84,37 @@ ALL = {"body_part": "knee", "severity": 3, "note_date": "2026-04-03"}
     {**ALL, "note_date": "2026-02-30"},
     {**ALL, "note_date": "last spring"},
     {**ALL, "body_part": "knee\x00"},
-    {**ALL, "body_part": "x" * 101},
-    {**ALL, "injury": "sprain"},
-    {"body_part": "knee"},  # a missing key would clear that field: all three are required
-    {"body_part": "knee", "severity": 3},
+    {**ALL, "cause": "knee\x00"},
+    {**ALL, "side": "left"},
+    {"body_part": "knee"},  # a missing key would clear that field: all five are required
+    {"body_part": "knee", "severity": 3, "note_date": None},
     {},
 ])
 def test_bad_fields_are_rejected_before_the_database(body: dict[str, Any], fixes: list[tuple[int, NoteFields]]) -> None:
     assert client.put("/notes/5/fields", json=body).status_code == 422
     assert fixes == []
+
+
+@pytest.mark.parametrize("name, limit", [("injury", 200), ("body_part", 100), ("cause", 200)])
+def test_a_new_value_over_its_limit_is_refused(name: str, limit: int, fixes: list[tuple[int, NoteFields]]) -> None:
+    response = client.put("/notes/5/fields", json={**ALL, name: "y" * (limit + 1)})
+    assert response.status_code == 422 and response.json()["detail"]["code"] == "too_long"
+    assert response.json()["detail"]["message"] == f"The {name.replace('_', ' ')} is longer than {limit} characters. Shorten it."
+    assert fixes == []
+    assert client.put("/notes/5/fields", json={**ALL, name: "y" * limit}).status_code == 200
+
+
+def test_changing_only_the_date_keeps_a_saved_value_over_the_limit(fixes: list[tuple[int, NoteFields]]) -> None:
+    body = {**ALL, "cause": STORED.cause, "note_date": "2026-05-01"}
+    assert client.put("/notes/5/fields", json=body).status_code == 200
+    assert fixes[0][1].cause == STORED.cause
+
+
+def test_the_chats_forget_after_a_fix_and_not_after_a_404(fixes: list[tuple[int, NoteFields]], monkeypatch: pytest.MonkeyPatch) -> None:
+    forgotten: list[str] = []
+    monkeypatch.setattr(agent_router.conversations, "forget_memories", forgotten.append)
+    assert client.put("/notes/6/fields", json=ALL).status_code == 404 and forgotten == []
+    assert client.put("/notes/5/fields", json=ALL).status_code == 200 and forgotten == [TEST_USER]
 
 
 def test_the_chats_forget_after_a_delete_and_not_after_a_404(monkeypatch: pytest.MonkeyPatch) -> None:

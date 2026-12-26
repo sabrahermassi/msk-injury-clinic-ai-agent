@@ -49,6 +49,10 @@
   border-radius: var(--radius-card);
 }
 
+.confirm h3 {
+  margin: 0 0 4px;
+}
+
 .confirm p {
   margin: 0 0 4px;
 }

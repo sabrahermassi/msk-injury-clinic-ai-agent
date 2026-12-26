@@ -1,7 +1,7 @@
 import { DOCUMENT_UPLOAD_TIMEOUT_MS, READ_TIMEOUT_MS } from "../config.js";
 import { deleteInPython } from "../delete-route.js";
 import { callPython } from "../python.js";
-import { errorBody, failed } from "../python-errors.js";
+import { errorBody, failed, refuseTooLong } from "../python-errors.js";
 import {
   Document,
   DocumentList,
@@ -20,9 +20,6 @@ export class UploadRefused extends Error {
     super(`Python refused the upload: ${code}`);
   }
 }
-
-// Python refused a new field value because it is longer than the limit. The route passes the message on (a 400).
-export class FieldTooLong extends Error {}
 
 type DocumentFile = { bytes: Uint8Array } | { missing: "document" | "file" };
 
@@ -62,10 +59,7 @@ export const documentsClient: DocumentsClient = {
       signal: AbortSignal.timeout(READ_TIMEOUT_MS),
     });
     if (response.status === 404) return null;
-    if (response.status === 422) {
-      const body = (await errorBody(response.clone())) as { detail?: { code?: unknown; message?: unknown } } | null;
-      if (body?.detail?.code === "too_long" && typeof body.detail.message === "string") throw new FieldTooLong(body.detail.message);
-    }
+    await refuseTooLong(response);
     if (!response.ok) return failed(response, `/documents/${id}/fields`);
     return Document.parse(await response.json());
   },

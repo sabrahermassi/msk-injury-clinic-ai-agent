@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { readEvents, type AskNotesClient } from "../src/ask-notes/python-client.js";
 import type { NoteFieldsRequest, NoteRequest } from "../src/ask-notes/schemas.js";
+import { FieldTooLong } from "../src/python-errors.js";
 import { fromPage } from "./from-page.js";
 
-const NOTE = { id: 5, text: "Saw Dr. Lambert.", body_part: "ankle", severity: 4, note_date: "2026-04-06" };
+const NOTE = { id: 5, text: "Saw Dr. Lambert.", injury: null, body_part: "ankle", cause: null, severity: 4, note_date: "2026-04-06" };
 
 type Fake = AskNotesClient & { saved: NoteRequest[]; fixed: [number, NoteFieldsRequest][] };
 
@@ -31,7 +32,7 @@ function fakePython(): Fake {
   };
 }
 
-const FIXED = { body_part: "knee", severity: 3, note_date: "2026-04-03" };
+const FIXED = { injury: "sprain", body_part: "knee", cause: "running", severity: 3, note_date: "2026-04-03" };
 
 function app(python: AskNotesClient) {
   return createApp({ askNotes: python });
@@ -74,9 +75,19 @@ describe("Notes API", () => {
     const python = fakePython();
     const response = await fromPage(app(python)).put("/api/notes/5/fields").send(FIXED);
     expect(response.body).toEqual({ ...NOTE, ...FIXED });
-    const cleared = { body_part: null, severity: null, note_date: null };
+    const cleared = { injury: null, body_part: null, cause: null, severity: null, note_date: null };
     await fromPage(app(python)).put("/api/notes/5/fields").send(cleared);
     expect(python.fixed).toEqual([[5, FIXED], [5, cleared]]);
+  });
+
+  it("passes Python's too_long refusal on as a 400", async () => {
+    const python = fakePython();
+    python.fixFields = async () => {
+      throw new FieldTooLong("The cause is longer than 200 characters. Shorten it.");
+    };
+    const response = await fromPage(app(python)).put("/api/notes/5/fields").send(FIXED);
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "The cause is longer than 200 characters. Shorten it." });
   });
 
   it("returns 404 for a note that isn't yours", async () => {
@@ -88,10 +99,9 @@ describe("Notes API", () => {
     ["5", { ...FIXED, severity: 11 }],
     ["5", { ...FIXED, severity: 2.5 }],
     ["5", { ...FIXED, note_date: "2026-02-30" }],
-    ["5", { ...FIXED, body_part: "x".repeat(101) }],
     ["5", { ...FIXED, body_part: "knee\u0000" }],
-    ["5", { body_part: "knee" }], // all three fields are sent
-    ["5", { ...FIXED, injury: "sprain" }],
+    ["5", { body_part: "knee" }], // all five fields are sent
+    ["5", { ...FIXED, side: "left" }],
   ])("rejects note %s with %j with 400 and never calls Python", async (id, body) => {
     const python = fakePython();
     expect((await fromPage(app(python)).put(`/api/notes/${id}/fields`).send(body)).status).toBe(400);

@@ -1,3 +1,4 @@
+import type { Note } from "../ask-notes/api";
 import type { SavedDocument } from "../documents/api";
 import Failed from "./Failed";
 import NoteList from "./NoteList";
@@ -15,7 +16,7 @@ export default function LatestNotes({
   documents: SavedDocument[];
   deleted: ReadonlySet<number>;
   onDeleted: (noteId: number) => void;
-  onEdited: () => void;
+  onEdited: (note: Note) => void;
 }) {
   const latest = useLatestNotes(version);
   const notes = latest.notes?.filter((note) => !deleted.has(note.id));

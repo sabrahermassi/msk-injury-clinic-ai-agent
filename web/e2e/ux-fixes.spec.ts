@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { answerToday, openAsk } from "./first-page.ts";
 
 // Made-up answers: no Python, no database, no model.
-const NOTE = { id: 7, text: "Made-up knee note.", body_part: "knee", severity: 3, note_date: "2024-03-05", score: null };
+const NOTE = { id: 7, text: "Made-up knee note.", injury: null, cause: null, body_part: "knee", severity: 3, note_date: "2024-03-05", score: null };
 const done = (extra: object) => ({
   type: "done", answer: "", stop_reason: "answered", model_calls: 1, seconds: 1, pending: null, citations: [], ...extra,
 });
@@ -32,16 +32,16 @@ test("an older note can be corrected where it is listed", async ({ page }) => {
   await page.route("**/api/notes/7/fields", async (route) => {
     sent.push(route.request().postDataJSON());
     await page.route("**/api/journal", (later) => later.fulfill({ json: [{ ...NOTE, severity: 6 }] }));
-    return route.fulfill({ json: {} });
+    return route.fulfill({ json: NOTE });
   });
   await page.goto("/");
   await page.getByRole("button", { name: "New entry" }).click();
-  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByRole("button", { name: "Edit fields" }).click();
   await page.getByRole("slider", { name: "Pain level", exact: true }).fill("6");
-  await page.getByRole("button", { name: "Save fixes" }).click();
-  await expect(page.getByRole("button", { name: "Save fixes" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
   await expect(page.locator(".results .pill:visible")).toHaveText("6 / 10");
-  expect(sent).toEqual([{ body_part: "knee", severity: 6, note_date: "2024-03-05" }]);
+  expect(sent).toEqual([{ injury: null, body_part: "knee", cause: null, severity: 6, note_date: "2024-03-05" }]);
 });
 
 test("with no notes yet, the first page has a button to write one", async ({ page }) => {
@@ -114,19 +114,78 @@ async function openSearch(page: Page) {
 
 const rows = (page: Page) => page.locator(".results .note-text").filter({ visible: true });
 
-test("an edit in the search results runs that search again", async ({ page }) => {
+test("an edit in the search results changes the row, which stays until the next search", async ({ page }) => {
   await fakes(page);
   await page.route("**/api/notes/7/fields", async (route) => {
     await page.route("**/api/journal", (later) => later.fulfill({ json: [] })); // it no longer matches
-    return route.fulfill({ json: {} });
+    return route.fulfill({ json: { ...NOTE, ...route.request().postDataJSON() } });
   });
   await openSearch(page);
   await page.getByRole("searchbox").filter({ visible: true }).fill("knee");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByRole("button", { name: "Edit fields" }).click();
   await page.getByRole("slider", { name: "Pain level", exact: true }).fill("6");
-  await page.getByRole("button", { name: "Save fixes" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".results .pill:visible")).toHaveText("6 / 10");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText("No notes or documents match this search.")).toBeVisible();
+});
+
+test("the form after saving shows the injury and the cause, and sends a new one", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" }); // or the screenshot catches the form mid-slide
+  await fakes(page);
+  const read = { ...NOTE, injury: "sore knee", cause: "a run" };
+  const sent: unknown[] = [];
+  await page.route("**/api/notes", (route) => route.fulfill({ json: { note_id: 7, created: true } }));
+  await page.route("**/api/notes/7", (route) => route.fulfill({ json: read }));
+  await page.route("**/api/notes/7/fields", (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ json: read });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "New entry" }).click();
+  await page.getByRole("textbox", { name: "New note" }).fill("Made-up note.");
+  await page.getByRole("button", { name: "Save note" }).click();
+  await expect(page.getByLabel("Injury")).toHaveValue("sore knee");
+  await expect(page.getByLabel("Cause")).toHaveValue("a run");
+  await page.screenshot({ path: test.info().outputPath("new-note.png"), fullPage: true });
+  await page.getByLabel("Cause").fill("the stairs");
+  await page.getByRole("button", { name: "Save fixes" }).click();
+  await expect.poll(() => sent).toEqual([{ injury: "sore knee", body_part: "knee", cause: "the stairs", severity: 3, note_date: "2024-03-05" }]);
+});
+
+test("an older note's form refuses a too long cause and keeps what was typed", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" }); // or the screenshot catches the form mid-slide
+  const long = { ...NOTE, injury: "sore knee", cause: "x".repeat(250) };
+  await fakes(page, [long]);
+  await page.route("**/api/notes/7", (route) => route.fulfill({ json: long }));
+  const message = "The cause is longer than 200 characters. Shorten it.";
+  await page.route("**/api/notes/7/fields", (route) => route.fulfill({ status: 400, json: { error: message } }));
+  await openSearch(page);
+  await page.getByRole("button", { name: "Edit fields" }).click();
+  await expect(page.getByRole("heading", { name: "Edit this note's fields" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("older-note.png"), fullPage: true });
+  // delete the last letter, so it is still over the limit: fill() would cut it to the box's maxLength
+  await page.getByLabel("Cause").evaluate((box: HTMLInputElement) => {
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  });
+  await page.keyboard.press("Backspace");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText(message)).toBeVisible();
+  await expect(page.getByLabel("Cause")).toHaveValue("x".repeat(249));
+});
+
+test("one edit form in the list is open at a time", async ({ page }) => {
+  await fakes(page, [NOTE, { ...NOTE, id: 8, text: "Another made-up note." }]);
+  await openSearch(page);
+  const edit = page.getByRole("button", { name: "Edit fields" });
+  await edit.nth(0).click();
+  await edit.nth(1).click();
+  await expect(edit.nth(0)).toHaveAttribute("aria-expanded", "false");
+  await expect(edit.nth(1)).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("heading", { name: "Edit this note's fields" })).toHaveCount(1);
 });
 
 test("a save that finishes after its form is closed still reloads the list", async ({ page }) => {
@@ -136,13 +195,13 @@ test("a save that finishes after its form is closed still reloads the list", asy
   await page.route("**/api/notes/7/fields", async (route) => {
     await held;
     await page.route("**/api/journal", (later) => later.fulfill({ json: [{ ...NOTE, severity: 6 }] }));
-    return route.fulfill({ json: {} });
+    return route.fulfill({ json: NOTE });
   });
   await openSearch(page);
-  const edit = page.getByRole("button", { name: "Edit details" });
+  const edit = page.getByRole("button", { name: "Edit fields" });
   await edit.click();
   await page.getByRole("slider", { name: "Pain level", exact: true }).fill("6");
-  await page.getByRole("button", { name: "Save fixes" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await edit.click(); // a second click closes the form
   await expect(page.getByRole("button", { name: "Saving…" })).toHaveCount(0);
   release();
@@ -153,9 +212,9 @@ test("a failed edit says so and keeps what you typed", async ({ page }) => {
   await fakes(page);
   await page.route("**/api/notes/7/fields", (route) => route.fulfill({ status: 503, json: { error: "Made-up outage." } }));
   await openSearch(page);
-  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByRole("button", { name: "Edit fields" }).click();
   await page.getByRole("slider", { name: "Pain level", exact: true }).fill("6");
-  await page.getByRole("button", { name: "Save fixes" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Made-up outage.")).toBeVisible();
   await expect(page.getByRole("slider", { name: "Pain level", exact: true })).toHaveValue("6");
 });
@@ -163,16 +222,16 @@ test("a failed edit says so and keeps what you typed", async ({ page }) => {
 test("editing the note just saved, in the list, closes its check form", async ({ page }) => {
   await fakes(page);
   await page.route("**/api/notes", (route) => route.fulfill({ json: { note_id: 7, created: true } }));
-  await page.route("**/api/notes/7/fields", (route) => route.fulfill({ json: {} }));
+  await page.route("**/api/notes/7/fields", (route) => route.fulfill({ json: NOTE }));
   await page.goto("/");
   await page.getByRole("button", { name: "New entry" }).click();
   await page.getByRole("textbox", { name: "New note" }).fill("Made-up note.");
   await page.getByRole("button", { name: "Save note" }).click();
   await expect(page.getByRole("button", { name: "Done" })).toBeVisible();
-  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByRole("button", { name: "Edit fields" }).click();
   const inList = page.locator(".results .confirm");
   await inList.getByRole("slider", { name: "Pain level", exact: true }).fill("6");
-  await inList.getByRole("button", { name: "Save fixes" }).click();
+  await inList.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Done" })).toHaveCount(0);
 });
 
@@ -212,7 +271,7 @@ test("on a phone, the closed menu takes no focus, and Escape closes the open one
 test("a note shows its edit fields or the delete question, never both", async ({ page }) => {
   await fakes(page);
   await openSearch(page);
-  const edit = page.getByRole("button", { name: "Edit details" });
+  const edit = page.getByRole("button", { name: "Edit fields" });
   const remove = page.getByRole("button", { name: "Delete this note" });
   const fields = page.locator(".results .confirm");
   const question = page.getByRole("group", { name: "Delete this note?" });
@@ -247,10 +306,10 @@ test("while a note is being deleted its buttons wait, and a failed delete says s
   await openSearch(page);
   await page.getByRole("button", { name: "Delete this note" }).click();
   await page.getByRole("button", { name: "Yes, delete" }).click();
-  await expect(page.getByRole("button", { name: "Edit details" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Edit fields" })).toBeDisabled();
   release();
   await expect(page.getByText("Made-up outage.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Edit details" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Edit fields" })).toBeEnabled();
 });
 
 test("a pain level is coloured by its group, and no level gets no colour", async ({ page }) => {
@@ -265,7 +324,7 @@ test("a very long word does not push a page sideways", async ({ page }) => {
   const word = "Madeupword".repeat(10);
   await page.route("**/api/**", (route) => route.abort());
   await answerToday(page);
-  await page.route("**/api/journal", (route) => route.fulfill({ json: [{ id: 1, text: word, body_part: word, severity: 4, note_date: "2026-12-20", score: null }] }));
+  await page.route("**/api/journal", (route) => route.fulfill({ json: [{ id: 1, text: word, injury: word, cause: word, body_part: word, severity: 4, note_date: "2026-12-20", score: null }] }));
   await page.route("**/api/journal/timeline", (route) => route.fulfill({ json: [{ note_id: 1, note_date: "2026-12-20", severity: 4, body_part: word }] }));
   await page.route("**/api/documents", (route) => route.fulfill({ json: { documents: [] } }));
   const extra = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -512,7 +571,7 @@ test("a note, its delete question and a PDF open in one slide, even when answers
   await openSearch(page);
   const note = page.locator(".results li").filter({ hasText: NOTE.text });
   await page.waitForTimeout(900);
-  for (const name of ["Edit details", "Edit details", "Delete this note"]) {
+  for (const name of ["Edit fields", "Edit fields", "Delete this note"]) {
     expectOneSlide((await watch(note, note.getByRole("button", { name }))).heights);
   }
 
@@ -530,7 +589,7 @@ test("a closed edit form shrinks away, and leaves at once with reduced motion", 
   await fakes(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Search your journal" }).click();
-  const edit = page.getByRole("button", { name: "Edit details" });
+  const edit = page.getByRole("button", { name: "Edit fields" });
   await edit.click();
   await expect(page.locator(".fold")).toHaveCount(1);
   await edit.click();
@@ -564,15 +623,15 @@ test("saving one field keeps what was corrected elsewhere meanwhile", async ({ p
   const sent: unknown[] = [];
   await page.route("**/api/notes/7/fields", (route) => {
     sent.push(route.request().postDataJSON());
-    return route.fulfill({ json: {} });
+    return route.fulfill({ json: NOTE });
   });
   await openSearch(page);
-  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByRole("button", { name: "Edit fields" }).click();
   await expect(page.getByRole("slider", { name: "Pain level", exact: true })).toBeVisible();
   await page.route("**/api/notes/7", (route) => route.fulfill({ json: { ...NOTE, severity: 8 } })); // another page's correction
   await page.getByRole("textbox", { name: "Body part" }).fill("ankle");
-  await page.getByRole("button", { name: "Save fixes" }).click();
-  await expect.poll(() => sent).toEqual([{ body_part: "ankle", severity: 8, note_date: "2024-03-05" }]);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => sent).toEqual([{ injury: null, body_part: "ankle", cause: null, severity: 8, note_date: "2024-03-05" }]);
 });
 
 test("a save that fails after its form is closed still says so", async ({ page }) => {
@@ -584,10 +643,10 @@ test("a save that fails after its form is closed still says so", async ({ page }
     return route.fulfill({ status: 503, json: { error: "Made-up outage." } });
   });
   await openSearch(page);
-  const edit = page.getByRole("button", { name: "Edit details" });
+  const edit = page.getByRole("button", { name: "Edit fields" });
   await edit.click();
   await page.getByRole("slider", { name: "Pain level", exact: true }).fill("6");
-  await page.getByRole("button", { name: "Save fixes" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await edit.click();
   release();
   await expect(page.getByRole("alert").filter({ visible: true })).toHaveText("Your changes were not saved. Made-up outage.");
@@ -603,7 +662,7 @@ test("saving a new note keeps an edit that is open below", async ({ page }) => {
   await page.route("**/api/notes/101", (route) => route.fulfill({ json: { ...NOTE, id: 101 } }));
   await page.goto("/");
   await page.getByRole("button", { name: "New entry" }).click();
-  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByRole("button", { name: "Edit fields" }).click();
   const open = page.locator(".results .confirm");
   await open.getByRole("textbox", { name: "Body part" }).fill("ankle");
   await page.getByRole("textbox", { name: "New note" }).fill("Made-up note.");
@@ -630,7 +689,7 @@ test("Delete on an edited note pushed past the first rows still asks", async ({ 
   await page.route("**/api/notes/101", (route) => route.fulfill({ json: { ...NOTE, id: 101 } }));
   await page.goto("/");
   await page.getByRole("button", { name: "New entry" }).click();
-  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByRole("button", { name: "Edit fields" }).click();
   await page.getByRole("textbox", { name: "New note" }).fill("Made-up note.");
   await page.getByRole("button", { name: "Save note" }).click();
   await expect(rows(page)).toHaveCount(6);
@@ -657,7 +716,7 @@ test("a new note's save that fails after the list closed its form still says so"
   let saves = 0;
   await page.route("**/api/notes", (route) => route.fulfill({ json: { note_id: 7, created: true } }));
   await page.route("**/api/notes/7/fields", async (route) => {
-    if (++saves > 1) return route.fulfill({ json: {} });
+    if (++saves > 1) return route.fulfill({ json: NOTE });
     await held;
     return route.fulfill({ status: 503, json: { error: "Made-up outage." } });
   });
@@ -668,10 +727,10 @@ test("a new note's save that fails after the list closed its form still says so"
   const added = page.locator(".add-note");
   await added.getByRole("slider", { name: "Pain level", exact: true }).fill("6");
   await added.getByRole("button", { name: "Save fixes" }).click();
-  await page.locator(".results").getByRole("button", { name: "Edit details" }).click();
+  await page.locator(".results").getByRole("button", { name: "Edit fields" }).click();
   const row = page.locator(".results .confirm");
   await row.getByRole("slider", { name: "Pain level", exact: true }).fill("5");
-  await row.getByRole("button", { name: "Save fixes" }).click();
+  await row.getByRole("button", { name: "Save", exact: true }).click();
   await expect(added.locator(".confirm")).toHaveCount(0);
   release();
   await expect(added.getByRole("alert")).toHaveText("Your changes to “Made-up note.” were not saved. Made-up outage.");
@@ -686,7 +745,7 @@ test("the edit form reads the note again, and keeps what was typed meanwhile", a
     return route.fulfill({ json: { ...NOTE, severity: 8 } }); // saved just now: the list still says 3
   });
   await openSearch(page);
-  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByRole("button", { name: "Edit fields" }).click();
   const part = page.getByRole("textbox", { name: "Body part" });
   await part.fill("ankle");
   release();
@@ -697,7 +756,7 @@ test("the edit form reads the note again, and keeps what was typed meanwhile", a
 test("a form reopened while it is still closing starts clean", async ({ page }) => {
   await fakes(page);
   await openSearch(page);
-  const edit = page.getByRole("button", { name: "Edit details" });
+  const edit = page.getByRole("button", { name: "Edit fields" });
   await edit.click();
   const part = page.getByRole("textbox", { name: "Body part" });
   await part.fill("ankle");

@@ -10,6 +10,7 @@ The timeline is the same saved fields over time: severity by date, per body part
 """
 
 from datetime import date
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -41,7 +42,7 @@ WHERE = """
 """
 
 NEWEST_FIRST = f"""
-SELECT n.id, n.text, n.body_part, n.severity, n.note_date, NULL::float AS score
+SELECT n.id, n.text, n.injury, n.body_part, n.cause, n.severity, n.note_date
 FROM notes n
 WHERE {WHERE}
 ORDER BY n.note_date DESC NULLS LAST, n.id DESC
@@ -50,7 +51,7 @@ LIMIT %(limit)s
 
 # The notes best_search found, by id. The filters were applied by the search; user_id is checked again.
 BY_ID = """
-SELECT n.id, n.text, n.body_part, n.severity, n.note_date
+SELECT n.id, n.text, n.injury, n.body_part, n.cause, n.severity, n.note_date
 FROM notes n
 WHERE n.user_id = %(user_id)s AND n.id = ANY(%(ids)s)
 """
@@ -115,10 +116,12 @@ def journal_notes(
     }
     with connect(read_limits=True) as conn:  # a locked or slow table fails in seconds, never hangs
         rows = conn.execute(NEWEST_FIRST, params).fetchall()
-    return [
-        JournalNote(id=r[0], text=r[1], body_part=r[2], severity=r[3], note_date=r[4], score=None)
-        for r in rows
-    ]
+    return [journal_note(r, None) for r in rows]
+
+
+def journal_note(row: tuple[Any, ...], score: float | None) -> JournalNote:
+    """A row of NEWEST_FIRST or BY_ID."""
+    return JournalNote(id=row[0], text=row[1], injury=row[2], body_part=row[3], cause=row[4], severity=row[5], note_date=row[6], score=score)
 
 
 def matching_notes(
@@ -134,11 +137,7 @@ def matching_notes(
     with connect(read_limits=True) as conn:
         rows = conn.execute(BY_ID, {"user_id": user_id, "ids": list(scores)}).fetchall()
     by_id = {r[0]: r for r in rows}
-    return [
-        JournalNote(id=r[0], text=r[1], body_part=r[2], severity=r[3], note_date=r[4], score=score)
-        for note_id, score in scores.items()
-        if (r := by_id.get(note_id)) is not None
-    ][:limit]
+    return [journal_note(r, score) for note_id, score in scores.items() if (r := by_id.get(note_id)) is not None][:limit]
 
 
 def shares_a_word(query: str, filters: SearchFilters, embed_model: str, user_id: str) -> bool:
