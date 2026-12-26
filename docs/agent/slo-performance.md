@@ -890,3 +890,16 @@ server yet.** The targets above do not change; this says what they mean for goin
 - **Still failing in the golden set:** lookup-1, lookup-5, multi-1 to multi-5, none-2, none-4, db-1, db-2 and write-3. multi-2 now says it found no reliable answer, where it gave a wrong one before the body part rule.
 - **PDF golden run**, one run on the new answer prompt, against `pdf-golden-after-274.json`: wrong refusals 2 of 32 (was 3), judged faithful 24 of 29 (was 25), one question ended in an error (was 0): `pdf-golden-20261225-2028.json`.
 - **Times** are not compared: browser tests ran on the same machine.
+
+### Change: a question about your body called off-topic is searched (2026-12-26)
+
+- **Why:** "How many single-leg heel raises could I do" was called off-topic, sent back, called off-topic again and lost.
+- **Change:** code now runs `askNotes` for it when the health-question rule matches, not only the medicines and scans one.
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Truth test, questions true in all 3 runs | 31/60 | 32/60 |
+| Golden set, all code checks passed | 28/39 | 28/39 |
+
+- **Files:** `eval/truth/results/truth-2026-12-26T12-52-05.json`, against `truth-2026-12-26T04-01-00.json`. One golden run each side.
+

@@ -1430,6 +1430,13 @@ def test_only_a_question_about_the_user_sends_the_refusal_back(question: str, se
     assert about_the_user(question) is sent_back
 
 
+def test_a_question_about_my_body_called_off_topic_is_searched_in_the_notes() -> None:
+    asked: list[str] = []
+    model = FakeModel(text(OUT_OF_SCOPE), text("I could not find that in your notes."))
+    result = run_agent("How many heel raises could I do?", ask_notes_registry(asked), chat=model)
+    assert asked == ["How many heel raises could I do?"] and result.answer != OUT_OF_SCOPE
+
+
 def test_a_real_off_topic_question_with_my_keeps_the_refusal() -> None:
     result = run_agent("Help me debug my Python code", TOOLS, chat=FakeModel(text(OUT_OF_SCOPE)))
     assert result.answer == OUT_OF_SCOPE and result.stop_reason == "answered" and result.model_calls == 1

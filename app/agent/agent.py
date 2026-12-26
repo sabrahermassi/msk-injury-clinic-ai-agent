@@ -1130,7 +1130,8 @@ def run_agent(
                     and not any(s.tool == "askDatabase" and s.status == "ran" for s in result.steps)):
                 problems.append(NEEDS_COUNT)
             # told it is not off-topic, the 3B model says so again: the search runs without it
-            turned_away = (same_text(draft, OUT_OF_SCOPE) and MY_HEALTH.search(said.translate(CURLY))
+            plain = said.translate(CURLY)
+            turned_away = (same_text(draft, OUT_OF_SCOPE) and bool(MY_HEALTH.search(plain) or ABOUT_MY_HEALTH.search(plain))
                            and "askNotes" in registry.names() and not any(s.tool == "askNotes" for s in result.steps))
             if reads_notes or turned_away:  # code runs askNotes itself, then the model answers
                 run_notes_by_code()

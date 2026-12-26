@@ -108,7 +108,8 @@ flowchart TB
   question?"), your health ("my knee"), a short follow-up with no topic ("How bad was it?"), or any message
   that shows the medical warning is sent back,
   so the model answers, uses a tool or asks. "my" alone doesn't count: "Help me debug my Python code" keeps
-  the off-topic reply. A count that no
+  the off-topic reply. A question about your body ("How many heel raises could I do?") that is called off-topic again
+  is searched in your notes by code. A count that no
   askDatabase run gave is told to call askDatabase. A question about your notes answered with no tool gets
   askNotes run by code with your question, then the model answers from it (a counting question gets the
   askDatabase reminder instead: code can't write the query). A recalled fact that has every content word of
