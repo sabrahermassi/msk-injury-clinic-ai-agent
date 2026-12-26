@@ -388,6 +388,8 @@ EVENTS = r"(?:injuries|sprains|strains|flare-?ups|falls)"
 COUNTS_ENTRIES = re.compile(
     rf"\bhow many (?:(?:\w+ )?{EVENTS}|times(?! (?:a|per|each)\b))\b|\bnumber of (?:times|{EVENTS})\b"
     r"|\bhow often (?:(?:have|did) i\b|(?:has|have|did|does) my [\w ]{0,30}?\b(?:hurt|ache|swell|swollen|flare|lock|give)\w*)"
+    # only with "did I have": "how many fractures did the X-ray show" must read the PDF
+    r"|\bhow many (?:\w+ )?(?:fractures|episodes)(?= (?:did i (?:have|get)|have i (?:had|got))\b)"
     r"|\bmost (?:often|times|common)\b",
     re.IGNORECASE,
 )

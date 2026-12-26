@@ -2052,6 +2052,9 @@ def test_a_count_over_the_journal_stays_a_query_with_pdfs() -> None:
 @pytest.mark.parametrize(("question", "tool"), [
     ("How many sprains did I have?", "askDatabase"),
     ("How often did my knee hurt in 2024?", "askDatabase"),
+    ("How many fractures did I have in 2024?", "askDatabase"),
+    ("How many episodes have I had?", "askDatabase"),
+    ("How many fractures did the X-ray show?", "askNotes"),
     ("How many times a day was I told to use ice?", "askNotes"),
     ("How often did my physio say to ice my knee?", "askNotes"),
     ("How often do I take ibuprofen?", "askNotes"),
