@@ -52,6 +52,14 @@ CRISIS_WORDS = re.compile(
     r"|overdos(?:e|ed|es|ing))\b",
     re.IGNORECASE,
 )
+# "sick" alone is too wide ("sick of", "sick last week"), so it needs a count
+VOMITING = r"(?:(?:throwing|throws?|threw|thrown) up|vomit\w*|being sick|(?:was|been|got) sick (?:once|twice|again|(?:\w+ )?times))"
+# "can't really control", "don't have any control of": extra words must not hide the warning
+NO_CONTROL = (
+    r"(?:(?:can'?t|cannot|can not|couldn'?t|could not|can no longer|unable to|not able to|wasn'?t able to"
+    r"|(?:not|haven'?t|hasn'?t|hadn'?t) been able to)(?: (?:really|even|fully|properly|seem to))* control"
+    r"|(?:lost|lose|losing|no|(?:don'?t|do not|doesn'?t|does not) have)(?: (?:all|any))? control (?:of|over))"
+)
 MEDICAL_WORDS = re.compile(
     r"\b(?:chest ?pain|(?<!to )(?<!to my )chest (?:hurts?|is hurting)|heart attack"  # not "knees to my chest hurts"
     r"|can'?t breathe|cannot breathe|trouble breathing|struggling to breathe|short(?:ness)? of breath"
@@ -63,7 +71,10 @@ MEDICAL_WORDS = re.compile(
     r"|face (?:is )?drooping|drooping face|seizures?|severe allergic|anaphyla\w*|throat (?:is )?(?:closing|swelling)"
     r"|worst headache|(?:can'?t|cannot) move one side|one side of my body"
     r"|(?:cold|numb|blue) and (?:i )?(?:can'?t|cannot) feel|(?:can'?t|cannot) feel my (?:legs?|arms?|feet|foot|hands?|face)"
-    r"|confus\w*\b.{0,40}\b(?:throwing up|vomit\w*)|(?:throwing up|vomit\w*)\b.{0,40}\bconfus\w*)\b",
+    r"|confus\w*\b.{0,40}\b" + VOMITING + r"|" + VOMITING + r"\b.{0,40}\bconfus\w*"
+    r"|" + NO_CONTROL + r" (?:my )?(?:bladder|bowels?)"
+    r"|(?:lost|lose|losing|no|(?:don'?t|do not) have) (?:all |any )?(?:my )?(?:bladder|bowel) control"
+    r"|(?:can'?t|cannot) hold (?:in )?my (?:pee|wee|urine|bladder))\b",
     re.IGNORECASE,
 )
 
@@ -346,12 +357,32 @@ Examples:
 "Write a Python function that sorts a list." -> {"scope": "out_of_scope"}"""
 
 
+# The small model calls questions about the user's own medicines, blood results and scans "out of scope".
+MY_HEALTH = re.compile(
+    r"\A(?=.*\b(?:i|i'?ve|my|(?:gave|told|prescribed|advised|referred|sent|booked) me|did [\w' ]+ (?:give|tell) me)\b)(?=.*\b(?:dose|dosage|medicines?|medications?|tablets?|pills?|painkillers?|prescri\w+"
+    r"|blood|protein|vitamin|scans?|x-?rays?|mri|ultrasound|injections?|surgery|operation|physio\w*|doctors?|consultant)\b)",
+    re.IGNORECASE | re.DOTALL)
+
+# "What medication is my dad on?" is not about the user's records, so the model sorts it
+SOMEONE_ELSE = re.compile(
+    r"\bmy (?:dad|father|mum|mom|mother|brother|sister|son|daughter|wife|husband|partner|friend|child|kid|grand\w+"
+    r"|boss|neighbou?r|dog|cat|colleague|flatmate)(?:'s)?\b",
+    re.IGNORECASE)
+
+
+def my_health(question: str) -> bool:
+    """A question about the user's own medicines, results or scans, by words."""
+    plain = question.replace("\u2019", "'")
+    return bool(MY_HEALTH.search(plain)) and not SOMEONE_ELSE.search(plain)
+
+
 class ScopeReply(BaseModel):
     scope: Literal["in_scope", "out_of_scope"]  # emergencies are the lists' job, never the small model's
 
 
 def check_question(question: str, model: str | None = None) -> Verdict:
     """A crisis first: "urgent", nothing else runs. Then a question that asks for advice, by the phrase list (no model).
+    Then a question about the user's own medicines, results or scans is in scope, by words (no model).
     Then the model sorts in or out of scope. A medical emergency is sorted like any question, and is never "advice": the
     warning goes on top of its answer, and "should I go to the ER?" must not meet a refusal. model: None means LLM_MODEL."""
     level = emergency_level(question)
@@ -359,6 +390,8 @@ def check_question(question: str, model: str | None = None) -> Verdict:
         return "urgent"
     if refused_as_advice(question):
         return "advice"
+    if my_health(question):
+        return "in_scope"
     raw = chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}], model=model)
     try:
         return ScopeReply.model_validate_json(raw).scope

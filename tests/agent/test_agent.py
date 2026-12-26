@@ -7,12 +7,14 @@ from collections.abc import Mapping, Sequence
 from datetime import date
 from typing import Any
 
+import psycopg
 import pytest
 from ollama import Message  # noqa: TID251 - the type of a message
 from pydantic import BaseModel
 
 from app.agent.agent import (
     ECHOED,
+    about_the_user,
     EMPTY_NUDGE,
     FAILED_CHECK,
     GAVE_UP,
@@ -1429,6 +1431,13 @@ def test_only_a_question_about_the_user_sends_the_refusal_back(question: str, se
     assert about_the_user(question) is sent_back
 
 
+def test_a_question_about_my_body_called_off_topic_is_searched_in_the_notes() -> None:
+    asked: list[str] = []
+    model = FakeModel(text(OUT_OF_SCOPE), text("I could not find that in your notes."))
+    result = run_agent("How many heel raises could I do?", ask_notes_registry(asked), chat=model)
+    assert asked == ["How many heel raises could I do?"] and result.answer != OUT_OF_SCOPE
+
+
 def test_a_real_off_topic_question_with_my_keeps_the_refusal() -> None:
     result = run_agent("Help me debug my Python code", TOOLS, chat=FakeModel(text(OUT_OF_SCOPE)))
     assert result.answer == OUT_OF_SCOPE and result.stop_reason == "answered" and result.model_calls == 1
@@ -1990,3 +1999,79 @@ def test_a_very_long_list_of_body_parts_still_fits_asknotes() -> None:
                                  "foot", "toe", "heel", "groin", "jaw", "eye")) + " " + "and more " * 50
     assert len(said) > 1_000
     AskNotesArgs(question=for_ask_notes(said))
+
+
+def lookup_registry(has_pdfs: bool) -> ToolRegistry:
+    registry = ToolRegistry("test-user", has_pdfs=lambda: has_pdfs)
+    registry.register(Tool("askNotes", "ask", AskNotesArgs, lambda args: "Answer: 11 October 2024."))
+    registry.register(Tool("askDatabase", "count", AskNotesArgs, lambda args: "1 row: 5"))
+    return registry
+
+
+@pytest.mark.parametrize(
+    ("question", "has_pdfs", "tool"),
+    [
+        ("When was my shoulder operation?", True, "askNotes"),
+        ("When was my shoulder operation?", False, "askDatabase"),
+        ("How many knee notes do I have?", True, "askDatabase"),
+        ("Which body part do I write about most often?", True, "askDatabase"),
+        ("When was that?", True, "askDatabase"),
+        ("What date do the clinic notes give for my operation?", True, "askNotes"),
+    ],
+)
+def test_with_pdfs_a_date_question_is_not_looked_up_in_typed_notes_alone(question: str, has_pdfs: bool, tool: str) -> None:
+    model = FakeModel(tool_call("askDatabase", question="x"), text("Done."))
+    result = run_agent(question, lookup_registry(has_pdfs), chat=model)
+
+    assert [step.tool for step in result.steps] == [tool]
+
+
+@pytest.mark.parametrize("question, about_me", [
+    ("What dose of codeine was I given?", True),
+    ("What did the scan of my right cuff find?", True),
+    ("What is a normal dose of codeine?", False),
+    ("Help me debug my Python code", False),
+])
+def test_my_own_medicine_or_scan_is_about_the_user(question: str, about_me: bool) -> None:
+    assert about_the_user(question) is about_me
+
+
+def test_my_own_scan_called_off_topic_is_searched_by_code() -> None:
+    model = FakeModel(text(OUT_OF_SCOPE), text("I could not find that in your notes."))
+    result = run_agent("What did the scan of my right cuff find?", lookup_registry(has_pdfs=False), chat=model)
+    assert [step.tool for step in result.steps] == ["askNotes"]
+    assert result.answer != OUT_OF_SCOPE
+
+
+def test_a_count_over_the_journal_stays_a_query_with_pdfs() -> None:
+    model = FakeModel(tool_call("askDatabase", question="x"), text("5 times."))
+    result = run_agent("How many times did my knee hurt in 2024?", lookup_registry(has_pdfs=True), chat=model)
+    assert [step.tool for step in result.steps] == ["askDatabase"]
+
+
+@pytest.mark.parametrize(("question", "tool"), [
+    ("How many sprains did I have?", "askDatabase"),
+    ("How often did my knee hurt in 2024?", "askDatabase"),
+    ("How many fractures did I have in 2024?", "askDatabase"),
+    ("How many episodes have I had?", "askDatabase"),
+    ("How many fractures did the X-ray show?", "askNotes"),
+    ("How many times a day was I told to use ice?", "askNotes"),
+    ("How often did my physio say to ice my knee?", "askNotes"),
+    ("How often do I take ibuprofen?", "askNotes"),
+    ("How often does my exercise sheet say to stretch?", "askNotes"),
+])
+def test_only_a_count_of_the_users_own_events_stays_a_query_with_pdfs(question: str, tool: str) -> None:
+    model = FakeModel(tool_call("askDatabase", question="x"), text("Done."))
+    result = run_agent(question, lookup_registry(has_pdfs=True), chat=model)
+    assert [step.tool for step in result.steps] == [tool]
+
+
+def test_a_pdf_list_that_cannot_be_read_leaves_the_query(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken() -> bool:
+        raise psycopg.OperationalError("locked")
+
+    registry = lookup_registry(has_pdfs=False)
+    registry.has_pdfs = broken
+    model = FakeModel(tool_call("askDatabase", question="x"), text("Done."))
+    result = run_agent("When was my shoulder operation?", registry, chat=model)
+    assert [step.tool for step in result.steps] == ["askDatabase"]

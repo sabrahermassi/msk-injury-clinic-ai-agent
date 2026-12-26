@@ -65,6 +65,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Literal, Protocol
 
+import psycopg
 from ollama import Message  # noqa: TID251 - only the type of a message
 from pydantic import BaseModel, ValidationError
 
@@ -76,6 +77,8 @@ from app.ask_notes.input_check import (
     ADVICE_IN_ANSWER,
     CRISIS,
     MEDICAL,
+    SOMEONE_ELSE,
+    my_health,
     NO_ADVICE,
     OUT_OF_SCOPE,
     Level,
@@ -303,11 +306,11 @@ MAX_FOLLOW_UP_WORDS = 5  # "How bad was it?": short, no topic of its own
 
 
 def about_the_user(question: str) -> bool:
-    """This chat ("What was my first question?"), the user's health ("my knee"), or a short follow-up with no
-    topic ("How bad was it?")."""
+    """This chat ("What was my first question?"), the user's health ("my knee", "my scan"), or a short follow-up
+    with no topic ("How bad was it?")."""
     short = len(re.findall(r"\w+", question)) <= MAX_FOLLOW_UP_WORDS
     return bool(ABOUT_THIS_CHAT.search(question) or ABOUT_MY_HEALTH.search(question)
-                or (short and FOLLOW_UP.search(question)))
+                or my_health(question) or (short and FOLLOW_UP.search(question)))
 
 
 NOT_OFF_TOPIC = ("The question is about the user or this conversation, so it is not off-topic. Answer it from "
@@ -373,6 +376,23 @@ REPAIR = (
     "Write the answer again and fix only these. Use only numbers from the tool results and messages above."
 )
 NOTES_TOOLS = ("searchNotes", "askNotes", "askDatabase")
+# askDatabase reads typed notes only. With saved PDFs, it answers just the questions that are about those notes.
+ABOUT_TYPED_NOTES = re.compile(
+    r"\b(?:(?<!clinic )(?<!discharge )notes?|journal|entry|entries|logged|severity|average|pain (?:level|score)s?|most painful|worst)\b"
+    r"|\bi(?:'ve)? (?:write|wrote|written|log)\b",
+    re.IGNORECASE,
+)
+# a count of the user's own events: the passages askNotes reads can't give a total
+EVENTS = r"(?:injuries|sprains|strains|flare-?ups|falls)"
+# not "how often do I take it", "did my physio say" or "times a day": instructions, which may only be in a PDF
+COUNTS_ENTRIES = re.compile(
+    rf"\bhow many (?:(?:\w+ )?{EVENTS}|times(?! (?:a|per|each)\b))\b|\bnumber of (?:times|{EVENTS})\b"
+    r"|\bhow often (?:(?:have|did) i\b|(?:has|have|did|does) my [\w ]{0,30}?\b(?:hurt|ache|swell|swollen|flare|lock|give)\w*)"
+    # only with "did I have": "how many fractures did the X-ray show" must read the PDF
+    r"|\bhow many (?:\w+ )?(?:fractures|episodes)(?= (?:did i (?:have|get)|have i (?:had|got))\b)"
+    r"|\bmost (?:often|times|common)\b",
+    re.IGNORECASE,
+)
 WHICH_INJURY = ("I'm not sure which injury you mean. Name it in your question, for example: "
                 "How bad was my ankle on average?")
 FAILED_CHECK = (
@@ -883,6 +903,15 @@ REFERS_BACK = re.compile(
 )
 
 
+def saved_pdfs(registry: ToolRegistry) -> bool:
+    """False when the list can't be read: the journal query the model chose still runs."""
+    try:
+        return registry.has_pdfs()
+    except psycopg.Error as error:
+        logger.warning("could not list the PDFs (%s)", type(error).__name__)
+        return False
+
+
 def run_agent(
     question: str,
     registry: ToolRegistry,
@@ -1059,6 +1088,7 @@ def run_agent(
                   and bool(PERSONAL.search(said) or COUNTS_OR_RANKS.search(said)) and not (resume and resume.ran.strip())
                   and not answered_by_a_fact(said, remembered))
     repairs = 0  # answers sent back to the model by the validator
+    swapped = False  # askNotes ran in place of askDatabase, so no check may ask for that query again
     started = clock()
 
     while result.model_calls - repairs < max_steps:  # at most max_steps + MAX_REPAIRS model calls
@@ -1118,10 +1148,15 @@ def run_agent(
                 problems.insert(0, MADE_UP_SQL)
             if same_text(draft, OUT_OF_SCOPE) and (under_warning or about_the_user(said.translate(CURLY))):
                 problems.insert(0, NOT_OFF_TOPIC)
-            if (any(p.startswith("These numbers are not") for p in problems) and COUNTS_OR_RANKS.search(said)
+            if (any(p.startswith("These numbers are not") for p in problems) and COUNTS_OR_RANKS.search(said) and not swapped
                     and not any(s.tool == "askDatabase" and s.status == "ran" for s in result.steps)):
                 problems.append(NEEDS_COUNT)
-            if reads_notes:  # code runs askNotes itself, then the model answers
+            # told it is not off-topic, the 3B model says so again: the search runs without it
+            plain = said.translate(CURLY)
+            health = bool(my_health(plain) or ABOUT_MY_HEALTH.search(plain)) and not SOMEONE_ELSE.search(plain)
+            turned_away = (same_text(draft, OUT_OF_SCOPE) and health
+                           and "askNotes" in registry.names() and not any(s.tool == "askNotes" for s in result.steps))
+            if reads_notes or turned_away:  # code runs askNotes itself, then the model answers
                 run_notes_by_code()
                 continue
             if needs_tool and not result.steps:
@@ -1179,6 +1214,9 @@ def run_agent(
             if name == "askNotes" and drops_a_body_part(said, str(arguments.get("question") or "")):
                 # "This knee pain is killing me" was asked as "How bad was it?" and answered about a heel
                 arguments = {**arguments, "question": for_ask_notes(said, str(arguments.get("question") or ""))}
+            if (name == "askDatabase" and not ABOUT_TYPED_NOTES.search(said.translate(CURLY)) and not REFERS_BACK.search(said)
+                    and not COUNTS_ENTRIES.search(said) and "askNotes" in registry.names() and saved_pdfs(registry)):
+                name, arguments, swapped = "askNotes", {"question": for_ask_notes(said)}, True
             if name == "askDatabase" and (unasked := unasked_filters(str(arguments.get("sql") or ""), said)):
                 words = ", ".join(f"'{w}'" for w in unasked)
                 add_step(ToolStep(name, arguments, UNASKED_FILTER.format(words=words), "error", 0.0, refused=True))

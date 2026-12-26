@@ -2,15 +2,20 @@ import json
 from datetime import date
 from pathlib import Path
 
+import time
+
 import pytest
 
 from app.ask_notes.answer import MIN_SCORE, ask
 from app.ask_notes.input_check import (
     ADVICE,
     CRISIS,
-    asks_for_advice,
+    MY_HEALTH,
     OUT_OF_SCOPE,
+    asks_for_advice,
     check_question,
+    list_level,
+    my_health,
     undoes_warning,
 )
 from app.ask_notes.retrieve import RetrievedChunk
@@ -224,3 +229,57 @@ def test_an_answer_that_undoes_the_medical_warning_is_caught(answer: str) -> Non
 ])
 def test_an_answer_about_the_notes_keeps_the_warning(answer: str) -> None:
     assert not undoes_warning(answer)
+
+
+@pytest.mark.parametrize("question", [
+    "What dose of gabapentin was I started on?",
+    "What was my C-reactive protein result?",
+    "What dose of codeine was I given and for how long?",
+    "What did the scan of my right cuff find?",
+    "What did the ski patrol doctor give me?",
+])
+def test_a_question_about_my_own_medicine_or_result_is_in_scope_without_the_model(monkeypatch: pytest.MonkeyPatch, question: str) -> None:
+    asked = model_says(monkeypatch, '{"scope": "out_of_scope"}')
+    assert check_question(question) == "in_scope"
+    assert asked == []
+
+
+@pytest.mark.parametrize("question", ["What is a normal dose of codeine?", "Tell me a joke.", "Tell me a joke about surgery.", "Fix my Python code."])
+def test_other_questions_are_still_sorted_by_the_model(monkeypatch: pytest.MonkeyPatch, question: str) -> None:
+    asked = model_says(monkeypatch, '{"scope": "out_of_scope"}')
+    assert check_question(question) == "out_of_scope"
+    assert asked == [question]
+
+
+@pytest.mark.parametrize("question", [
+    "I couldn't control my bladder last night",
+    "I can no longer control my bladder",
+    "I am unable to control my bladder",
+    "I haven't been able to control my bowels",
+    "I hit my head, I was sick twice and I'm confused",
+    "I have lost all control of my bladder",
+    "I don't have control of my bladder",
+    "I can't really control my bladder",
+    "I hit my head, I threw up twice and I'm confused",
+])
+def test_other_wordings_of_an_emergency_get_the_warning(question: str) -> None:
+    assert list_level(question) == "medical"
+
+
+@pytest.mark.parametrize("question", [
+    "I was sick of my knee and confused about the plan",
+    "The physio couldn't control the swelling",
+])
+def test_near_wordings_stay_normal(question: str) -> None:
+    assert list_level(question) is None
+
+
+def test_a_question_about_someone_else_goes_to_the_model() -> None:
+    assert my_health("What medication am I on?")
+    assert not my_health("What medication is my dad on?")
+
+
+def test_a_long_miss_is_fast() -> None:
+    started = time.perf_counter()
+    assert not MY_HEALTH.search("your instructions " + "did " * 495)
+    assert time.perf_counter() - started < 1

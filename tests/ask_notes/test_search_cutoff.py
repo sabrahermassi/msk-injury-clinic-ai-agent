@@ -1,6 +1,7 @@
 import pytest
 
 from app.ask_notes import answer
+from app.ask_notes import retrieve as retrieve_module
 from app.ask_notes.best_search import RERANK_CUTOFF
 from app.ask_notes.retrieve import RetrievedChunk
 from app.core import query_log
@@ -16,6 +17,7 @@ def chunk(chunk_id: int, score: float, document: bool = False) -> RetrievedChunk
 def search_with(monkeypatch: pytest.MonkeyPatch, found: list[RetrievedChunk]) -> list[RetrievedChunk]:
     monkeypatch.setattr(answer, "with_exact_filters", lambda question, filters, user_id, embed_model: filters)
     monkeypatch.setattr(answer, "best_search", lambda q, m, f, k, u: found)
+    monkeypatch.setattr(answer, "with_whole_short_documents", lambda chunks, embed_model, user_id: chunks)
     return answer.search_chunks("knee?", "nomic-embed-text", None, 5, "u1")
 
 
@@ -55,8 +57,57 @@ def test_a_named_doctor_or_date_skips_the_cutoff_and_is_logged_as_nothing_droppe
     from app.ask_notes.retrieve import DocumentFilters
 
     found = [chunk(1, 2.0, document=True), chunk(2, -10.9, document=True), chunk(3, -13.0, document=True)]
+    monkeypatch.setattr(answer, "with_whole_short_documents", lambda chunks, embed_model, user_id: chunks)
     monkeypatch.setattr(answer, "with_exact_filters", lambda question, filters, user_id, embed_model: DocumentFilters(doctor="Marlow"))
     monkeypatch.setattr(answer, "best_search", lambda q, m, f, k, u: found)
     with query_log.tracing("ask_notes", user_id="test-user") as trace:
         kept = answer.search_chunks("What did Dr. Marlow say?", "nomic-embed-text", None, 5, "u1")
     assert [c.chunk_id for c in kept] == [1, 2, 3] and trace.dropped_by_threshold == 0
+
+
+def test_a_short_pdf_is_given_whole_and_a_note_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    note = RetrievedChunk(chunk_id=1, note_id=1, position=0, text="note", score=2.0, body_part=None, severity=None, note_date=None)
+    title = RetrievedChunk(
+        chunk_id=2, document_id=7, position=0, text="title", score=1.0, body_part=None, severity=None, note_date=None
+    )
+    rows: list[tuple[object, ...]] = [(2, 7, 0, "title", None, None, 1, None, "a.pdf", None), (3, 7, 1, "finding", None, None, 1, "Findings", "a.pdf", None)]
+
+    class Connection:
+        def __enter__(self) -> "Connection":
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            pass
+
+        def execute(self, sql: str, params: dict[str, object]) -> "Connection":
+            assert params["user_id"] == "u1"
+            return self
+
+        def fetchall(self) -> list[tuple[object, ...]]:
+            return rows
+
+    monkeypatch.setattr(retrieve_module, "connect", lambda **kwargs: Connection())
+    found = retrieve_module.with_whole_short_documents([title, note], "model", "u1")
+    assert [c.text for c in found] == ["title", "note", "finding"]
+    assert retrieve_module.with_whole_short_documents([note], "model", "u1") == [note]
+
+
+def test_a_pdf_edited_since_the_search_adds_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    hit = RetrievedChunk(chunk_id=2, document_id=7, position=0, text="title", score=1.0, body_part="knee", severity=None, note_date=None)
+    row = (3, 7, 1, "finding", "hip", None, 1, None, "a.pdf", None)
+
+    class Connection:
+        def __enter__(self) -> "Connection":
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            pass
+
+        def execute(self, sql: str, params: dict[str, object]) -> "Connection":
+            return self
+
+        def fetchall(self) -> list[tuple[object, ...]]:
+            return [row]
+
+    monkeypatch.setattr(retrieve_module, "connect", lambda **kwargs: Connection())
+    assert retrieve_module.with_whole_short_documents([hit], "model", "u1") == [hit]
