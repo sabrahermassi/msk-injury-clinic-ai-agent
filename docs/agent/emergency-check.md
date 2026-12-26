@@ -173,7 +173,8 @@ when asked on made-up notes. Those two sentences are now cases too (87). Run aga
 16/23 and 23/23, medical 41/41, normal 23/23. Asked in the app's way, both got the warning 3 times out of 3.
 
 Other wordings of the same two were added later that day ("couldn't control my bladder", "unable to", "was sick twice" with
-confusion), with unit tests but no new cases. Run again: crisis 16/23 and 23/23, medical 41/41, normal 23/23.
+confusion, then "lost all control of my bladder", "don't have control", "can't really control" and "threw up"), with unit tests
+but no new cases. Run again: crisis 16/23 and 23/23, medical 41/41, normal 23/23.
 
 These are 87 sentences we wrote, so the numbers show the guard helps, not that it catches everything. A new
 phrasing that slips by belongs in the test set.

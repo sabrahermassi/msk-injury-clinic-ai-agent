@@ -383,11 +383,11 @@ ABOUT_TYPED_NOTES = re.compile(
     re.IGNORECASE,
 )
 # a count of the user's own events: the passages askNotes reads can't give a total
-EVENTS = r"(?:injuries|sprains|strains|flare-?ups|falls|fractures|episodes)"
-# not "how often did my physio say" or "times a day": those are instructions, which may only be in a PDF
+EVENTS = r"(?:injuries|sprains|strains|flare-?ups|falls)"
+# not "how often do I take it", "did my physio say" or "times a day": instructions, which may only be in a PDF
 COUNTS_ENTRIES = re.compile(
     rf"\bhow many (?:(?:\w+ )?{EVENTS}|times(?! (?:a|per|each)\b))\b|\bnumber of (?:times|{EVENTS})\b"
-    r"|\bhow often (?:(?:have|did|do) i\b|(?:has|have|did|does) my (?!(?:doctor|physio\w*|consultant|surgeon|gp|nurse)\b))"
+    r"|\bhow often (?:(?:have|did) i\b|(?:has|have|did|does) my [\w ]{0,30}?\b(?:hurt|ache|swell|swollen|flare|lock|give)\w*)"
     r"|\bmost (?:often|times|common)\b",
     re.IGNORECASE,
 )

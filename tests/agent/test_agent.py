@@ -2054,6 +2054,8 @@ def test_a_count_over_the_journal_stays_a_query_with_pdfs() -> None:
     ("How often did my knee hurt in 2024?", "askDatabase"),
     ("How many times a day was I told to use ice?", "askNotes"),
     ("How often did my physio say to ice my knee?", "askNotes"),
+    ("How often do I take ibuprofen?", "askNotes"),
+    ("How often does my exercise sheet say to stretch?", "askNotes"),
 ])
 def test_only_a_count_of_the_users_own_events_stays_a_query_with_pdfs(question: str, tool: str) -> None:
     model = FakeModel(tool_call("askDatabase", question="x"), text("Done."))
