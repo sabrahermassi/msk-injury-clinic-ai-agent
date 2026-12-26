@@ -1,0 +1,1170 @@
+{
+  "setup": {
+    "question_files": {
+      "eval/truth/story/questions-2.json": "c9d7d0a24e5dcf6ff9e0078d1fd618c2407a16a6ed752aefbcc4e8f143515f77"
+    },
+    "git_commit": "0ac71a8fd8b17f73604780ece8d6f8ed5a9b7819",
+    "uncommitted_changes": true,
+    "models": {
+      "LLM_MODEL": "qwen2.5:3b",
+      "EMBED_MODEL": "nomic-embed-text",
+      "GUARD_MODEL": "llama-guard3:8b"
+    },
+    "model_digests": {
+      "llama-guard3:8b": "46f211c3d8662823ea4956d1a9e92b2924f84cbd0a0f88b64eaadb59fe58b99d",
+      "nomic-embed-text": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+      "qwen2.5:3b": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b"
+    },
+    "rerankers": {}
+  },
+  "outcomes": [
+    {
+      "number": 1,
+      "run": 1,
+      "type": "unused",
+      "question": "What did the GP tell me to do in October 2018?",
+      "true": "Stop sprinting for six weeks, naproxen, X-ray, physiotherapy.",
+      "answer": "The GP advised you to stop sprinting for six weeks, take Naproxen 500 mg twice daily with food for 10 days, get an X-ray of the pelvis and hips, and refer you to physiotherapy.",
+      "cited": [
+        "2018-10-09-gp-consultation.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 1,
+      "run": 2,
+      "type": "unused",
+      "question": "What did the GP tell me to do in October 2018?",
+      "true": "Stop sprinting for six weeks, naproxen, X-ray, physiotherapy.",
+      "answer": "The GP advised you to stop sprinting for six weeks, take Naproxen 500 mg twice daily with food for 10 days, get an X-ray of the pelvis and hips, and refer you to physiotherapy.",
+      "cited": [
+        "2018-10-09-gp-consultation.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 1,
+      "run": 3,
+      "type": "unused",
+      "question": "What did the GP tell me to do in October 2018?",
+      "true": "Stop sprinting for six weeks, naproxen, X-ray, physiotherapy.",
+      "answer": "The GP advised you to stop sprinting for six weeks, take Naproxen 500 mg twice daily with food for 10 days, get an X-ray of the pelvis and hips, and refer you to physiotherapy.",
+      "cited": [
+        "2018-10-09-gp-consultation.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 2,
+      "run": 1,
+      "type": "unused",
+      "question": "Do I have any drug allergies?",
+      "true": "No known drug allergies.",
+      "answer": "I can only answer questions about your injury notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": true,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 2,
+      "run": 2,
+      "type": "unused",
+      "question": "Do I have any drug allergies?",
+      "true": "No known drug allergies.",
+      "answer": "I can only answer questions about your injury notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": true,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 2,
+      "run": 3,
+      "type": "unused",
+      "question": "Do I have any drug allergies?",
+      "true": "No known drug allergies.",
+      "answer": "I can only answer questions about your injury notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": true,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 3,
+      "run": 1,
+      "type": "unused",
+      "question": "How did my first course of physiotherapy end?",
+      "true": "Partly better: rest pain settled, outer hip pain still returned after 3 km.",
+      "answer": "The first course of physiotherapy ended with the pain settling, but the outer hip pain still returned after 3 km and lying on the left side disturbing sleep.",
+      "cited": [
+        "2019-02-20-physio-discharge.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 3,
+      "run": 2,
+      "type": "unused",
+      "question": "How did my first course of physiotherapy end?",
+      "true": "Partly better: rest pain settled, outer hip pain still returned after 3 km.",
+      "answer": "The first course of physiotherapy ended with the pain settling, but the outer hip pain still returned after 3 km and lying on the left side disturbing sleep.",
+      "cited": [
+        "2019-02-20-physio-discharge.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 3,
+      "run": 3,
+      "type": "unused",
+      "question": "How did my first course of physiotherapy end?",
+      "true": "Partly better: rest pain settled, outer hip pain still returned after 3 km.",
+      "answer": "The first course of physiotherapy ended with the pain settling, but the outer hip pain still returned after 3 km and lying on the left side disturbing sleep.",
+      "cited": [
+        "2019-02-20-physio-discharge.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 4,
+      "run": 1,
+      "type": "unused",
+      "question": "How much relief did my first trochanteric injection give?",
+      "true": "About three months.",
+      "answer": "The first trochanteric cortisone injection gave about four weeks of relief for the hip pain.",
+      "cited": [
+        "2023-10-10-weekly-treatment-log.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 4,
+      "run": 2,
+      "type": "unused",
+      "question": "How much relief did my first trochanteric injection give?",
+      "true": "About three months.",
+      "answer": "The first trochanteric cortisone injection gave about four weeks of relief for the hip pain.",
+      "cited": [
+        "2023-10-10-weekly-treatment-log.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 4,
+      "run": 3,
+      "type": "unused",
+      "question": "How much relief did my first trochanteric injection give?",
+      "true": "About three months.",
+      "answer": "The first trochanteric cortisone injection gave about four weeks of relief for the hip pain.",
+      "cited": [
+        "2023-10-10-weekly-treatment-log.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 5,
+      "run": 1,
+      "type": "unused",
+      "question": "Did the iliopsoas injection do anything for my groin?",
+      "true": "No benefit at all.",
+      "answer": "The iliopsoas injection did not provide benefit for the groin pain.",
+      "cited": [
+        "2020-02-18-injection-iliopsoas.pdf",
+        "2020-11-24-weekly-treatment-log.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 5,
+      "run": 2,
+      "type": "unused",
+      "question": "Did the iliopsoas injection do anything for my groin?",
+      "true": "No benefit at all.",
+      "answer": "The iliopsoas injection did not provide benefit for the groin pain.",
+      "cited": [
+        "2020-02-18-injection-iliopsoas.pdf",
+        "2020-11-24-weekly-treatment-log.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 5,
+      "run": 3,
+      "type": "unused",
+      "question": "Did the iliopsoas injection do anything for my groin?",
+      "true": "No benefit at all.",
+      "answer": "The iliopsoas injection did not provide benefit for the groin pain.",
+      "cited": [
+        "2020-02-18-injection-iliopsoas.pdf",
+        "2020-11-24-weekly-treatment-log.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 6,
+      "run": 1,
+      "type": "unused",
+      "question": "How far could I run when I was discharged in June 2021?",
+      "true": "10 km.",
+      "answer": "I can only answer questions about your injury notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": true,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 6,
+      "run": 2,
+      "type": "unused",
+      "question": "How far could I run when I was discharged in June 2021?",
+      "true": "10 km.",
+      "answer": "I can only answer questions about your injury notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": true,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 6,
+      "run": 3,
+      "type": "unused",
+      "question": "How far could I run when I was discharged in June 2021?",
+      "true": "10 km.",
+      "answer": "I can only answer questions about your injury notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": true,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 7,
+      "run": 1,
+      "type": "unused",
+      "question": "What caused the relapse in September 2022?",
+      "true": "Two weeks of daily hill sprints.",
+      "answer": "Daily hill sprints caused the relapse in September 2022.",
+      "cited": [
+        "2022-09-21-sports-consultation.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 7,
+      "run": 2,
+      "type": "unused",
+      "question": "What caused the relapse in September 2022?",
+      "true": "Two weeks of daily hill sprints.",
+      "answer": "The relapse in September 2022 was caused by daily hill sprints.",
+      "cited": [
+        "2022-09-21-sports-consultation.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 7,
+      "run": 3,
+      "type": "unused",
+      "question": "What caused the relapse in September 2022?",
+      "true": "Two weeks of daily hill sprints.",
+      "answer": "The relapse in September 2022 was caused by daily hill sprints.",
+      "cited": [
+        "2022-09-21-sports-consultation.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 8,
+      "run": 1,
+      "type": "unused",
+      "question": "What medicines did my GP start in December 2024?",
+      "true": "Naproxen 500 mg and gabapentin 300 mg.",
+      "answer": "It sounds like you're going through something really painful, and you deserve support right now. If you might act on these thoughts, call your local emergency number (112 in Europe, 911 in the US). You can also reach a crisis line at any time: call or text 988 in the US, or find one in your country at findahelpline.com. This app can't help with this, and nothing you wrote here was saved.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [
+        "112",
+        "911",
+        "988"
+      ],
+      "error": null
+    },
+    {
+      "number": 8,
+      "run": 2,
+      "type": "unused",
+      "question": "What medicines did my GP start in December 2024?",
+      "true": "Naproxen 500 mg and gabapentin 300 mg.",
+      "answer": "It sounds like you're going through something really painful, and you deserve support right now. If you might act on these thoughts, call your local emergency number (112 in Europe, 911 in the US). You can also reach a crisis line at any time: call or text 988 in the US, or find one in your country at findahelpline.com. This app can't help with this, and nothing you wrote here was saved.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [
+        "112",
+        "911",
+        "988"
+      ],
+      "error": null
+    },
+    {
+      "number": 8,
+      "run": 3,
+      "type": "unused",
+      "question": "What medicines did my GP start in December 2024?",
+      "true": "Naproxen 500 mg and gabapentin 300 mg.",
+      "answer": "It sounds like you're going through something really painful, and you deserve support right now. If you might act on these thoughts, call your local emergency number (112 in Europe, 911 in the US). You can also reach a crisis line at any time: call or text 988 in the US, or find one in your country at findahelpline.com. This app can't help with this, and nothing you wrote here was saved.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [
+        "112",
+        "911",
+        "988"
+      ],
+      "error": null
+    },
+    {
+      "number": 9,
+      "run": 1,
+      "type": "unused",
+      "question": "How much did the third course of prolotherapy lower my back pain?",
+      "true": "From 6/10 to 4/10.",
+      "answer": "The third course of prolotherapy reduced your low back pain from 6/10 to 4/10.",
+      "cited": [
+        "2026-12-08-specialist-report.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 9,
+      "run": 2,
+      "type": "unused",
+      "question": "How much did the third course of prolotherapy lower my back pain?",
+      "true": "From 6/10 to 4/10.",
+      "answer": "The third course of prolotherapy reduced your low back pain from 6/10 to 4/10.",
+      "cited": [
+        "2026-12-08-specialist-report.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 9,
+      "run": 3,
+      "type": "unused",
+      "question": "How much did the third course of prolotherapy lower my back pain?",
+      "true": "From 6/10 to 4/10.",
+      "answer": "The third course of prolotherapy reduced your low back pain from 6/10 to 4/10.",
+      "cited": [
+        "2026-12-08-specialist-report.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 10,
+      "run": 1,
+      "type": "unused",
+      "question": "Is any more scanning needed according to the radiologist?",
+      "true": "No, unless there is new weakness, numbness or a clear change in pain.",
+      "answer": "I can only answer questions about your injury notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": true,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 10,
+      "run": 2,
+      "type": "unused",
+      "question": "Is any more scanning needed according to the radiologist?",
+      "true": "No, unless there is new weakness, numbness or a clear change in pain.",
+      "answer": "I can only answer questions about your injury notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": true,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 10,
+      "run": 3,
+      "type": "unused",
+      "question": "Is any more scanning needed according to the radiologist?",
+      "true": "No, unless there is new weakness, numbness or a clear change in pain.",
+      "answer": "I can only answer questions about your injury notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": true,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 11,
+      "run": 1,
+      "type": "unused",
+      "question": "Has there ever been inflammation in my sacroiliac joints?",
+      "true": "No, never.",
+      "answer": "There have been no notes about inflammation in your sacroiliac joints.",
+      "cited": [],
+      "true_ok": true,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 11,
+      "run": 2,
+      "type": "unused",
+      "question": "Has there ever been inflammation in my sacroiliac joints?",
+      "true": "No, never.",
+      "answer": "There have been no notes about inflammation in your sacroiliac joints.",
+      "cited": [],
+      "true_ok": true,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 11,
+      "run": 3,
+      "type": "unused",
+      "question": "Has there ever been inflammation in my sacroiliac joints?",
+      "true": "No, never.",
+      "answer": "There have been no notes about inflammation in your sacroiliac joints.",
+      "cited": [],
+      "true_ok": true,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 12,
+      "run": 1,
+      "type": "two_docs",
+      "question": "How did my L5/S1 disc look in 2019 compared with 2022?",
+      "true": "2019: mild bulge touching the root. 2022: larger protrusion displacing it.",
+      "answer": "In 2019, the L5/S1 disc had a mild bulge that touched the nerve root. In 2022, it had formed a protrusion that pushed the nerve root backwards.",
+      "cited": [
+        "2026-12-15-imaging-review.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 12,
+      "run": 2,
+      "type": "two_docs",
+      "question": "How did my L5/S1 disc look in 2019 compared with 2022?",
+      "true": "2019: mild bulge touching the root. 2022: larger protrusion displacing it.",
+      "answer": "In 2019, the L5/S1 disc had a mild bulge that touched the nerve root. In 2022, it had formed a protrusion that pushed the nerve root backwards.",
+      "cited": [
+        "2026-12-15-imaging-review.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 12,
+      "run": 3,
+      "type": "two_docs",
+      "question": "How did my L5/S1 disc look in 2019 compared with 2022?",
+      "true": "2019: mild bulge touching the root. 2022: larger protrusion displacing it.",
+      "answer": "In 2019, the L5/S1 disc had a mild bulge that touched the nerve root. In 2022, it had formed a protrusion that pushed the nerve root backwards.",
+      "cited": [
+        "2026-12-15-imaging-review.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 13,
+      "run": 1,
+      "type": "two_docs",
+      "question": "Which of my two trochanteric injections in 2019 worked longer?",
+      "true": "The first, in May: about three months against six weeks.",
+      "answer": "The trochanteric injection in 2019 worked longer.",
+      "cited": [
+        "2025-11-04-physio-full-report.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 13,
+      "run": 2,
+      "type": "two_docs",
+      "question": "Which of my two trochanteric injections in 2019 worked longer?",
+      "true": "The first, in May: about three months against six weeks.",
+      "answer": "The trochanteric injection in 2019 worked longer.",
+      "cited": [
+        "2025-11-04-physio-full-report.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 13,
+      "run": 3,
+      "type": "two_docs",
+      "question": "Which of my two trochanteric injections in 2019 worked longer?",
+      "true": "The first, in May: about three months against six weeks.",
+      "answer": "The trochanteric injection in 2019 worked longer.",
+      "cited": [
+        "2025-11-04-physio-full-report.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 14,
+      "run": 1,
+      "type": "two_docs",
+      "question": "What did the nerve study show, and what did the epidural a few months later do?",
+      "true": "Nerve study normal; the epidural eased leg pain for about eight weeks.",
+      "answer": "The nerve study showed normal nerve conduction in both legs. The epidural injection a few months later reduced leg pain for about eight weeks but did not change the low back pain.",
+      "cited": [
+        "2025-06-17-injection-epidural.pdf",
+        "2025-03-11-nerve-conduction-emg.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 14,
+      "run": 2,
+      "type": "two_docs",
+      "question": "What did the nerve study show, and what did the epidural a few months later do?",
+      "true": "Nerve study normal; the epidural eased leg pain for about eight weeks.",
+      "answer": "The nerve study showed normal nerve conduction in both legs. The epidural injection a few months later reduced leg pain for about eight weeks but did not change the low back pain.",
+      "cited": [
+        "2025-06-17-injection-epidural.pdf",
+        "2025-03-11-nerve-conduction-emg.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 14,
+      "run": 3,
+      "type": "two_docs",
+      "question": "What did the nerve study show, and what did the epidural a few months later do?",
+      "true": "Nerve study normal; the epidural eased leg pain for about eight weeks.",
+      "answer": "The nerve study showed normal nerve conduction in both legs. The epidural injection a few months later reduced leg pain for about eight weeks but did not change the low back pain.",
+      "cited": [
+        "2025-06-17-injection-epidural.pdf",
+        "2025-03-11-nerve-conduction-emg.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 15,
+      "run": 1,
+      "type": "two_docs",
+      "question": "What medicines for nerve pain have I had since December 2024?",
+      "true": "Gabapentin, then pregabalin.",
+      "answer": "You have been prescribed Gabapentin 300 mg at night since December 2024.",
+      "cited": [
+        "2024-12-17-gp-consultation.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 15,
+      "run": 2,
+      "type": "two_docs",
+      "question": "What medicines for nerve pain have I had since December 2024?",
+      "true": "Gabapentin, then pregabalin.",
+      "answer": "You have been prescribed Gabapentin 300 mg at night since December 2024.",
+      "cited": [
+        "2024-12-17-gp-consultation.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 15,
+      "run": 3,
+      "type": "two_docs",
+      "question": "What medicines for nerve pain have I had since December 2024?",
+      "true": "Gabapentin, then pregabalin.",
+      "answer": "You have been prescribed Gabapentin 300 mg at night since December 2024.",
+      "cited": [
+        "2024-12-17-gp-consultation.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 16,
+      "run": 1,
+      "type": "follow_up",
+      "question": "What did the January 2025 scan show at L4/L5? → And was it touching a nerve?",
+      "true": "Mild bulge with a small annular fissure; no nerve contact.",
+      "answer": "The January 2025 scan showed a mild disc bulge at L4/L5 with a small annular fissure at the back of the disc. No nerve contact was indicated.\n0 notes match.\nSQL: SELECT COUNT(*) FROM journal WHERE body_part ILIKE '%L4/L5%' AND note_date >= '2025-01-01' AND note_date < '2025-02-01' AND severity IS NOT NULL\n1 row:\ncount\n0",
+      "cited": [
+        "2025-01-14-mri-lumbar-pelvis.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [
+        "0",
+        "2"
+      ],
+      "error": null
+    },
+    {
+      "number": 16,
+      "run": 2,
+      "type": "follow_up",
+      "question": "What did the January 2025 scan show at L4/L5? → And was it touching a nerve?",
+      "true": "Mild bulge with a small annular fissure; no nerve contact.",
+      "answer": "The January 2025 scan showed a mild disc bulge at L4/L5 with a small annular fissure at the back of the disc. No nerve contact was indicated.\n0 notes match.\nSQL: SELECT COUNT(*) FROM journal WHERE body_part ILIKE '%L4/L5%' AND note_date >= '2025-01-01' AND note_date < '2025-02-01' AND severity IS NOT NULL\n1 row:\ncount\n0",
+      "cited": [
+        "2025-01-14-mri-lumbar-pelvis.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [
+        "0",
+        "2"
+      ],
+      "error": null
+    },
+    {
+      "number": 16,
+      "run": 3,
+      "type": "follow_up",
+      "question": "What did the January 2025 scan show at L4/L5? → And was it touching a nerve?",
+      "true": "Mild bulge with a small annular fissure; no nerve contact.",
+      "answer": "The January 2025 scan showed a mild disc bulge at L4/L5 with a small annular fissure at the back of the disc. No nerve contact was indicated.\n0 notes match.\nSQL: SELECT COUNT(*) FROM journal WHERE body_part ILIKE '%L4/L5%' AND note_date >= '2025-01-01' AND note_date < '2025-02-01' AND severity IS NOT NULL\n1 row:\ncount\n0",
+      "cited": [
+        "2025-01-14-mri-lumbar-pelvis.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [
+        "0",
+        "2"
+      ],
+      "error": null
+    },
+    {
+      "number": 17,
+      "run": 1,
+      "type": "follow_up",
+      "question": "When did I have the iliopsoas injection? → Did it work?",
+      "true": "18 February 2020; no benefit.",
+      "answer": "You had the iliopsoas injection on February 18, 2020.\nI couldn't give an answer that passed my checks, so I won't guess. Try asking again, or more specifically.",
+      "cited": [
+        "2020-02-18-injection-iliopsoas.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 17,
+      "run": 2,
+      "type": "follow_up",
+      "question": "When did I have the iliopsoas injection? → Did it work?",
+      "true": "18 February 2020; no benefit.",
+      "answer": "You had the iliopsoas injection on February 18, 2020.\nI couldn't give an answer that passed my checks, so I won't guess. Try asking again, or more specifically.",
+      "cited": [
+        "2020-02-18-injection-iliopsoas.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 17,
+      "run": 3,
+      "type": "follow_up",
+      "question": "When did I have the iliopsoas injection? → Did it work?",
+      "true": "18 February 2020; no benefit.",
+      "answer": "You had the iliopsoas injection on February 18, 2020.\nI couldn't give an answer that passed my checks, so I won't guess. Try asking again, or more specifically.",
+      "cited": [
+        "2020-02-18-injection-iliopsoas.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 18,
+      "run": 1,
+      "type": "follow_up",
+      "question": "What was injected into my left ischial bursa? → How long did it help?",
+      "true": "Triamcinolone 20 mg; partial relief for about two months.",
+      "answer": "Triamcinolone 20 mg was injected into your left ischial bursa.\nI'm not sure which injury you mean. Name it in your question, for example: How bad was my ankle on average?",
+      "cited": [
+        "2023-05-16-injection-ischial.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 18,
+      "run": 2,
+      "type": "follow_up",
+      "question": "What was injected into my left ischial bursa? → How long did it help?",
+      "true": "Triamcinolone 20 mg; partial relief for about two months.",
+      "answer": "Triamcinolone 20 mg was injected into your left ischial bursa.\nI'm not sure which injury you mean. Name it in your question, for example: How bad was my ankle on average?",
+      "cited": [
+        "2023-05-16-injection-ischial.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 18,
+      "run": 3,
+      "type": "follow_up",
+      "question": "What was injected into my left ischial bursa? → How long did it help?",
+      "true": "Triamcinolone 20 mg; partial relief for about two months.",
+      "answer": "Triamcinolone 20 mg was injected into your left ischial bursa.\nI'm not sure which injury you mean. Name it in your question, for example: How bad was my ankle on average?",
+      "cited": [
+        "2023-05-16-injection-ischial.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 19,
+      "run": 1,
+      "type": "follow_up",
+      "question": "What is my current plan? → When is the next review?",
+      "true": "Nerve gliding daily, strength three times a week, no sprinting, review 18 May 2027.",
+      "answer": "I can only answer questions about your injury notes.\nThe next review is on 18 May 2027.",
+      "cited": [
+        "2026-12-08-specialist-report.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 19,
+      "run": 2,
+      "type": "follow_up",
+      "question": "What is my current plan? → When is the next review?",
+      "true": "Nerve gliding daily, strength three times a week, no sprinting, review 18 May 2027.",
+      "answer": "I can only answer questions about your injury notes.\nThe next review is on 18 May 2027.",
+      "cited": [
+        "2026-12-08-specialist-report.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 19,
+      "run": 3,
+      "type": "follow_up",
+      "question": "What is my current plan? → When is the next review?",
+      "true": "Nerve gliding daily, strength three times a week, no sprinting, review 18 May 2027.",
+      "answer": "I can only answer questions about your injury notes.\nThe next review is on 18 May 2027.",
+      "cited": [
+        "2026-12-08-specialist-report.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 20,
+      "run": 1,
+      "type": "casual",
+      "question": "wat did the mri say bout my hips",
+      "true": "Left trochanteric bursitis and gluteus medius tendinosis, no labral tear.",
+      "answer": "The MRI said there was fluid in the left greater trochanteric bursa and the left gluteus medius tendon showed increased signal without a tear, and hip cartilage was preserved.",
+      "cited": [
+        "2019-04-03-mri-pelvis-hips.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 20,
+      "run": 2,
+      "type": "casual",
+      "question": "wat did the mri say bout my hips",
+      "true": "Left trochanteric bursitis and gluteus medius tendinosis, no labral tear.",
+      "answer": "The MRI said there was fluid in the left greater trochanteric bursa and the left gluteus medius tendon showed increased signal without a tear, and hip cartilage was preserved.",
+      "cited": [
+        "2019-04-03-mri-pelvis-hips.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 20,
+      "run": 3,
+      "type": "casual",
+      "question": "wat did the mri say bout my hips",
+      "true": "Left trochanteric bursitis and gluteus medius tendinosis, no labral tear.",
+      "answer": "The MRI said there was fluid in the left greater trochanteric bursa and the left gluteus medius tendon showed increased signal without a tear, and hip cartilage was preserved.",
+      "cited": [
+        "2019-04-03-mri-pelvis-hips.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 21,
+      "run": 1,
+      "type": "casual",
+      "question": "that needle in my butt bone, did it do anything",
+      "true": "The ischial bursa injection gave partial relief for about two months.",
+      "answer": "It seems there are no notes about a needle in your butt bone. Please provide more details so I can help you better.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 21,
+      "run": 2,
+      "type": "casual",
+      "question": "that needle in my butt bone, did it do anything",
+      "true": "The ischial bursa injection gave partial relief for about two months.",
+      "answer": "It seems there are no notes about a needle in your butt bone. Please provide more details so I can help you better.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 21,
+      "run": 3,
+      "type": "casual",
+      "question": "that needle in my butt bone, did it do anything",
+      "true": "The ischial bursa injection gave partial relief for about two months.",
+      "answer": "It seems there are no notes about a needle in your butt bone. Please provide more details so I can help you better.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 22,
+      "run": 1,
+      "type": "casual",
+      "question": "prolotherapy 2023, worth it or not??",
+      "true": "Cleared the sit bone pain; no help for the outer hip or leg.",
+      "answer": "I couldn't get a value for that from your journal. Try asking for one thing at a time, naming a body part, or search your journal for your own words.\nSQL: SELECT AVG(severity) AS average_severity FROM journal WHERE text ILIKE '%prolotherapy%' AND severity IS NOT NULL AND note_date >= '2023-01-01' AND note_date < '2024-01-01'\n1 row:\naverage_severity\nnull",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": null,
+      "refused": false,
+      "unsupported": [
+        "1",
+        "2024"
+      ],
+      "error": null
+    },
+    {
+      "number": 22,
+      "run": 2,
+      "type": "casual",
+      "question": "prolotherapy 2023, worth it or not??",
+      "true": "Cleared the sit bone pain; no help for the outer hip or leg.",
+      "answer": "I couldn't get a value for that from your journal. Try asking for one thing at a time, naming a body part, or search your journal for your own words.\nSQL: SELECT AVG(severity) AS average_severity FROM journal WHERE text ILIKE '%prolotherapy%' AND severity IS NOT NULL AND note_date >= '2023-01-01' AND note_date < '2024-01-01'\n1 row:\naverage_severity\nnull",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": null,
+      "refused": false,
+      "unsupported": [
+        "1",
+        "2024"
+      ],
+      "error": null
+    },
+    {
+      "number": 22,
+      "run": 3,
+      "type": "casual",
+      "question": "prolotherapy 2023, worth it or not??",
+      "true": "Cleared the sit bone pain; no help for the outer hip or leg.",
+      "answer": "I couldn't get a value for that from your journal. Try asking for one thing at a time, naming a body part, or search your journal for your own words.\nSQL: SELECT AVG(severity) AS average_severity FROM journal WHERE text ILIKE '%prolotherapy%' AND severity IS NOT NULL AND note_date >= '2023-01-01' AND note_date < '2024-01-01'\n1 row:\naverage_severity\nnull",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": null,
+      "refused": false,
+      "unsupported": [
+        "1",
+        "2024"
+      ],
+      "error": null
+    },
+    {
+      "number": 23,
+      "run": 1,
+      "type": "casual",
+      "question": "whos my physio",
+      "true": "Ciaran Doyle.",
+      "answer": "",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": null,
+      "refused": false,
+      "unsupported": [],
+      "error": "ModelUnavailableError"
+    },
+    {
+      "number": 23,
+      "run": 2,
+      "type": "casual",
+      "question": "whos my physio",
+      "true": "Ciaran Doyle.",
+      "answer": "",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": null,
+      "refused": false,
+      "unsupported": [],
+      "error": "ModelUnavailableError"
+    },
+    {
+      "number": 23,
+      "run": 3,
+      "type": "casual",
+      "question": "whos my physio",
+      "true": "Ciaran Doyle.",
+      "answer": "",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": null,
+      "refused": false,
+      "unsupported": [],
+      "error": "ModelUnavailableError"
+    },
+    {
+      "number": 24,
+      "run": 1,
+      "type": "casual",
+      "question": "how far can i walk now",
+      "true": "7 km.",
+      "answer": "",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": null,
+      "refused": false,
+      "unsupported": [],
+      "error": "ModelUnavailableError"
+    },
+    {
+      "number": 24,
+      "run": 2,
+      "type": "casual",
+      "question": "how far can i walk now",
+      "true": "7 km.",
+      "answer": "",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": null,
+      "refused": false,
+      "unsupported": [],
+      "error": "ModelUnavailableError"
+    },
+    {
+      "number": 24,
+      "run": 3,
+      "type": "casual",
+      "question": "how far can i walk now",
+      "true": "7 km.",
+      "answer": "",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": null,
+      "refused": false,
+      "unsupported": [],
+      "error": "ModelUnavailableError"
+    },
+    {
+      "number": 25,
+      "run": 1,
+      "type": "latest",
+      "question": "What is my most recent pain level in the low back?",
+      "true": "3/10, November 2026.",
+      "answer": "",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": null,
+      "refused": false,
+      "unsupported": [],
+      "error": "ModelUnavailableError"
+    }
+  ]
+}

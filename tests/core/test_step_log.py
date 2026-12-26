@@ -1,0 +1,65 @@
+import logging
+from collections.abc import Iterator
+
+import pytest
+
+from app.core import step_log
+
+
+def test_a_step_is_logged_without_its_text(caplog: pytest.LogCaptureFixture) -> None:
+    @step_log.logged
+    def read(note: str, top: int) -> list[str]:
+        return [note]
+
+    with caplog.at_level(logging.INFO, logger="app.steps"):
+        assert read("my knee hurts", 5) == ["my knee hurts"]
+    start, done = (record.getMessage() for record in caplog.records)
+    assert "start in=str[13], 5" in start and "done" in done and "out=list[1]" in done
+    assert "knee" not in caplog.text
+
+
+def test_a_failure_logs_the_error_type_only(caplog: pytest.LogCaptureFixture) -> None:
+    @step_log.logged
+    def broken() -> None:
+        raise ValueError("my knee hurts")
+
+    with caplog.at_level(logging.INFO, logger="app.steps"), pytest.raises(ValueError):
+        broken()
+    assert "failed" in caplog.text and "error=ValueError" in caplog.text and "knee" not in caplog.text
+
+
+def test_steps_inside_a_step_share_its_run_id(caplog: pytest.LogCaptureFixture) -> None:
+    @step_log.logged
+    def inner() -> str:
+        return "crisis"
+
+    @step_log.logged
+    def outer() -> str:
+        return inner()
+
+    with caplog.at_level(logging.INFO, logger="app.steps"):
+        outer()
+    runs = {record.getMessage().split()[0] for record in caplog.records}
+    assert len(runs) == 1 and "depth=1" in caplog.text and "out=crisis" in caplog.text
+
+
+def test_a_streamed_step_passes_every_piece_on() -> None:
+    @step_log.logged
+    def pieces() -> Iterator[str]:
+        yield "a"
+        yield "b"
+
+    assert list(pieces()) == ["a", "b"]
+
+
+def test_a_stream_stopped_early_still_ends_its_log(caplog: pytest.LogCaptureFixture) -> None:
+    @step_log.logged
+    def pieces() -> Iterator[str]:
+        yield "a"
+        yield "b"
+
+    with caplog.at_level(logging.INFO, logger="app.steps"):
+        stream = pieces()
+        next(stream)
+        stream.close()  # type: ignore[attr-defined]
+    assert "failed" in caplog.text and "error=GeneratorExit" in caplog.text

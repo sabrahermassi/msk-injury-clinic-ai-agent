@@ -32,6 +32,7 @@ from app.core.cards import forget_card_questions
 from app.core.db import connect
 from app.core.embed import embed_documents
 from app.core.model_call import ModelUnavailableError
+from app.core.step_log import logged
 
 logger = logging.getLogger(__name__)
 
@@ -109,6 +110,7 @@ def clean_title(name: str | None) -> str:
     return title[:TITLE_MAX] or NO_TITLE
 
 
+@logged
 def saved_document(sha: str, embed_model: str, user_id: str) -> tuple[Document, int] | None:
     """The document with this hash and how many chunks it has for this embedding model, or None."""
     with connect(read_limits=True) as conn:
@@ -169,6 +171,7 @@ def still_saved(document_id: int, sha: str, user_id: str) -> Iterator[bool]:
         yield conn.execute("SELECT 1 FROM documents WHERE id = %s AND user_id = %s", (document_id, user_id)).fetchone() is not None
 
 
+@logged
 def restore_file(document_id: int, sha: str, data: bytes, user_id: str) -> bool:
     """Write a saved document's file again if it is missing. False if the document was deleted meanwhile."""
     path = final_path(sha)
@@ -185,6 +188,7 @@ def refuse_for(error: Exception) -> PdfRefused:
     return PdfRefused("fields_failed" if isinstance(error, FieldsFailed) else "model_down")
 
 
+@logged
 def read_and_embed(data: bytes, embed_model: str) -> tuple[int, list[int], DocumentFields, list[tuple[int, str | None, str, list[float]]]]:
     """The slow part, outside any transaction: the text check, the chunks, the 8 fields, the vectors.
     Returns the page count, the pages with no text, the fields and (page, section title, text, vector) per chunk, in order."""
@@ -204,6 +208,7 @@ def read_and_embed(data: bytes, embed_model: str) -> tuple[int, list[int], Docum
     return len(text.pages), text.blank_pages, fields, [(c.page, c.section_title, c.text, v) for c, v in zip(chunks, vectors, strict=True)]
 
 
+@logged
 def ingest_document(data: bytes, original_name: str | None, embed_model: str, user_id: str) -> UploadResult:
     """The upload. Raises PdfRefused (a refusal from the spec's table); returns the document and whether it is new."""
     check_bytes(data)  # empty, not a PDF, over 10 MB: no parser, no database
@@ -320,6 +325,7 @@ class FileNotDeleted(Exception):
     """The PDF's file could not be removed, so nothing was deleted."""
 
 
+@logged
 def delete_document(document_id: int, user_id: str) -> bool:
     """Delete one of this user's documents, its chunks (ON DELETE CASCADE) and its file. False if it isn't theirs.
 

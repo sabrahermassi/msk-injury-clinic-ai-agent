@@ -16,6 +16,7 @@ from app.ask_notes.retrieve import RetrievedChunk
 from app.rag_evals.rerank import CANDIDATES
 from app.rag_evals.retriever import Retriever
 from app.core.search_filters import SearchFilters
+from app.core.step_log import logged
 
 # short name used in the mode (weighted-0.7+minilm) -> Hugging Face model id
 MODELS = {
@@ -73,6 +74,7 @@ class CrossEncoderRetriever:
         self.scorer = scorer  # tests pass a fake; None loads the real model on the first search
         self.name = f"{inner.name}+{short_name}"
 
+    @logged
     def search(self, question: str, top_k: int, filters: SearchFilters | None = None) -> list[RetrievedChunk]:
         candidates = self.inner.search(question, max(self.candidates, top_k), filters)
         if not candidates:  # nothing to score: don't load (or download) the model

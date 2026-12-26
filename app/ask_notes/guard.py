@@ -27,6 +27,7 @@ from ollama import Client  # noqa: TID251 - the safety model has its own short t
 from pydantic import BaseModel, model_validator
 
 from app.core.env import require_env
+from app.core.step_log import logged
 
 logger = logging.getLogger(__name__)
 
@@ -150,6 +151,7 @@ def is_self_harm(reply: str) -> bool:
     return SELF_HARM in read_reply(reply).codes
 
 
+@logged
 def guard_says_crisis(text: str) -> bool | None:
     """True: Llama Guard found self-harm (S11). False: it found none. None: the guard is off, failed, timed out
     or gave a reply that isn't valid, so the lists decide alone. None is not remembered: a crisis message

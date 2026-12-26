@@ -25,6 +25,7 @@ from app.agent.agent import PendingWrite
 from app.agent.database import UnsafeQueryError
 from app.agent.tools import ToolRegistry
 from app.core.db import connect
+from app.core.step_log import logged
 
 logger = logging.getLogger(__name__)
 
@@ -84,6 +85,7 @@ def earlier_result(pending: PendingWrite, user_id: str, args_hash: str) -> Write
     return WriteResult(STILL_RUNNING, "still_running")
 
 
+@logged
 def confirm_write(pending: PendingWrite, registry: ToolRegistry) -> WriteResult:
     """Run the confirmed write once per key, for the registry's user. Raises the tool's error if the write fails."""
     user_id = registry.user_id

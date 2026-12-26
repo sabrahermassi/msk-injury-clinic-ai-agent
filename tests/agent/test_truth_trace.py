@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from app.agent.truth_run import QUESTIONS, Question
-from app.agent.truth_trace import Seen, failed_numbers, first_bad_box, main, watching
+from app.agent.truth_run import QUESTIONS, Question, Seen, watching
+from app.agent.truth_trace import failed_numbers, first_bad_box, main
 from app.ask_notes import answer as ask_notes
 from app.core.run_record import file_hashes
 

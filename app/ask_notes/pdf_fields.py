@@ -23,6 +23,7 @@ from app.ask_notes.pdf_chunker import PdfChunk, join_decimals
 from app.core.data_label import DOCUMENT_LABEL
 from app.core.llm import chat
 from app.semantic_search.extraction.check import PART_WORD, PARTS, SIDE_PART, SIDES, month_number, names, plain, year_number
+from app.core.step_log import logged
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -137,6 +138,7 @@ def reading_text(chunks: list[PdfChunk], pages: int = READ_PAGES, with_sections:
     return without_patient_name("\n\n".join(parts))
 
 
+@logged
 def extract_fields(text: str, model: str | None = None) -> DocumentFields:
     """The model's answer, validated, with one retry that shows it the exact error. Not yet checked against the text."""
     messages = [
@@ -157,16 +159,26 @@ def extract_fields(text: str, model: str | None = None) -> DocumentFields:
         raise FieldsFailed("the model's answer was not valid twice") from None
 
 
+SKIPPED = re.compile(r"(?<![0-9])[\W_]|[\W_](?![0-9])")
+
+
 def squash(text: str) -> str:
     """Lower case, with only letters and digits: "Dr. Nora  Halloway" and "dr nora halloway" are the same. A mark between two
     digits stays, because it is part of the number: "2.5 mg" and "25 mg", or "6/10" and "610", are different."""
-    return re.sub(r"(?<![0-9])[^a-z0-9]|[^a-z0-9](?![0-9])", "", text.lower())
+    return SKIPPED.sub("", text.lower())
+
+
+def inside_a_word(line: str, place: int) -> bool:
+    """A letter on each side: a value cut here would keep half a word, as in "Dr. Marta Kowals"."""
+    return 0 < place < len(line) and line[place - 1].isalpha() and line[place].isalpha()
 
 
 def holds(line: str, wanted: str) -> bool:
     """The squashed value is in the line, and a number in it is not cut out of a longer one: "5 mg daily" is not in
     "Prednisolone 2.5 mg daily" or "Prednisolone 25 mg daily". Spaces are gone after squash, so only digits can be checked."""
+    lower = line.lower()
     squashed = squash(line)
+    at = [i for i in range(len(lower)) if not SKIPPED.match(lower, i)]  # where each squashed character stands in the line
     start = squashed.find(wanted)
     while start != -1:
         end = start + len(wanted)
@@ -174,7 +186,7 @@ def holds(line: str, wanted: str) -> bool:
         # after squash, a character that is not a letter or digit is a mark kept between two digits: part of the number too
         cut_before = wanted[0].isdigit() and before[-1:] != "" and (before[-1].isdigit() or not before[-1].isalpha())
         cut_after = wanted[-1].isdigit() and after[:1] != "" and (after[0].isdigit() or not after[0].isalpha())
-        if not (cut_before or cut_after):
+        if not (cut_before or cut_after or inside_a_word(lower, at[start]) or inside_a_word(lower, at[end - 1] + 1)):
             return True
         start = squashed.find(wanted, start + 1)
     return False
@@ -341,6 +353,7 @@ def check_document_fields(text: str, fields: DocumentFields) -> DocumentFields:
     })
 
 
+@logged
 def fields_of(chunks: list[PdfChunk], model: str | None = None) -> DocumentFields:
     """The 8 checked fields of a document, from its chunks. The one call the upload makes."""
     text = reading_text(chunks)

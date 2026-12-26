@@ -1,0 +1,73 @@
+from collections.abc import Iterator
+from datetime import date
+
+import pytest
+
+from app.ask_notes import answer as ask_notes
+from app.ask_notes import input_check
+from app.core import step_trace
+
+VERDICT = "app.ask_notes.input_check:check_question"
+
+
+def test_every_step_name_exists() -> None:
+    for target in step_trace.QUESTION_STEPS + step_trace.UPLOAD_STEPS:
+        assert step_trace.places(target), target
+
+
+def test_a_call_is_recorded_wherever_the_function_was_imported(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = lambda question, model=None: "in_scope"  # noqa: E731
+    monkeypatch.setattr(input_check, "check_question", fake)
+    monkeypatch.setattr(ask_notes, "check_question", fake)
+    steps: list[dict[str, object]] = []
+    with step_trace.recording((VERDICT,), steps):
+        getattr(ask_notes, "check_question")("When?")  # noqa: B009 - the name it imported
+    [step] = steps
+    assert (step["step"], step["in"], step["out"], step["depth"]) == ("check_question", ["When?"], "in_scope", 0)
+    assert getattr(ask_notes, "check_question") is fake and input_check.check_question is fake
+
+
+def test_a_failed_step_keeps_its_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(question: str, model: str | None = None) -> str:
+        raise TimeoutError("too slow")
+
+    monkeypatch.setattr(input_check, "check_question", broken)
+    steps: list[dict[str, object]] = []
+    with step_trace.recording((VERDICT,), steps), pytest.raises(TimeoutError):
+        input_check.check_question("When?")
+    assert steps[0]["error"] == "TimeoutError: too slow"
+
+
+def test_a_streamed_reply_is_recorded_whole(monkeypatch: pytest.MonkeyPatch) -> None:
+    def pieces(question: str, model: str | None = None) -> Iterator[str]:
+        yield "3 April "
+        yield "2022"
+
+    monkeypatch.setattr(input_check, "check_question", pieces)
+    steps: list[dict[str, object]] = []
+    with step_trace.recording((VERDICT,), steps):
+        assert "".join(input_check.check_question("When?")) == "3 April 2022"
+    assert steps[0]["out"] == "3 April 2022"
+    assert "3 April 2022" in step_trace.as_text(steps)
+
+
+def test_long_values_are_cut_and_vectors_only_counted() -> None:
+    assert step_trace.short("x" * 3000).endswith("(3000 characters)")
+    assert step_trace.short([0.1] * 768) == "<768 numbers>"
+    assert step_trace.short({"day": date(2026, 3, 3), "data": b"abc"}) == {"day": "2026-03-03", "data": "<3 bytes>"}
+    assert step_trace.short(list(range(40)))[-1] == "… 10 more"
+
+
+def test_a_repeated_long_text_is_written_once() -> None:
+    first: dict[str, int] = {}
+    text = "p" * 500
+    assert step_trace.once({"in": [text]}, 1, first) == {"in": [text]}
+    again = step_trace.once([text, "short"], 2, first)
+    assert again == [f"<same as in step 1: {'p' * step_trace.REPEAT_SHOWN}…>", "short"]
+
+
+def test_a_repeated_record_is_written_once() -> None:
+    first: dict[str, int] = {}
+    chunk = {"chunk_id": 1, "text": "p" * 100, "section": "s" * 40}
+    assert step_trace.once(chunk, 1, first) == chunk
+    assert step_trace.once([chunk], 3, first)[0].startswith("<same as in step 1: ")

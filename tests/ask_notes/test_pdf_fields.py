@@ -418,3 +418,15 @@ def test_a_long_value_the_text_holds_is_kept_never_cut_or_turned_into_null() -> 
     clinic = "Clinic " + "x" * 250
     kept = check_document_fields(clinic, fields(clinic=clinic))
     assert kept.clinic == clinic
+
+
+def test_a_value_that_stops_inside_a_word_is_not_kept() -> None:
+    text = "Clinician: Dr. Marta Kowalski, sport physician"
+    assert pdf_fields.held_in_a_line(text, "Dr. Marta Kowalski")
+    assert not pdf_fields.held_in_a_line(text, "Dr. Marta Kowals")
+    assert not pdf_fields.held_in_a_line(text, "arta Kowalski")
+
+
+@pytest.mark.parametrize(("text", "value"), [("Clinician: José Garcia, physio", "José"), ("Seen by Dr. Zoë today", "Dr. Zoë")])
+def test_a_name_with_an_accented_letter_is_kept(text: str, value: str) -> None:
+    assert pdf_fields.held_in_a_line(text, value)

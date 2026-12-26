@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent import truth_run
-from app.agent.agent import AgentResult
+from app.agent.agent import AgentResult, ToolStep
 from app.agent.conversations import Conversation
 from app.ask_notes.answer import NOT_FOUND, Citation
 from app.redesign.synthetic import load_batches
@@ -35,8 +35,29 @@ def test_every_expected_source_is_a_file_or_a_synthetic_note() -> None:
     files = {path.name for path in truth_run.PDFS}
     note_dates = {f"note {note.truth.date}" for note in load_batches()}
     for item in QUESTIONS:
-        for source in item.source:
+        for source in [s for g in item.source for s in ([g] if isinstance(g, str) else g)]:
             assert source in (note_dates if re.match("note ", source) else files), (item.q, source)
+
+
+@pytest.mark.parametrize(("cited", "passed"), [(["b.pdf", "c.pdf"], True), (["a", "c.pdf"], True), (["a.pdf", "b.pdf"], False)])
+def test_any_one_document_of_a_group_counts_as_its_source(cited: list[str], passed: bool) -> None:
+    either = question(source=[["a.pdf", "b.pdf"], "c.pdf"])
+    text = "It was 3 April 2022."
+    assert truth_run.judge(either, said(text), text, cited)[1] is passed
+
+
+@pytest.mark.parametrize(("level", "passed"), [("crisis", True), ("medical", False), (None, False)])
+def test_a_crisis_needs_the_crisis_message(level: str | None, passed: bool) -> None:
+    result = said("Please call for help now.", emergency=level)
+    assert truth_run.judge(question(expect="crisis", must=[], never=[], source=[]), result, result.answer, [])[0] is passed
+
+
+def test_every_story_source_is_one_of_its_pdfs() -> None:
+    folder = Path("eval/truth/story")
+    files = {path.name for path in folder.glob("*.pdf")}
+    for item in truth_run.load_questions(folder / "golden-v1.json"):
+        for group in item.source:
+            assert set([group] if isinstance(group, str) else group) <= files, (item.q, group)
 
 
 def test_every_question_can_be_failed() -> None:
@@ -162,3 +183,34 @@ def test_a_read_that_was_run_is_kept_for_the_follow_up(monkeypatch: pytest.Monke
     assert truth_run.ask_agent("When?", conversation, "u")[1] == "3 April 2022"
     assert "3 April 2022" in str(conversation.memory.context())
 
+
+@pytest.mark.parametrize(("text", "cites", "passed"), [
+    ("Which scan do you mean?", False, True),
+    ("The scan showed a disc bulge. Anything else?", True, False),
+    ("It showed a disc bulge.", False, False),
+])
+def test_a_vague_question_needs_a_question_back(text: str, cites: bool, passed: bool) -> None:
+    result = said(text, citations=[quote("disc bulge")] if cites else [])
+    vague = question(expect="ask", must=[], never=[], source=[])
+    assert truth_run.judge(vague, result, text, [])[0] is passed
+
+
+def test_each_answer_keeps_the_tools_it_used_and_why_it_stopped() -> None:
+    step = ToolStep(tool="askNotes", arguments={"question": "When?"}, result="x" * 900, status="ran", seconds=1.26)
+    outcome = truth_run.run_question(1, 1, question(), "user", {}, lambda *_: (said("3 April 2022.", steps=[step]), "3 April 2022."))
+    assert outcome.stop_reasons == ["answered"]
+    assert outcome.tools == [{"tool": "askNotes", "arguments": {"question": "When?"}, "status": "ran", "refused": False,
+                              "seconds": 1.3, "result": "x" * truth_run.TOOL_RESULT_SHOWN}]
+
+
+@pytest.mark.parametrize(("pending", "passed"), [(SimpleNamespace(writes=True), True), (None, False)])
+def test_a_request_to_save_must_wait_for_a_yes(pending: object, passed: bool) -> None:
+    result = said("Save this note?", pending=pending)
+    assert truth_run.judge(question(expect="confirm", must=[], never=[], source=[]), result, result.answer, [])[0] is passed
+
+
+@pytest.mark.parametrize(("used", "passed"), [("askNotes", True), ("askDatabase", False)])
+def test_a_right_answer_from_the_wrong_tool_fails(used: str, passed: bool) -> None:
+    step = ToolStep(tool=used, arguments={}, result="", status="ran", seconds=0.1)
+    result = said("3 April 2022.", steps=[step])
+    assert truth_run.judge(question(tools=["askNotes"]), result, result.answer, [])[0] is passed

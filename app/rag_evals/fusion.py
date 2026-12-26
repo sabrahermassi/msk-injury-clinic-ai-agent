@@ -12,6 +12,7 @@ first in only one. A chunk missing from a list gets nothing from it.
 from app.ask_notes.retrieve import RetrievedChunk
 from app.rag_evals.retriever import Retriever
 from app.core.search_filters import SearchFilters
+from app.core.step_log import logged
 
 RRF_K = 60
 CANDIDATES = 20  # each search returns this many; fusion picks the final top k from them
@@ -85,6 +86,7 @@ class WeightedRetriever:
         self.candidates = candidates
         self.name = f"weighted-{vector_weight}"
 
+    @logged
     def search(self, question: str, top_k: int, filters: SearchFilters | None = None) -> list[RetrievedChunk]:
         n = max(self.candidates, top_k)
         keyword, meaning = self.bm25.search(question, n, filters), self.vector.search(question, n, filters)

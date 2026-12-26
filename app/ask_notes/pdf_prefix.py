@@ -7,6 +7,7 @@ never holds the patient's name (the fields have none).
 
 from app.ask_notes.pdf_chunker import PdfChunk
 from app.ask_notes.pdf_fields import PATIENT_LABEL, DocumentFields, looks_like_a_name
+from app.core.step_log import logged
 
 TYPE_WORDS = {"report": "Report", "letter": "Letter", "lab_result": "Lab result"}
 
@@ -26,6 +27,7 @@ def search_header(fields: DocumentFields, section_title: str | None, with_body_p
     return " | ".join(part for part in (first, fields.doctor, body_part, title) if part)
 
 
+@logged
 def texts_to_embed(fields: DocumentFields, chunks: list[PdfChunk], with_body_part: bool = False) -> list[str]:
     """The text of each chunk with its header on a line above, in the order of `chunks`. The chunks are not changed."""
     texts = []

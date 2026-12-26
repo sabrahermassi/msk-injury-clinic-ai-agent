@@ -156,13 +156,15 @@ def report(found: list[Found]) -> str:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Count how often search brings the passages the truth test needs.")
     parser.add_argument("--email", required=True, help="the account on the _eval database that holds the notes and PDFs")
+    parser.add_argument("--questions", type=Path, default=QUESTIONS)
+    parser.add_argument("--passages", type=Path, default=PASSAGES)
     args = parser.parse_args(argv)
     require_eval_database(reader=True)
     user_id = terminal_user(args.email, "--email")
     embed_model = require_env("EMBED_MODEL")
-    questions = load_questions(QUESTIONS)
-    marked = load_marked(PASSAGES, questions)
-    setup: dict[str, Any] = run_record([QUESTIONS, PASSAGES])
+    questions = load_questions(args.questions)
+    marked = load_marked(args.passages, questions)
+    setup: dict[str, Any] = run_record([args.questions, args.passages])
     titles = {document.id: document.title for document in list_documents(user_id)}
     known = known_body_parts(user_id)
     found = []

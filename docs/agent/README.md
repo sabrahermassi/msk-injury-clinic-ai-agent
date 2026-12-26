@@ -347,6 +347,16 @@ passages are only about the other side of the body. On the 9 questions that fail
 before). All 60 asked once gave 31 true answers, against 19 in the first run's first pass (this counts every change since that run).
 Golden set: unchanged.
 
+#### Story golden set
+
+100 questions over 32 made-up PDFs of one made-up patient (`eval/truth/story/golden-v1.json`), 3 times each. Baseline for v1,
+run on 2026-12-26 (`truth-2026-12-26T22-42-48.json`, not committed because of its size):
+
+- **139 of 300 answers passed** (47, 46 and 46 of 100 per run).
+- Two of the five emergency questions got no emergency message in any run.
+- The largest group of failures was answers refused although the PDFs hold them.
+- The run was made before the field check learned accented letters; no name in the story PDFs has one.
+
 #### Search on its own
 
 How often search brings the passages the truth test needs, with no answering model: 47 questions with an answer, 65 facts
@@ -449,7 +459,7 @@ answer or saved anything; each one fails safely:
 | `uv run --env-file .env.eval python -m app.agent.golden_run --cases everyday`                     | The everyday questions ([results](slo-performance.md#change-everyday-questions-2026-12-25)) |
 | `uv run --env-file .env python -m app.agent.mcp_server`                                           | MCP server (Claude Desktop starts it for you)    |
 | `uv run --env-file .env.test pytest -q -rs tests/agent`                                           | This project's tests                             |
-| `uv run --env-file .env.eval python -m app.agent.truth_run --email <account>`                       | Questions with known answers (`eval/truth/questions.json`) over made-up notes and PDFs; `--load` uploads the PDFs first ([results](#truth-test)) |
+| `uv run --env-file .env.eval python -m app.agent.truth_run --email <account>`                       | Questions with known answers (`eval/truth/questions.json`) over made-up notes and PDFs; `--load` uploads the PDFs first; `--questions eval/truth/story/golden-v1.json` asks the story set ([results](#truth-test)) |
 | `uv run --env-file .env.eval python -m app.agent.search_run --email <account>`                      | How often search brings the passages those questions need ([results](#search-on-its-own)) |
 
 The web page is the Agent page on http://localhost:5173 (start the whole app, root README).
@@ -461,3 +471,13 @@ The web page is the Agent page on http://localhost:5173 (start the whole app, ro
 - [Prompt injection](prompt-injection.md): the layers and the test.
 - [MCP server](mcp-server.md): connect Claude Desktop.
 - [Performance: SLOs and results](slo-performance.md): the targets, the golden set, every experiment and the known limits.
+
+## Logs and traces
+
+- **App logs:** every step of an upload and a question writes a line when it starts and when it ends or fails, with a run id,
+  the time taken and the error's type. They hold ids and counts, never text (`app/core/step_log.py`).
+- **Traces:** eval runs on made-up data also keep what went into and came out of each step, text included
+  (`app/core/step_trace.py`). The truth test saves them with each answer. A long text that repeats in one
+  trace is written only the first time.
+- Upload trace: `uv run --env-file .env.eval python -m app.agent.upload_trace`
+- Read one trace: `uv run python -m app.agent.show_trace <result file> <question number or PDF name>`

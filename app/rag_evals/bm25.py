@@ -18,6 +18,7 @@ from datetime import date
 from app.ask_notes.retrieve import RetrievedChunk, filter_params
 from app.core.db import connect
 from app.core.search_filters import SearchFilters
+from app.core.step_log import logged
 
 K1 = 1.2  # how fast repeated words stop adding score (the usual default)
 B = 0.75  # how much long chunks are penalised (the usual default)
@@ -119,6 +120,7 @@ class BM25Retriever:
         self.user_id = user_id
         self.documents = documents  # also search the user's PDF chunks (off: notes only)
 
+    @logged
     def search(self, question: str, top_k: int, filters: SearchFilters | None = None) -> list[RetrievedChunk]:
         params = filter_params(filters, self.user_id, self.embed_model, self.documents)
         with connect(with_vectors=False, read_limits=True) as conn:

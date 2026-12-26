@@ -23,6 +23,7 @@ Run once with real models: uv run --env-file .env.eval python -m app.ask_notes.e
 
 import hashlib
 import json
+import os
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
@@ -46,7 +47,7 @@ from app.rag_evals.retrievers import make_retriever
 from app.core.search_filters import SearchFilters
 
 MODEL = "nomic-embed-text"
-USER = "eval-pdf-search"  # a synthetic user: its documents are deleted before and after the run
+USER = f"eval-pdf-search-{os.getpid()}"  # synthetic, one per run: a run deletes only its own documents
 DEPTH = 20  # chunks asked of every search, so the place of a question's first relevant chunk is known down to 20
 
 
@@ -124,6 +125,26 @@ def as_ranking(chunks: list[RetrievedChunk]) -> list[tuple[str, PdfChunk]]:
     return [(c.title or "", PdfChunk(c.position, c.page or 0, c.section_title, "text", c.text)) for c in chunks]
 
 
+def delete_leftovers(prefix: str) -> None:
+    """Delete the documents of earlier runs that died before their own clean-up. A run that is still going is kept."""
+    with connect() as conn:
+        rows = conn.execute("SELECT DISTINCT user_id FROM documents WHERE user_id LIKE %s", (f"{prefix}-%",)).fetchall()
+    for (user_id,) in rows:
+        pid = user_id.removeprefix(f"{prefix}-")
+        if pid.isdigit() and (int(pid) == os.getpid() or not running(int(pid))):
+            delete_documents(user_id)
+
+
+def running(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)  # signal 0 only asks whether the process is there
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
 def measure(method: Method, questions: list[DocumentQuestion], retriever: Retriever, user_id: str = USER) -> Row:
     cases, shown, ranks = [], [], {}
     for question in questions:
@@ -159,7 +180,7 @@ def main() -> None:
     require_eval_database()
     raw = json.loads((DOCUMENTS / "questions.json").read_text(encoding="utf-8"))["questions"]
     questions = answerable_questions(raw)
-    delete_documents(USER)
+    delete_leftovers("eval-pdf-search")
     try:
         counts = load_documents(USER, caching(partial(embed_documents, model=MODEL)))
         print(f"{len(counts)} PDFs saved as documents of a synthetic user, {sum(counts.values())} chunks, {len(questions)} questions, top {TOP}")
