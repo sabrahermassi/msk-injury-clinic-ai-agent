@@ -89,7 +89,9 @@ def ask_agent(question: str, conversation: Conversation, user_id: str) -> tuple[
     if result.pending is None or result.pending.writes:
         return result, result.answer
     ran = confirm_write(result.pending, default_registry(user_id))
-    return result, ran.message + (f"\n{ran.details}" if ran.details else "")
+    shown = ran.message + (f"\n{ran.details}" if ran.details else "")
+    conversation.memory.add(question, shown)  # as the page does after Run, so a follow-up sees it
+    return result, shown
 
 
 def cited_sources(result: AgentResult, titles: dict[int, str]) -> list[str]:
@@ -184,18 +186,17 @@ def main(argv: list[str] | None = None, ask: AskFn = ask_agent) -> None:
     parser.add_argument("--load", action="store_true", help="upload the PDFs into that account, then stop")
     parser.add_argument("--runs", type=int, default=3, help="how many times each question is asked")
     parser.add_argument("--only", help="one kind of question, for a try-out")
-    parser.add_argument("--questions", type=Path, default=QUESTIONS)
     args = parser.parse_args(argv)
     require_eval_database(reader=True)
     user_id = terminal_user(args.email, "--email")
     if args.load:
         load_pdfs(user_id)
         return
-    setup = run_record([args.questions])  # before the first question: what the run starts with
+    setup = run_record([QUESTIONS])  # before the first question: what the run starts with
     titles = {d.id: d.title for d in list_documents(user_id)}
     outcomes: list[Outcome] = []
     path = RESULTS_DIR / f"truth-{datetime.now(UTC):%Y-%m-%dT%H-%M-%S}.json"
-    for number, question in enumerate(load_questions(args.questions), 1):
+    for number, question in enumerate(load_questions(QUESTIONS), 1):
         if args.only not in (None, question.type):
             continue
         for run in range(1, args.runs + 1):

@@ -34,3 +34,7 @@ fa39e35cf0701b26db6aa5e3986e11cc5b5f6d16:eval/redesign/results/pdf-golden-202612
 8bf445408b3fa083b3cf05dc7608c64540be5e18:eval/redesign/results/pdf-golden-20261225-2244.json:generic-api-key:84
 # The same made-up PDF's SHA-256, in the result file of the review fixes to the wrong answers fix.
 94d9f5163dabdae73cb483d4b3e23a0b7d233ab2:eval/redesign/results/pdf-golden-20261226-0055.json:generic-api-key:84
+# The same made-up PDF's SHA-256, in the result files of the truth test fixes.
+38eeb8d4b3b773bb537748895ca0e3b67c5a8cc9:eval/redesign/results/pdf-golden-20261226-0238.json:generic-api-key:84
+a5e02ba1a993d47c54d21e1458ab66f2bb19f2b9:eval/redesign/results/pdf-golden-20261226-0248.json:generic-api-key:84
+a5e02ba1a993d47c54d21e1458ab66f2bb19f2b9:eval/redesign/results/pdf-golden-20261226-0325.json:generic-api-key:84

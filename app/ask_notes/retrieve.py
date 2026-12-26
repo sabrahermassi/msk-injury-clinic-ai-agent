@@ -171,16 +171,17 @@ def with_whole_short_documents(chunks: list[RetrievedChunk], embed_model: str, u
     for row in rows:
         whole.setdefault(row[1], []).append(row)
     given = {hit.chunk_id for hit in chunks}
-    best: dict[int, float] = {}
+    best: dict[int, RetrievedChunk] = {}
     for hit in chunks:
         if hit.document_id in whole:
-            best.setdefault(hit.document_id, hit.score)
+            best.setdefault(hit.document_id, hit)
     return chunks + [
         RetrievedChunk(
-            chunk_id=row[0], document_id=row[1], position=row[2], text=row[3], score=score, body_part=row[4],
+            chunk_id=row[0], document_id=row[1], position=row[2], text=row[3], score=hit.score, body_part=row[4],
             severity=None, note_date=row[5], page=row[6], section_title=row[7], title=row[8], doctor=row[9],
         )
-        for document_id, score in best.items()
+        for document_id, hit in best.items()
         for row in whole[document_id]
-        if row[0] not in given
+        # details edited since the search: the new ones may not pass its filters
+        if row[0] not in given and (row[4], row[5], row[9]) == (hit.body_part, hit.note_date, hit.doctor)
     ]

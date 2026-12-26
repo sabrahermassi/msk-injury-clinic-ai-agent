@@ -150,3 +150,15 @@ def test_a_run_reports_and_saves_the_misses(
     [saved] = tmp_path.glob("*.json")
     assert len(json.loads(saved.read_text(encoding="utf-8"))["outcomes"]) == 8  # four questions, twice
     assert "not_there" in capsys.readouterr().out and "name@example.com" not in saved.read_text(encoding="utf-8")
+
+
+def test_a_read_that_was_run_is_kept_for_the_follow_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    waiting = SimpleNamespace(pending=SimpleNamespace(writes=False))
+    monkeypatch.setattr(truth_run, "answer", lambda *a: waiting)
+    monkeypatch.setattr(truth_run, "log_outcome", lambda trace, result: None)
+    monkeypatch.setattr(truth_run, "default_registry", lambda user_id: None)
+    monkeypatch.setattr(truth_run, "confirm_write", lambda pending, registry: SimpleNamespace(message="3 April 2022", details=""))
+    conversation = Conversation()
+    assert truth_run.ask_agent("When?", conversation, "u")[1] == "3 April 2022"
+    assert "3 April 2022" in str(conversation.memory.context())
+

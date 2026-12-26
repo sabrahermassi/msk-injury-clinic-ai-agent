@@ -63,9 +63,10 @@ flowchart LR
   are the model's own wording and pass: demanding every word be in a quote refused 11 of 20 test questions.
 - **Check that the answer agrees with its quotes** (`app/ask_notes/agrees.py`, plain code): each number (digits, and the words
   two to twelve), date, side ("left knee") and doctor ("Dr. Marlow") in the answer must be in a quoted passage, or in that
-  passage's date, title, section title, saved doctor or saved body part. The question proves nothing.
+  passage's date, title, section title, saved doctor or saved body part (not when the passage itself names the other side). The
+  question proves nothing.
   An answer is also refused when the question names a side ("my left hip") and the quoted passages only name the other side of
-  that body part. The same fact written another way agrees:
+  that body part, unless the question asks for somewhere else ("or the other side"). The same fact written another way agrees:
   "6/10" and "six out of ten", "19 June 2024" and "June 19", "November 2023" and 3 November 2023. A failed check gets the same
   one retry, then the refusal. Under the medical warning, "call 112" needs no source. What it can't see:
   - a negation ("did not hurt"), or a wrong value that is also somewhere in the quoted passage;
@@ -121,7 +122,7 @@ the emergency lists first, before its router and the agent.
    limits, in the [PDF spec](../redesign/pdf-ingestion-spec.md#advice-questions-measured); a model label for it was tried and removed.
 3. **Your own medicines, results and scans are in scope, in plain code** (`MY_HEALTH`): "I", "my" or a phrase such as "gave me",
    with a word such as dose, blood, scan or surgery ("me" alone is not enough: "tell me a joke about surgery"). The small model called these off-topic. The agent uses the same words: if its model still gives the off-topic reply
-   to such a question, code runs askNotes.
+   to such a question, code runs askNotes. A question that names someone else ("my dad") is left to the model.
 4. **The model sorts the rest** into in scope or out of scope. It can't call a question urgent: the small
    model had little safety training and is easy to talk around, so it is never trusted to catch an
    emergency ([what isn't relied on](../agent/emergency-check.md#what-isnt-relied-on)). Out of scope gets "I can only answer questions about your

@@ -17,7 +17,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.ask_notes.agrees import other_side_only, unsupported
+from app.ask_notes.agrees import contradicts_side, other_side_only, unsupported
 from app.ask_notes.best_search import RERANK_CUTOFF, best_search
 from app.ask_notes.exact_path import with_exact_filters
 from app.ask_notes.input_check import (
@@ -189,18 +189,22 @@ def split_across_passages(quote: Quote, chunks: list[RetrievedChunk]) -> list[Qu
     return split if len(split) > 1 else [quote]
 
 
-def place_quotes(quotes: list[Quote], chunks: list[RetrievedChunk], fix_wrong_number: bool = False) -> list[Quote]:
+def place_quotes(
+    quotes: list[Quote], chunks: list[RetrievedChunk], fix_wrong_number: bool = False, one_each: bool = False
+) -> list[Quote]:
     """A quote that points to no passage (a title in place of the number, or a number that is out of range) is moved to the
     one passage that holds its words. With fix_wrong_number, so is a quote whose number points to a passage that does not
     hold its words (the small model often writes 1 for every quote), a copied passage header is removed, and a quote joined from
-    several passages is split: Ask turns this on. The doctor summary highlights do
-    not: there a quote from another note than the one named must be dropped. Two passages with the same words, or none,
+    several passages is split (not with one_each, for a caller that pairs each result with its pick): Ask turns this on. The
+    doctor summary highlights do not: there a quote from another note than the one named must be dropped. Two passages with the same words, or none,
     leave it as it is: find_bad_quotes then rejects it. This never accepts a quote that is not word for word in a passage:
     the check after it is unchanged."""
     placed = []
     quotes = [without_date_line(quote, chunks) for quote in quotes]
     if fix_wrong_number:
-        quotes = [part for quote in quotes for part in split_across_passages(without_label(quote, chunks), chunks)]
+        quotes = [without_label(quote, chunks) for quote in quotes]
+        if not one_each:
+            quotes = [part for quote in quotes for part in split_across_passages(quote, chunks)]
     for quote in quotes:
         text = normalize(quote.text)
         pointed = chunks[quote.chunk_id - 1].text if 1 <= quote.chunk_id <= len(chunks) else None
@@ -277,12 +281,20 @@ def mixed_in_words(answer: str, quotes: list[Quote], chunks: list[RetrievedChunk
     return mixed if len(mixed) >= MIN_MIXED_WORDS else []
 
 
+def saved_part(body_part: str | None, text: str) -> str | None:
+    return None if body_part and contradicts_side(body_part, text) else body_part
+
+
 def proof(quotes: list[Quote], chunks: list[RetrievedChunk]) -> str:
     """What the answer's facts must come from: the quoted passages, each with its date, title, section and saved doctor.
-    The saved body part counts too: a passage about "left hip" often says only "the pain".
+    The saved body part counts too: a passage about "left hip" often says only "the pain". Not when the passage
+    names the other side: one PDF can be about both.
     Not the question: "What did Dr. Smith say?" doesn't make Dr. Smith the one who said it."""
     used = [chunks[n - 1] for n in sorted({q.chunk_id for q in quotes})]
-    return "\n".join(part for c in used for part in (dated(c.note_date), c.title, c.section_title, c.body_part, c.doctor, c.text) if part)
+    return "\n".join(
+        part for c in used
+        for part in (dated(c.note_date), c.title, c.section_title, saved_part(c.body_part, c.text), c.doctor, c.text) if part
+    )
 
 
 def without_pages(answer: str, quotes: list[Quote], chunks: list[RetrievedChunk]) -> str:
@@ -324,11 +336,11 @@ def search_chunks(
         filters = with_exact_filters(question, filters, user_id, embed_model)  # a named doctor or date narrows the PDFs first
         narrowed = filters is not asked
         found = best_search(question, embed_model, filters, top_k, user_id)
-    # A named doctor or date already limited the search to that doctor's or day's documents, so the cutoff, which exists to
-    # refuse questions the documents don't talk about, is skipped: the right section there often scores just under it.
-    chunks = found if narrowed else [c for c in found if c.score >= RERANK_CUTOFF]
-    dropped = len(found) - len(chunks)
-    chunks = with_whole_short_documents(chunks, embed_model, user_id)
+        # A named doctor or date already limited the search to that doctor's or day's documents, so the cutoff, which exists to
+        # refuse questions the documents don't talk about, is skipped: the right section there often scores just under it.
+        chunks = found if narrowed else [c for c in found if c.score >= RERANK_CUTOFF]
+        dropped = len(found) - len(chunks)
+        chunks = with_whole_short_documents(chunks, embed_model, user_id)
     trace = query_log.current()
     if trace is not None:
         trace.chunk_ids = [c.chunk_id for c in chunks]

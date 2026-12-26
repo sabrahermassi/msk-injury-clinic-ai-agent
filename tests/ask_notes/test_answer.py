@@ -521,3 +521,18 @@ def test_an_answer_about_the_other_side_is_retried_then_refused(model: Prompts, 
     result = ask("How did I hurt my L hip?", "nomic-embed-text", user_id="test-user")
     assert result.refused and result.answer == REFUSAL
     assert "asks about the left hip" in model[1][-1]["content"]
+
+
+def test_the_saved_body_part_does_not_override_the_side_a_passage_names() -> None:
+    hip = chunk(1, "My right hip is tight after hills.").model_copy(update={"body_part": "left hip"})
+    assert unsupported("Your left hip is tight after hills.", proof([quote(1, hip.text)], [hip])) == ["left hip"]
+
+
+def test_a_question_asking_for_the_other_side_takes_it() -> None:
+    source = "right hip\nMy right hip was sore after hills"
+    assert other_side_only("Was the pain in my left hip or somewhere else?", source) == []
+
+
+def test_a_joined_quote_stays_one_when_each_must_stay_one() -> None:
+    joined = quote(1, "MRI of the left knee Exam date: 20 March 2024\nThere is a small tear of the medial meniscus.")
+    assert len(place_quotes([joined], MRI, fix_wrong_number=True, one_each=True)) == 1

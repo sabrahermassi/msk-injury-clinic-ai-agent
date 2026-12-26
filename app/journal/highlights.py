@@ -180,11 +180,12 @@ def check(picks: list[Pick], chunks: list[RetrievedChunk], key: str | None = Non
     dropped and counted."""
     usable = [p for p in picks if p.category in get_args(Category) and 5 <= len(normalize(p.quote)) <= MAX_QUOTE_CHARS]
     # A wrong note number is mended when exactly one note holds those words; the quote check after it is unchanged.
-    quotes = place_quotes([Quote(chunkId=p.note_number, text=p.quote) for p in usable], chunks, fix_wrong_number=True)
+    picked = [Quote(chunkId=p.note_number, text=p.quote) for p in usable]
+    quotes = place_quotes(picked, chunks, fix_wrong_number=True, one_each=True)
     bad = {id(q) for q in find_bad_quotes(quotes, chunks)}
     kept: list[Highlight] = []
     seen: set[tuple[int, str]] = set()
-    for pick, quote in zip(usable, quotes):
+    for pick, quote in zip(usable, quotes, strict=True):
         if id(quote) in bad:
             continue
         chunk = chunks[quote.chunk_id - 1]

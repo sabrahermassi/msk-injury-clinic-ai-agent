@@ -184,8 +184,19 @@ def sides_in(source: str) -> tuple[set[str], set[str], set[tuple[str, str]]]:
     return alone, written, {(side, place) for _, side, place in sides_named(source)} | {(s, p) for s in ("left", "right") for p in both}
 
 
+ASKS_ELSEWHERE = re.compile(r"\b(?:(?:some|any)where else|elsewhere|or (?:on )?the other (?:side|one))\b", re.IGNORECASE)
+
+
+def contradicts_side(label: str, text: str) -> bool:
+    """True when the text names a part the label gives a side to, on the other side: "right hip" under "left hip"."""
+    pairs = {(side, place) for _, side, place in sides_named(whole_sides(text))}
+    return any(("right" if side == "left" else "left", place) in pairs for _, side, place in sides_named(label))
+
+
 def other_side_only(question: str, source: str) -> list[str]:
     """The question's "left hip" when the source has only the right one. [] when any side asked about can be there."""
+    if ASKS_ELSEWHERE.search(question):  # "my left hip or somewhere else?": the other side is an answer
+        return []
     alone, _, pairs = sides_in(whole_sides(source))
     asked = sides_named(whole_sides(question))
     wrong = [said for said, side, place in asked

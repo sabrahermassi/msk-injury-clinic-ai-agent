@@ -65,6 +65,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Literal, Protocol
 
+import psycopg
 from ollama import Message  # noqa: TID251 - only the type of a message
 from pydantic import BaseModel, ValidationError
 
@@ -76,7 +77,8 @@ from app.ask_notes.input_check import (
     ADVICE_IN_ANSWER,
     CRISIS,
     MEDICAL,
-    MY_HEALTH,
+    SOMEONE_ELSE,
+    my_health,
     NO_ADVICE,
     OUT_OF_SCOPE,
     Level,
@@ -308,7 +310,7 @@ def about_the_user(question: str) -> bool:
     with no topic ("How bad was it?")."""
     short = len(re.findall(r"\w+", question)) <= MAX_FOLLOW_UP_WORDS
     return bool(ABOUT_THIS_CHAT.search(question) or ABOUT_MY_HEALTH.search(question)
-                or MY_HEALTH.search(question) or (short and FOLLOW_UP.search(question)))
+                or my_health(question) or (short and FOLLOW_UP.search(question)))
 
 
 NOT_OFF_TOPIC = ("The question is about the user or this conversation, so it is not off-topic. Answer it from "
@@ -378,6 +380,12 @@ NOTES_TOOLS = ("searchNotes", "askNotes", "askDatabase")
 ABOUT_TYPED_NOTES = re.compile(
     r"\b(?:(?<!clinic )(?<!discharge )notes?|journal|entry|entries|logged|severity|average|pain (?:level|score)s?|most painful|worst)\b"
     r"|\bi(?:'ve)? (?:write|wrote|written|log)\b",
+    re.IGNORECASE,
+)
+# a count over the whole journal: the passages askNotes reads can't give a total
+COUNTS_ENTRIES = re.compile(
+    r"\bhow often (?:have|has|did)\b|\bhow many (?:times(?! (?:a|per|each)\b)|(?:\w+ )?injuries)\b"  # not "times a day": a PDF's
+    r"|\bnumber of (?:times|injuries)\b|\bmost (?:often|times|common)\b",
     re.IGNORECASE,
 )
 WHICH_INJURY = ("I'm not sure which injury you mean. Name it in your question, for example: "
@@ -890,6 +898,15 @@ REFERS_BACK = re.compile(
 )
 
 
+def saved_pdfs(registry: ToolRegistry) -> bool:
+    """False when the list can't be read: the journal query the model chose still runs."""
+    try:
+        return registry.has_pdfs()
+    except psycopg.Error as error:
+        logger.warning("could not list the PDFs (%s)", type(error).__name__)
+        return False
+
+
 def run_agent(
     question: str,
     registry: ToolRegistry,
@@ -1131,7 +1148,8 @@ def run_agent(
                 problems.append(NEEDS_COUNT)
             # told it is not off-topic, the 3B model says so again: the search runs without it
             plain = said.translate(CURLY)
-            turned_away = (same_text(draft, OUT_OF_SCOPE) and bool(MY_HEALTH.search(plain) or ABOUT_MY_HEALTH.search(plain))
+            health = bool(my_health(plain) or ABOUT_MY_HEALTH.search(plain)) and not SOMEONE_ELSE.search(plain)
+            turned_away = (same_text(draft, OUT_OF_SCOPE) and health
                            and "askNotes" in registry.names() and not any(s.tool == "askNotes" for s in result.steps))
             if reads_notes or turned_away:  # code runs askNotes itself, then the model answers
                 run_notes_by_code()
@@ -1192,7 +1210,7 @@ def run_agent(
                 # "This knee pain is killing me" was asked as "How bad was it?" and answered about a heel
                 arguments = {**arguments, "question": for_ask_notes(said, str(arguments.get("question") or ""))}
             if (name == "askDatabase" and not ABOUT_TYPED_NOTES.search(said.translate(CURLY)) and not REFERS_BACK.search(said)
-                    and "askNotes" in registry.names() and registry.has_pdfs()):
+                    and not COUNTS_ENTRIES.search(said) and "askNotes" in registry.names() and saved_pdfs(registry)):
                 name, arguments, swapped = "askNotes", {"question": for_ask_notes(said)}, True
             if name == "askDatabase" and (unasked := unasked_filters(str(arguments.get("sql") or ""), said)):
                 words = ", ".join(f"'{w}'" for w in unasked)

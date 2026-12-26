@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 from datetime import date
 from typing import Any
 
+import psycopg
 import pytest
 from ollama import Message  # noqa: TID251 - the type of a message
 from pydantic import BaseModel
@@ -2040,3 +2041,26 @@ def test_my_own_scan_called_off_topic_is_searched_by_code() -> None:
     result = run_agent("What did the scan of my right cuff find?", lookup_registry(has_pdfs=False), chat=model)
     assert [step.tool for step in result.steps] == ["askNotes"]
     assert result.answer != OUT_OF_SCOPE
+
+
+def test_a_count_over_the_journal_stays_a_query_with_pdfs() -> None:
+    model = FakeModel(tool_call("askDatabase", question="x"), text("5 times."))
+    result = run_agent("How many times did my knee hurt in 2024?", lookup_registry(has_pdfs=True), chat=model)
+    assert [step.tool for step in result.steps] == ["askDatabase"]
+
+
+def test_how_many_times_a_day_is_still_looked_up_in_the_pdfs() -> None:
+    model = FakeModel(tool_call("askDatabase", question="x"), text("Done."))
+    result = run_agent("How many times a day was I told to use ice?", lookup_registry(has_pdfs=True), chat=model)
+    assert [step.tool for step in result.steps] == ["askNotes"]
+
+
+def test_a_pdf_list_that_cannot_be_read_leaves_the_query(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken() -> bool:
+        raise psycopg.OperationalError("locked")
+
+    registry = lookup_registry(has_pdfs=False)
+    registry.has_pdfs = broken
+    model = FakeModel(tool_call("askDatabase", question="x"), text("Done."))
+    result = run_agent("When was my shoulder operation?", registry, chat=model)
+    assert [step.tool for step in result.steps] == ["askDatabase"]

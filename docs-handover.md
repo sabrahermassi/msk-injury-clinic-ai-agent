@@ -38,7 +38,6 @@ Measured with the date change, which is now removed:
 
 - #13: a second real appointment also answers it; which answers count?
 - #14: should "lumbar" count where the test wants "back"? The questions are locked.
-- Commit: the branch also holds uncommitted work from before this session (`retrieve.py`, `answer.py`, `questions.json` and its hash, `truth_trace.py`, result files).
 
 # Debugging the failures (latest, use this over the older notes above)
 
@@ -63,15 +62,15 @@ The label is a guess from matching words. Reading each trace gave the reasons be
 |---|---|---|
 | Gave one thing when there were several, or two sources disagree | #3, 24, 34, 36, 47, 48, 49, 51 | 8 |
 | Didn't search (wrong tool, or follow-up skipped) | #19, 33, 44, 45, 50 | 5 |
-| Had the answer, gave up or used the wrong part | #11, 15, 46 | 3 |
-| Search didn't bring the passage | #13, 37, 43 | 3 |
+| Had the answer, gave up or used the wrong part | #11 | 1 |
+| Search didn't bring the passage | #13, 15, 37, 43, 46 | 5 |
 | Answer looks right, the test's wording marked it wrong | #14, 27, 35 | 3 |
 | The app's own check rejected the model's reply | #18, 52 | 2 |
 | Made up an answer about something not in the records | #20 | 1 |
 | The model crashed (token repeat limit) | #26 | 1 |
 
 - #34's text was saved and given to the model; it quoted only the introduction.
-- #15 and #46 did get the right passage in this run.
+- #15 and #46 did not get the right passage in this run (the tram-track note and the opinion section are missing).
 
 ## How to debug one
 
@@ -97,7 +96,7 @@ uv run --env-file .env.eval python -m app.agent.truth_trace --email <your eval a
 uv run --env-file .env.eval python -m app.agent.search_run --email <your eval account>
 ```
 
-- `truth_run.py` was already in the code; `truth_trace.py` was there but never committed; `search_run.py` is new and uncommitted.
+- `truth_trace` takes only a result file in `eval/truth/results/` made with the current `questions.json`.
 - The name for this work: error analysis (failure attribution, component-wise evaluation); search alone is retrieval evaluation, recall@k.
 
 ## Marking short correct answers

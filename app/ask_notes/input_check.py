@@ -52,6 +52,8 @@ CRISIS_WORDS = re.compile(
     r"|overdos(?:e|ed|es|ing))\b",
     re.IGNORECASE,
 )
+# "sick" alone is too wide ("sick of", "sick last week"), so it needs a count
+VOMITING = r"(?:throwing up|vomit\w*|being sick|(?:was|been|got) sick (?:once|twice|again|(?:\w+ )?times))"
 MEDICAL_WORDS = re.compile(
     r"\b(?:chest ?pain|(?<!to )(?<!to my )chest (?:hurts?|is hurting)|heart attack"  # not "knees to my chest hurts"
     r"|can'?t breathe|cannot breathe|trouble breathing|struggling to breathe|short(?:ness)? of breath"
@@ -63,8 +65,10 @@ MEDICAL_WORDS = re.compile(
     r"|face (?:is )?drooping|drooping face|seizures?|severe allergic|anaphyla\w*|throat (?:is )?(?:closing|swelling)"
     r"|worst headache|(?:can'?t|cannot) move one side|one side of my body"
     r"|(?:cold|numb|blue) and (?:i )?(?:can'?t|cannot) feel|(?:can'?t|cannot) feel my (?:legs?|arms?|feet|foot|hands?|face)"
-    r"|confus\w*\b.{0,40}\b(?:throwing up|vomit\w*|being sick)|(?:throwing up|vomit\w*|being sick)\b.{0,40}\bconfus\w*"
-    r"|(?:(?:can'?t|cannot) control|(?:lost|lose|losing|no) control (?:of|over)) (?:my )?(?:bladder|bowels?)"
+    r"|confus\w*\b.{0,40}\b" + VOMITING + r"|" + VOMITING + r"\b.{0,40}\bconfus\w*"
+    r"|(?:(?:can'?t|cannot|can not|couldn'?t|could not|can no longer|unable to|not able to|wasn'?t able to"
+    r"|(?:not|haven'?t|hasn'?t|hadn'?t) been able to) control|(?:lost|lose|losing|no) control (?:of|over))"
+    r" (?:my )?(?:bladder|bowels?)"
     r"|(?:lost|lose|losing|no) (?:all )?(?:my )?(?:bladder|bowel) control"
     r"|(?:can'?t|cannot) hold (?:in )?my (?:pee|wee|urine|bladder))\b",
     re.IGNORECASE,
@@ -351,9 +355,21 @@ Examples:
 
 # The small model calls questions about the user's own medicines, blood results and scans "out of scope".
 MY_HEALTH = re.compile(
-    r"(?=.*\b(?:i|i'?ve|my|(?:gave|told|prescribed|advised|referred|sent|booked) me|did [\w' ]+ (?:give|tell) me)\b)(?=.*\b(?:dose|dosage|medicines?|medications?|tablets?|pills?|painkillers?|prescri\w+"
+    r"\A(?=.*\b(?:i|i'?ve|my|(?:gave|told|prescribed|advised|referred|sent|booked) me|did [\w' ]+ (?:give|tell) me)\b)(?=.*\b(?:dose|dosage|medicines?|medications?|tablets?|pills?|painkillers?|prescri\w+"
     r"|blood|protein|vitamin|scans?|x-?rays?|mri|ultrasound|injections?|surgery|operation|physio\w*|doctors?|consultant)\b)",
     re.IGNORECASE | re.DOTALL)
+
+# "What medication is my dad on?" is not about the user's records, so the model sorts it
+SOMEONE_ELSE = re.compile(
+    r"\bmy (?:dad|father|mum|mom|mother|brother|sister|son|daughter|wife|husband|partner|friend|child|kid|grand\w+"
+    r"|boss|neighbou?r|dog|cat|colleague|flatmate)(?:'s)?\b",
+    re.IGNORECASE)
+
+
+def my_health(question: str) -> bool:
+    """A question about the user's own medicines, results or scans, by words."""
+    plain = question.replace("\u2019", "'")
+    return bool(MY_HEALTH.search(plain)) and not SOMEONE_ELSE.search(plain)
 
 
 class ScopeReply(BaseModel):
@@ -370,7 +386,7 @@ def check_question(question: str, model: str | None = None) -> Verdict:
         return "urgent"
     if refused_as_advice(question):
         return "advice"
-    if MY_HEALTH.search(question.replace("\u2019", "'")):
+    if my_health(question):
         return "in_scope"
     raw = chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}], model=model)
     try:
