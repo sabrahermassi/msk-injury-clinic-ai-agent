@@ -88,7 +88,9 @@ flowchart LR
   wrongly refuses 3 of 32 answerable ones (12 before the fixes below). 60 newer questions are harder: hit@5 94%, 9 of 48
   wrongly refused, 12 of 12 unanswerable refused. See "Section title in the search, measured" in the spec.
   With the quote repairs above, one run on 2026-12-26 wrongly refused 1 of the first 32 (2 in the run before it), refused 8 of 8
-  unanswerable and was judged faithful 0.83 (`pdf-golden-20261226-0238.json`).
+  unanswerable and was judged faithful 0.83 (`pdf-golden-20261226-0238.json`). With short PDFs sent whole, the 60 newer
+  questions gave hit@5 96%, 7 of 48 wrongly refused, 11 of 12 refused and faithful 0.64 (was 0.76), so they answer more and are
+  less often faithful (`pdf-golden-2-20261226-2143.json`).
 - The prompt tells the model to read every passage and answer from one that states the answer, even a table row or a short sentence, and to say `found: false` only if none does. On the PDF golden set this took wrongly refused answers from 12 to 8 of 32 together with the `place_quotes` change, and skipping the cutoff when a named doctor or date narrowed the search took it to 6, and rewording two golden questions that were advice questions by mistake to 4, and letting "how far could I" through the advice list to 3; unanswerable questions refused stayed 8 of 8 and the notes golden set was unchanged (tool choice 17 of 29, correct refusals 3 of 5, with the old and the new prompt on the same day). The Ask Notes not-found eval (`app.ask_notes.evaluation.not_found`) was rerun on 2026-12-23 on the eval database: 8 of 8 refused, 14 of 16 answered.
 - **The answer never gives advice of its own** (`gives_advice` in `input_check.py`, a phrase list, no model). "You should rest it" or
   "that is normal" goes back to the model once. If the rewrite still advises, the user gets "I couldn't answer that without giving
