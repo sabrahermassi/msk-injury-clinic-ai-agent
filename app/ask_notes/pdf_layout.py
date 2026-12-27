@@ -21,6 +21,7 @@ MIN_COLUMN_LINE = 0.25  # a column's usual line is at least this share of the pa
 MAX_ACROSS = 0.3  # full-width lines hold at most this share of the page's characters
 # "Patient: ... Date: ..." on one row is one line. A longer value is a sentence in a column, so it is left in its column.
 VALUE_WORDS = 5
+ALIGNED_X = 2.0  # points: two lines that start this close start in the same column
 # Prose wraps onto a line starting in lower case; a table's cells don't. Each column needs this share of such line ends.
 WRAPPED = 0.3
 # A table's cells can wrap too, but they start on the same rows on both sides: this many, and this share of all the starts.
@@ -116,18 +117,23 @@ def crosses_middle(row: list[dict[str, Any]], width: float) -> bool:
 def header_fields(rows: list[list[dict[str, Any]]], width: float) -> list[list[dict[str, Any]]]:
     """The rows of two or more labelled fields above the column text, like a page header: they are read across. The column
     text starts at the first other row on one side of the middle that has two parts, follows a field row or names a side
-    (a column's heading, "Left knee"). A letterhead above the fields is neither. None when a row holds one label twice."""
-    found = []
+    (a column's heading, "Left knee"). A letterhead above the fields is neither. None when a row holds one label twice, or
+    when a line above the fields starts where their second field does: that is the right column's heading."""
+    found: list[list[dict[str, Any]]] = []
+    above: list[float] = []
     for row in rows:
-        labels = [label_of(run) for run in runs_of(row)]
+        runs = runs_of(row)
+        labels = [label_of(run) for run in runs]
         if len(labels) > 1 and None not in labels:
-            if len(set(labels)) < len(labels):
+            if len(set(labels)) < len(labels) or any(abs(run[0]["x0"] - x) <= ALIGNED_X for run in runs[1:] for x in above):
                 return []
             found.append(row)
         elif None in labels and not crosses_middle(row, width) and (
-            len(labels) > 1 or found or sides_written(" ".join(text_of(run) for run in runs_of(row)))
+            len(labels) > 1 or found or sides_written(" ".join(text_of(run) for run in runs))
         ):
             break
+        elif labels == [None] and not found:
+            above.append(row[0]["x0"])
     return found
 
 

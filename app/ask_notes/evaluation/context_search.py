@@ -126,7 +126,7 @@ def run_variant(half: str, name: str, fields: dict[str, DocumentFields], answers
     remove(user)
     rows: list[dict[str, Any]] = []
     try:
-        join = join_small_chunks if name == "joined" else list
+        join = join_small_chunks if name == "joined" else lambda chunks, body_part: chunks
         with patched(ingest, "fields_of", same_fields), patched(ingest, "join_small_chunks", join):
             for path in sorted((SET / half).glob("*.pdf")):
                 current = path.name

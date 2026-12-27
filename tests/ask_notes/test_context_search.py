@@ -91,7 +91,7 @@ def test_a_run_saves_scores_and_removes_the_pdfs(
         cut = [PdfChunk(0, 1, None, "text", "injection"), PdfChunk(1, 1, None, "text", "it helped")]
         read = vars(ingest)  # the run swaps these two on the upload module for its own
         read["fields_of"](cut)
-        saved.append([c.text for c in read["join_small_chunks"](cut)])
+        saved.append([c.text for c in read["join_small_chunks"](cut, None)])
 
     monkeypatch.setenv("EMBED_MODEL", "fake")
     monkeypatch.setattr(cs, "SET", tmp_path)

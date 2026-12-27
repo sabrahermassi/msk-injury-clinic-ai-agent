@@ -13,7 +13,7 @@ The rules are in docs/redesign/pdf-ingestion-spec.md, "Chunking". In short:
 - The text saved is cleaned: line breaks inside a paragraph become spaces, a word broken by a hyphen at the end of a
   line is joined, runs of spaces become one. The quote check later compares with this text.
 - Running headers, footers and page numbers are dropped.
-- Short neighbouring chunks on the same page are then saved as one (join_small_chunks), with the later headings in its text.
+- Short neighbouring chunks on the same page are then saved as one (join_small_chunks), with the headings in its text.
 
 This file reads no PDF and calls no model: it takes the layout and returns chunks, so every rule is a plain test.
 """
@@ -407,25 +407,31 @@ def _size(text: str) -> int:
     return len(text.strip().replace("\n\n", "\n"))
 
 
-def _other_sides(first: PdfChunk, second: PdfChunk) -> bool:
-    # The side checks read the whole quoted chunk, so a left and a right section in one would pass the wrong knee's value.
-    one, two = (sides_written(f"{chunk.section_title or ''}\n{chunk.text}") for chunk in (first, second))
+def _other_sides(first: PdfChunk, second: PdfChunk, saved: set[str]) -> bool:
+    # The side checks read the whole quoted chunk. One naming no side is about the document's saved side, so that is its side.
+    one, two = (sides_written(f"{chunk.section_title or ''}\n{chunk.text}") or saved for chunk in (first, second))
     return bool(one and two and one != two)
 
 
 @logged
-def join_small_chunks(chunks: list[PdfChunk], limit: int = JOINED_CHARS) -> list[PdfChunk]:
-    """Neighbouring chunks of one page as one while they fit `limit`, each later heading kept above its own words.
+def join_small_chunks(chunks: list[PdfChunk], body_part: str | None = None, limit: int = JOINED_CHARS) -> list[PdfChunk]:
+    """Neighbouring chunks of one page as one while they fit `limit` and are about the same side. body_part: the document's.
 
-    Never across a page: a citation has one page number. Never two that name different sides. The joined chunk keeps the first one's section title and kind.
+    Never across a page: a citation has one page number. A chunk holding two sections keeps each heading above its own words
+    and has no section title, so a citation can't name the wrong one. It keeps the first one's kind.
     """
     if any(chunk.parent_position is not None for chunk in chunks):
         return chunks  # "rows" table mode: its rows point at their table by position
+    saved = sides_written(body_part or "")
     out: list[PdfChunk] = []
     for chunk in chunks:
-        fits = out and chunk.page == out[-1].page and _size(out[-1].text) + _size(_titled(chunk)) < limit
-        if fits and not _other_sides(out[-1], chunk):
-            out[-1] = replace(out[-1], text=f"{out[-1].text}\n{_titled(chunk)}")
+        last = out[-1] if out else None
+        if last and chunk.page == last.page and _size(_titled(last)) + _size(_titled(chunk)) < limit and not _other_sides(last, chunk, saved):
+            if chunk.section_title == last.section_title:
+                out[-1] = replace(last, text=f"{last.text}\n{chunk.text}")
+            else:
+                text = f"{_titled(last)}\n{_titled(chunk)}".lstrip("\n")
+                out[-1] = replace(last, section_title=None, text=text)
         else:
             out.append(replace(chunk, position=len(out)))
     return out

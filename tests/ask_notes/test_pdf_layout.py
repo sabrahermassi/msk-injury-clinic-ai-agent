@@ -289,3 +289,13 @@ def test_header_fields_under_a_letterhead_stay_one_row() -> None:
     letterhead = text_at(57, 770, "Meridian Physiotherapy", "F2") + text_at(57, 755, "5 Mill Lane", size=9)
     fields = text_at(57, 735, "Patient: Alex Sample") + text_at(365, 735, "Date of birth: 14 May 1990")
     assert "Patient: Alex Sample Date of birth: 14 May 1990" in columns_between(letterhead + fields, "")
+
+
+@pytest.mark.parametrize("gap_at", [320, 250])
+def test_column_headings_naming_no_side_are_not_read_as_a_page_header(gap_at: int) -> None:
+    left = ["Flexion: 130 degrees here", "Swelling: none at all now", "Warmth: none felt today", "Strength: full once again"]
+    right = ["Pain: three of ten today", "Bruising: fading slowly now", "Stairs: only with a rail", "Squat: to half depth only"]
+    stream = text_at(57, 730, "Before surgery", "F2", size=9) + text_at(gap_at, 718, "After surgery", "F2", size=9)
+    stream += "".join(text_at(57, 700 - 20 * n, a, size=9) + text_at(gap_at, 700 - 20 * n, b, size=9)
+                      for n, (a, b) in enumerate(zip(left, right, strict=True)))
+    assert order_of(check_pdf(pdf_with(stream)).layout) == ["Before surgery", *left, "After surgery", *right]

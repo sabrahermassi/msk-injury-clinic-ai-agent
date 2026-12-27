@@ -503,13 +503,14 @@ def small(position: int, page: int, title: str | None, text: str, kind: str = "t
 
 
 def test_short_neighbours_are_joined_with_the_later_headings_kept() -> None:
-    out = join_small_chunks([small(0, 1, "Visit 1", "injection"), small(1, 1, "Visit 2", "it helped"), small(2, 1, "Visit 3", "x" * 50)], 40)
-    assert [(c.position, c.section_title, c.text) for c in out] == [(0, "Visit 1", "injection\n\nVisit 2\n\nit helped"), (1, "Visit 3", "x" * 50)]
+    out = join_small_chunks([small(0, 1, "Visit 1", "injection"), small(1, 1, "Visit 2", "it helped"), small(2, 1, "Visit 3", "x" * 50)], limit=40)
+    assert [(c.position, c.section_title, c.text) for c in out] == [
+        (0, None, "Visit 1\n\ninjection\n\nVisit 2\n\nit helped"), (1, "Visit 3", "x" * 50)]
 
 
 def test_a_group_that_does_not_fit_starts_again_without_repeating_its_heading() -> None:
-    out = join_small_chunks([small(0, 1, "A", "x" * 30), small(1, 1, "B", "y" * 30), small(2, 1, "C", "z")], 40)
-    assert [(c.section_title, c.text) for c in out] == [("A", "x" * 30), ("B", "y" * 30 + "\n\nC\n\nz")]
+    out = join_small_chunks([small(0, 1, "A", "x" * 30), small(1, 1, "B", "y" * 30), small(2, 1, "C", "z")], limit=40)
+    assert [(c.section_title, c.text) for c in out] == [("A", "x" * 30), (None, "B\n\n" + "y" * 30 + "\n\nC\n\nz")]
 
 
 def test_chunks_of_two_pages_are_never_joined() -> None:
@@ -523,7 +524,7 @@ def test_table_rows_and_their_table_are_left_as_they_are() -> None:
 
 
 def test_a_sentence_copied_from_under_a_joined_heading_is_not_advice() -> None:
-    chunks = [small(0, 1, "Findings", "Mild swelling of the left knee."), small(1, 1, "Plan", "Avoid running for two weeks.")]
+    chunks = [small(0, 1, "Findings", "Mild swelling of the knee."), small(1, 1, "Plan", "Avoid running for two weeks.")]
     [joined] = join_small_chunks(chunks)
     assert not gives_advice("Avoid running for two weeks.", joined.text)
 
@@ -533,6 +534,18 @@ def test_a_left_and_a_right_section_are_not_joined() -> None:
     assert join_small_chunks(chunks) == chunks
 
 
-def test_a_section_naming_no_side_is_joined_to_one_that_does() -> None:
-    [joined] = join_small_chunks([small(0, 1, "L knee", "Mild swelling."), small(1, 1, "Plan", "Ice it.")])
-    assert joined.text == "Mild swelling.\n\nPlan\n\nIce it."
+def test_a_section_naming_no_side_takes_the_documents_side() -> None:
+    chunks = [small(0, 1, "Findings", "Flexion was 85 degrees."), small(1, 1, "Comparison", "The right knee was normal.")]
+    assert join_small_chunks(chunks, "left knee") == chunks
+    assert len(join_small_chunks(chunks, "right knee")) == 1
+    assert len(join_small_chunks(chunks, None)) == 1
+
+
+def test_sections_naming_the_same_side_are_joined_under_no_section_title() -> None:
+    [joined] = join_small_chunks([small(0, 1, "L knee", "Mild swelling."), small(1, 1, "Plan", "Ice the left knee.")])
+    assert joined.section_title is None and joined.text == "L knee\n\nMild swelling.\n\nPlan\n\nIce the left knee."
+
+
+def test_pieces_of_one_section_keep_its_title() -> None:
+    [joined] = join_small_chunks([small(0, 1, "Plan", "Ice it."), small(1, 1, "Plan", "Rest it.")])
+    assert (joined.section_title, joined.text) == ("Plan", "Ice it.\nRest it.")
