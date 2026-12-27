@@ -293,6 +293,8 @@ def main(argv: list[str] | None = None, ask: AskFn = ask_agent) -> None:
     parser.add_argument("--load", action="store_true", help="upload the PDFs into that account, then stop")
     parser.add_argument("--runs", type=int, default=3, help="how many times each question is asked")
     parser.add_argument("--only", help="one kind of question, for a try-out")
+    parser.add_argument("--numbers", type=lambda text: {int(n) for n in text.split(",")},
+                        help="only these question numbers, such as 10,23")
     parser.add_argument("--questions", type=Path, default=QUESTIONS)
     args = parser.parse_args(argv)
     args.questions = in_eval(args.questions)
@@ -304,7 +306,7 @@ def main(argv: list[str] | None = None, ask: AskFn = ask_agent) -> None:
     setup = run_record([args.questions])  # before the first question: what the run starts with
     titles = {d.id: d.title for d in list_documents(user_id)}
     questions = [(number, question) for number, question in enumerate(load_questions(args.questions), 1)
-                 if args.only in (None, question.type)]
+                 if args.only in (None, question.type) and (args.numbers is None or number in args.numbers)]
     if missing := missing_documents([question for _, question in questions], titles):
         parser.error(f"the account lacks {len(missing)} documents, such as {missing[0]}: run --load with the same --questions")
     outcomes: list[Outcome] = []

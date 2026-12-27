@@ -586,3 +586,37 @@ def test_a_question_asking_for_the_other_side_takes_it() -> None:
 def test_a_joined_quote_stays_one_when_each_must_stay_one() -> None:
     joined = quote(1, "MRI of the left knee Exam date: 20 March 2024\nThere is a small tear of the medial meniscus.")
     assert len(place_quotes([joined], MRI, fix_wrong_number=True, one_each=True)) == 1
+
+
+@pytest.mark.parametrize("said, kept", [
+    ("First attempt at sprinting. 3 weeks.", "First attempt at sprinting 3 weeks"),
+    ("Dr. Kowalski sport physician", "Dr. Kowalski, sport physician"),
+    ("Between the courses Alex had two", "(Between the courses) Alex had two"),
+])
+def test_a_quote_that_differs_only_in_punctuation_takes_the_passages_words(said: str, kept: str) -> None:
+    chunks = [chunk(1, "Other words."), chunk(2, f"Table: {kept}")]
+    placed = place_quotes([quote(1, said)], chunks, fix_wrong_number=True)
+    assert [(q.chunk_id, q.text) for q in placed] == [(2, kept)]
+    assert find_bad_quotes(placed, chunks) == []
+
+
+@pytest.mark.parametrize("said", ["The dose was 35 mg", "The dose was 5 mg", "The dose was 3.5 mg daily", "The dose was 3.5 g"])
+def test_a_quote_with_other_words_or_numbers_is_still_rejected(said: str) -> None:
+    chunks = [chunk(1, "The dose was 3.5 mg.")]
+    assert find_bad_quotes(place_quotes([quote(1, said)], chunks, fix_wrong_number=True), chunks) != []
+
+
+def test_a_point_before_a_digit_is_not_dropped() -> None:
+    chunks = [chunk(1, "Take .5 of a tablet.")]
+    assert find_bad_quotes(place_quotes([quote(1, "Take 5 of a tablet")], chunks, fix_wrong_number=True), chunks) != []
+
+
+def test_punctuation_that_matches_two_other_passages_is_still_rejected() -> None:
+    chunks = [chunk(1, "Other words."), chunk(2, "Rest, then walk."), chunk(3, "Rest, then walk.")]
+    assert find_bad_quotes(place_quotes([quote(1, "Rest then walk")], chunks, fix_wrong_number=True), chunks) != []
+
+
+def test_the_doctor_summary_keeps_the_strict_quote() -> None:
+    chunks = [chunk(1, "Rest, then walk.")]
+    kept = [quote(1, "Rest then walk")]
+    assert place_quotes(kept, chunks, fix_wrong_number=True, one_each=True) == kept

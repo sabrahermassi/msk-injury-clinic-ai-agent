@@ -500,7 +500,7 @@ answer or saved anything; each one fails safely:
 | `uv run --env-file .env.eval python -m app.agent.golden_run --cases search_first`                 | 22 questions in other wordings, written before a search-first trial |
 | `uv run --env-file .env python -m app.agent.mcp_server`                                           | MCP server (Claude Desktop starts it for you)    |
 | `uv run --env-file .env.test pytest -q -rs tests/agent`                                           | This project's tests                             |
-| `uv run --env-file .env.eval python -m app.agent.truth_run --email <account>`                       | Questions with known answers (`eval/truth/questions.json`) over made-up notes and PDFs; `--load` uploads the question file's PDFs first, and a run stops if one it expects is missing; `--questions eval/truth/story/golden-v2.json` asks the story set ([results](#truth-test)) |
+| `uv run --env-file .env.eval python -m app.agent.truth_run --email <account>`                       | Questions with known answers (`eval/truth/questions.json`) over made-up notes and PDFs; `--load` uploads the question file's PDFs first, and a run stops if one it expects is missing; `--questions eval/truth/story/golden-v2.json` asks the story set; `--numbers 10,23` asks only those questions ([results](#truth-test)) |
 | `uv run --env-file .env.eval python -m app.agent.search_run --email <account>`                      | How often search brings the passages those questions need ([results](#search-on-its-own)) |
 
 The web page is the Agent page on http://localhost:5173 (start the whole app, root README).
