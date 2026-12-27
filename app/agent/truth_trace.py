@@ -28,6 +28,7 @@ from app.ask_notes.ingest_document import list_documents
 from app.core.accounts import terminal_user
 from app.core.database_guard import require_eval_database
 from app.core.db import connect
+from app.core.eval_path import in_eval
 from app.core.run_record import file_hashes
 
 
@@ -84,6 +85,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--results", type=Path, required=True, help=f"a truth test result file in {RESULTS_DIR}")
     parser.add_argument("--questions", type=Path, default=QUESTIONS)
     args = parser.parse_args(argv)
+    args.questions = in_eval(args.questions)
     results = args.results.resolve()
     if not results.is_relative_to(RESULTS_DIR.resolve()):
         parser.error(f"--results must be a file in {RESULTS_DIR}")
