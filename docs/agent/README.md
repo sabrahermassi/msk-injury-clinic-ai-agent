@@ -526,11 +526,11 @@ The web page is the Agent page on http://localhost:5173 (start the whole app, ro
   (`app/core/step_trace.py`). The truth test saves them with each answer; the golden run saves them in
   `eval/agent/results/traces/`, which git ignores; the upload trace saves them in `eval/truth/results/`.
   A step that fails is recorded with its error; a mistake in recording only marks the value "not recorded", and the step runs on.
-- **A screen for golden runs and upload traces:** [Phoenix](https://arize.com/docs/phoenix) runs on this computer only and shows
+- **A screen for golden runs, truth tests and upload traces:** [Phoenix](https://arize.com/docs/phoenix) runs on this computer only and shows
   each question's steps and time (tokens per question), and each uploaded PDF's and saved note's steps and time. A failed one
   is named `FAIL`. Questions asked in the app are not sent. Start it in its own terminal (the first time downloads it),
   send a result file, then open http://127.0.0.1:6006:
   - `PHOENIX_TELEMETRY_ENABLED=false PHOENIX_ALLOW_EXTERNAL_RESOURCES=false uvx arize-phoenix@23.3.0 serve`
-  - `uv run python -m app.agent.to_phoenix <golden run or upload-trace result file>`
+  - `uv run python -m app.agent.to_phoenix <golden, truth or upload-trace result file>` (`--follow` for a running truth test)
 - Upload and note-saving trace, on made-up PDFs and notes: `uv run --env-file .env.eval python -m app.agent.upload_trace` (saves 5 notes; `--notes` changes it)
 - Read one trace: `uv run python -m app.agent.show_trace <result file> <question number or id, PDF name or note id>`

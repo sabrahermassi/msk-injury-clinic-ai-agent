@@ -102,3 +102,43 @@ def test_the_command_sends_an_upload_trace_file_only_under_its_own_name(
     assert sent == ["upload-trace-1"] and "Sent 1 traces" in capsys.readouterr().out
     with pytest.raises(SystemExit, match="Not a golden run"):
         to_phoenix.main([str(other)])
+
+
+def outcome(**fields: Any) -> dict[str, Any]:
+    step = {"step": "run_hybrid", "depth": 0, "in": [], "start": 100.0, "seconds": 2.0}
+    return {"number": 6, "run": 1, "type": "time", "question": "When?", "true": "April", "answer": "May",
+            "true_ok": False, "source_ok": None, "error": None, "trace": [step], **fields}
+
+
+def test_a_wrong_truth_answer_is_marked_with_what_was_expected() -> None:
+    exporter = InMemorySpanExporter()
+    to_phoenix.send_answers([outcome(), outcome(run=2, true_ok=True)], "truth-1", exporter)
+    spans = {span.name: span for span in exporter.get_finished_spans()}
+    bad = spans["FAIL #6 run 1 time"]
+    assert bad.status.description == "wrong answer, expected: April" and bad.end_time == 102 * to_phoenix.SECOND
+    assert "ok #6 run 2 time" in spans
+
+
+@pytest.mark.usefixtures("any_folder")
+def test_follow_sends_each_new_answer_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    results = tmp_path / "truth-1.json"
+    results.write_text(json.dumps({"outcomes": [outcome()]}), encoding="utf-8")
+    sent: list[int] = []
+
+    def next_answer(seconds: float) -> None:
+        if len(sent) > 1:
+            raise KeyboardInterrupt
+        results.write_text(json.dumps({"outcomes": [outcome(), outcome(run=2)]}), encoding="utf-8")
+
+    monkeypatch.setattr(to_phoenix, "send_answers", lambda outcomes, *_: sent.append(len(outcomes)))
+    monkeypatch.setattr("time.sleep", next_answer)
+    with pytest.raises(KeyboardInterrupt):
+        to_phoenix.follow(results, to_phoenix.Checked(endpoint=to_phoenix.PHOENIX))
+    assert sent == [1, 1]
+
+
+def test_a_second_batch_of_answers_still_reaches_phoenix() -> None:
+    exporter = InMemorySpanExporter()
+    to_phoenix.send_answers([outcome()], "truth-1", exporter)
+    to_phoenix.send_answers([outcome(run=2)], "truth-1", exporter)
+    assert {span.name for span in exporter.get_finished_spans()} >= {"FAIL #6 run 1 time", "FAIL #6 run 2 time"}

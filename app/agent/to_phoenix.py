@@ -1,8 +1,9 @@
-"""Send a golden run's or an upload trace's saved steps to a Phoenix screen on this computer, to browse failures, time and tokens.
+"""Send the saved steps of a golden run, truth test or upload trace to a Phoenix screen on this computer.
 
-    uv run python -m app.agent.to_phoenix <golden run or upload-trace result file>
+    uv run python -m app.agent.to_phoenix <golden, truth or upload-trace result file> [--follow]
 
-The steps hold text, so they go to 127.0.0.1 only, and only those two files (made-up data) are read.
+The steps hold text, so they go to 127.0.0.1 only, and only those three (made-up data) are read.
+--follow keeps sending a truth test's new answers while it runs; stop it with Ctrl-C.
 """
 
 import argparse
@@ -88,6 +89,43 @@ def send_saves(run: dict[str, Any], name: str, exporter: SpanExporter) -> None:
     provider.shutdown()
 
 
+def send_answers(outcomes: list[dict[str, Any]], name: str, exporter: SpanExporter) -> None:
+    """One trace per answer of a truth test, FAIL where the test counted it wrong."""
+    provider = project(name, exporter)
+    tracer = provider.get_tracer(__name__)
+    for outcome in outcomes:
+        steps = outcome["trace"]
+        wrong = [] if outcome["true_ok"] else [f"wrong answer, expected: {outcome['true']}"]
+        wrong += ["source not cited"] if outcome["source_ok"] is False else []
+        wrong += [outcome["error"]] if outcome["error"] else []
+        start = int(steps[0]["start"] * SECOND) if steps else time.time_ns()
+        ended = max((int((s["start"] + s.get("seconds", 0)) * SECOND) for s in steps), default=start)
+        title = f"#{outcome['number']} run {outcome['run']} {outcome['type']}"
+        root = tracer.start_span(f"{'FAIL' if wrong else 'ok'} {title}", start_time=start)
+        root.set_attribute("openinference.span.kind", "CHAIN")
+        root.set_attribute("input.value", outcome["question"])
+        root.set_attribute("output.value", outcome["answer"])
+        if wrong:
+            root.set_status(Status(StatusCode.ERROR, "; ".join(wrong)))
+        add_steps(tracer, root, steps, start)
+        root.end(ended)
+    # no shutdown: it closes the exporter too, and --follow sends the next batch through it
+
+
+def follow(results: Path, exporter: "Checked", pause: float = 15) -> None:
+    """Send each new answer of a running truth test once. The test replaces its file whole, so a read is never half."""
+    sent = 0
+    while True:
+        outcomes = with_steps(results)["outcomes"]
+        if len(outcomes) > sent:
+            send_answers(outcomes[sent:], results.stem, exporter)
+            if exporter.failed:
+                raise SystemExit(f"Phoenix did not take {exporter.failed} steps. Restart it, then run this again.")
+            sent = len(outcomes)
+            print(f"Sent {sent} answers so far.", flush=True)
+        time.sleep(pause)
+
+
 def send(run: dict[str, Any], questions: dict[str, str], exporter: SpanExporter) -> None:
     """One trace per question, named FAIL or ok with its id."""
     provider = project(run["run_id"], exporter)
@@ -128,14 +166,20 @@ class Checked(OTLPSpanExporter):
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Show a golden run's steps in Phoenix.")
     parser.add_argument("results", type=Path)
+    parser.add_argument("--follow", action="store_true", help="keep sending a running truth test's new answers")
     args = parser.parse_args(argv)
     run = with_steps(args.results)
     saves = "uploads" in run and args.results.name.startswith("upload-trace")
+    answers = "outcomes" in run and args.results.name.startswith("truth-")
+    if args.follow and not answers:
+        raise SystemExit("--follow is for a truth test's result file only.")
     if saves:
         name, sent = args.results.stem, len(run["uploads"]) + len(run.get("notes", []))
+    elif answers:
+        name, sent = args.results.stem, len(run["outcomes"])
     else:
         if "golden" not in run.get("run_id", ""):
-            raise SystemExit("Not a golden run or upload trace result: only those are sent, because they hold made-up data only.")
+            raise SystemExit("Not a golden run, truth test or upload trace result: only those are sent, because they hold made-up data only.")
         if "case_file" not in run:
             raise SystemExit("This result file does not name its question file. Make a new golden run and send that one.")
         questions = {case.id: case.question for case in load_golden(in_eval(Path(run["case_file"]))).cases}
@@ -143,8 +187,12 @@ def main(argv: list[str] | None = None) -> None:
     if not running(PHOENIX):
         raise SystemExit("Phoenix is not running. Start it first (docs/agent/README.md), then run this again.")
     exporter = Checked(endpoint=PHOENIX, timeout=5)
+    if args.follow:
+        return follow(args.results, exporter)
     if saves:
         send_saves(run, name, exporter)
+    elif answers:
+        send_answers(run["outcomes"], name, exporter)
     else:
         send(run, questions, exporter)
     if exporter.failed:
