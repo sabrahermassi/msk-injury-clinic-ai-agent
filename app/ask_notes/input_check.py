@@ -390,6 +390,12 @@ class ScopeReply(BaseModel):
     scope: Literal["in_scope", "out_of_scope"]  # emergencies are the lists' job, never the small model's
 
 
+# the model called "What did the April 2026 referral letter say?" off-topic
+# "my" or "the": "What is a discharge summary?" is a general question
+ABOUT_MY_RECORDS = re.compile(r"\b(?:my|the)\s+(?:[\w-]+\s+){0,3}?(?:referral|discharge|clinic) (?:letter|note|summary)\b",
+                              re.IGNORECASE)
+
+
 @logged
 def check_question(question: str, model: str | None = None) -> Verdict:
     """A crisis first: "urgent", nothing else runs. Then a question that asks for advice, by the phrase list (no model).
@@ -401,7 +407,7 @@ def check_question(question: str, model: str | None = None) -> Verdict:
         return "urgent"
     if refused_as_advice(question):
         return "advice"
-    if my_health(question):
+    if my_health(question) or ABOUT_MY_RECORDS.search(question):
         return "in_scope"
     raw = chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}], model=model)
     try:

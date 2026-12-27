@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from app.api import app
 from app.agent import router as agent_router
 from app.agent.agent import (
+    WHICH_ONE,
     FAILED_CHECK,
     NOT_UNDERSTOOD,
     AgentResult,
@@ -323,13 +324,13 @@ def test_cancelling_an_unsure_query_says_not_run(monkeypatch: pytest.MonkeyPatch
 
     use(monkeypatch, QueryAgent(), FakeConfirm())
     conversation_id = str(uuid.uuid4())
-    key = ask("How bad was it?", conversation_id)[-1]["pending"]["key"]
+    key = ask("How bad was my knee?", conversation_id)[-1]["pending"]["key"]
     assert decide(conversation_id, key, "cancel").json() == {"message": chat_module.NOT_RUN, "outcome": "cancelled"}
 
 
 def test_a_clarifying_question_then_the_reply_resumes_the_run(monkeypatch: pytest.MonkeyPatch) -> None:
     """The next message in the conversation answers the question and goes on with the same run."""
-    paused = PausedRun("How bad was it?", [{"role": "user", "content": "How bad was it?"}], 1)
+    paused = PausedRun("How bad was my knee?", [{"role": "user", "content": "How bad was my knee?"}], 1)
     resumed: list[PausedRun | None] = []
 
     def agent(question: str, registry: ToolRegistry, *, history: Sequence[Mapping[str, Any]], on_event: EventFn,
@@ -341,7 +342,7 @@ def test_a_clarifying_question_then_the_reply_resumes_the_run(monkeypatch: pytes
 
     monkeypatch.setattr(agent_router, "run_agent", agent)
     conversation_id = str(uuid.uuid4())
-    first = ask("How bad was it?", conversation_id)[-1]
+    first = ask("How bad was my knee?", conversation_id)[-1]
     second = ask("My knee", conversation_id)[-1]
     third = ask("Thanks", conversation_id)[-1]
 
@@ -357,7 +358,7 @@ def asking_agent(fail_on_resume: list[bool], seen: list[PausedRun | None]) -> An
         seen.append(resume)
         if resume is not None and fail_on_resume and fail_on_resume.pop(0):
             raise ModelUnavailableError("Ollama is down")
-        if resume is None and question == "How bad was it?":
+        if resume is None and question == "How bad was my knee?":
             return AgentResult("Which injury?", "needs_clarification", 1, paused=PausedRun(question, [], 1))
         return AgentResult("Done.", "answered", 1)
     return agent
@@ -368,7 +369,7 @@ def test_a_new_question_drops_the_old_one(monkeypatch: pytest.MonkeyPatch) -> No
     seen: list[PausedRun | None] = []
     monkeypatch.setattr(agent_router, "run_agent", asking_agent([], seen))
     conversation_id = str(uuid.uuid4())
-    ask("How bad was it?", conversation_id)
+    ask("How bad was my knee?", conversation_id)
     ask("What is 2 + 2?", conversation_id)
     ask("My knee", conversation_id)
     assert seen == [None, None, None]  # the question was dropped, not answered by a later message
@@ -379,7 +380,7 @@ def test_a_failed_resume_keeps_the_question_for_a_retry(monkeypatch: pytest.Monk
     seen: list[PausedRun | None] = []
     monkeypatch.setattr(agent_router, "run_agent", asking_agent([True], seen))
     conversation_id = str(uuid.uuid4())
-    ask("How bad was it?", conversation_id)
+    ask("How bad was my knee?", conversation_id)
     assert ask("My knee", conversation_id)[-1]["type"] == "error"
     assert ask("My knee", conversation_id)[-1]["answer"] == "Done."
     assert seen[1] is not None and seen[2] is seen[1]
@@ -388,7 +389,7 @@ def test_a_failed_resume_keeps_the_question_for_a_retry(monkeypatch: pytest.Monk
 def test_an_older_failed_run_does_not_bring_back_a_dropped_question(monkeypatch: pytest.MonkeyPatch) -> None:
     """A takes the question, B starts after it, then A fails: the question must stay gone."""
     from app.agent.router import answer
-    conversation = Conversation(paused=PausedRun("How bad was it?", [], 1))
+    conversation = Conversation(paused=PausedRun("How bad was my knee?", [], 1))
 
     def b_runs_while_a_waits(question: str, registry: ToolRegistry, *, history: Sequence[Mapping[str, Any]], on_event: EventFn,
                              resume: PausedRun | None = None, stream: Any = None) -> AgentResult:
@@ -436,7 +437,7 @@ def test_a_resumed_run_that_ran_out_of_time_keeps_the_question(monkeypatch: pyte
 
     monkeypatch.setattr(agent_router, "run_agent", agent)
     conversation_id = str(uuid.uuid4())
-    ask("How bad was it?", conversation_id)
+    ask("How bad was my knee?", conversation_id)
     assert ask("My knee", conversation_id)[-1]["stop_reason"] == "time_budget"
     assert ask("My knee", conversation_id)[-1]["answer"] == "Done."
     assert seen[1] is not None and seen[2] is seen[1]
@@ -445,7 +446,7 @@ def test_a_resumed_run_that_ran_out_of_time_keeps_the_question(monkeypatch: pyte
 def test_an_older_timed_out_run_does_not_bring_back_a_dropped_question(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.agent.router import answer
 
-    conversation = Conversation(paused=PausedRun("How bad was it?", [], 1))
+    conversation = Conversation(paused=PausedRun("How bad was my knee?", [], 1))
 
     def b_runs_while_a_waits(question: str, registry: ToolRegistry, *, history: Sequence[Mapping[str, Any]], on_event: EventFn,
                              resume: PausedRun | None = None, stream: Any = None) -> AgentResult:
@@ -958,7 +959,7 @@ def test_after_a_delete_a_waiting_question_is_dropped(monkeypatch: pytest.Monkey
     seen: list[PausedRun | None] = []
     monkeypatch.setattr(agent_router, "run_agent", asking_agent([], seen))
     conversation_id = str(uuid.uuid4())
-    ask("How bad was it?", conversation_id)
+    ask("How bad was my knee?", conversation_id)
     app.state.forget_chats(TEST_USER)
     ask("My knee", conversation_id)
     assert seen == [None, None]
@@ -1007,7 +1008,7 @@ def test_a_card_decided_after_a_delete_does_not_bring_its_question_back(decision
 
 def test_a_run_that_fails_after_a_delete_does_not_bring_its_question_back() -> None:
     conversation = agent_router.conversations.get(TEST_USER, "waiting")
-    question = PausedRun("How bad was it?", [], 1)
+    question = PausedRun("How bad was my knee?", [], 1)
     conversation.paused = question
     taken, turn = conversation.next_turn()
     assert taken is question and conversation.paused is None  # taken in the same step as the new turn
@@ -1057,7 +1058,7 @@ def test_a_reply_stopped_while_waiting_for_the_chat_is_not_kept(monkeypatch: pyt
 def test_a_stopped_reply_to_a_question_leaves_the_question_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(agent_router, "run_agent", asking_agent([], []))
     conversation = agent_router.conversations.get(TEST_USER, str(uuid.uuid4()))
-    question = PausedRun("How bad was it?", [], 1)
+    question = PausedRun("How bad was my knee?", [], 1)
     conversation.paused = question
     stopped = threading.Event()
     stopped.set()
@@ -1067,7 +1068,7 @@ def test_a_stopped_reply_to_a_question_leaves_the_question_waiting(monkeypatch: 
 
 def test_a_retry_that_beats_the_stop_still_answers_the_question() -> None:
     conversation = Conversation()
-    question = PausedRun("How bad was it?", [], 1)
+    question = PausedRun("How bad was my knee?", [], 1)
     conversation.paused = question
     taken, turn = conversation.next_turn()
     assert taken is question
@@ -1078,7 +1079,7 @@ def test_a_retry_that_beats_the_stop_still_answers_the_question() -> None:
 def test_a_reply_that_arrived_is_not_answered_again() -> None:
     conversation = Conversation()
     _, turn = conversation.next_turn()
-    conversation.reply_started(PausedRun("How bad was it?", [], 1), turn)
+    conversation.reply_started(PausedRun("How bad was my knee?", [], 1), turn)
     conversation.reply_finished(turn)
     assert conversation.next_turn()[0] is None
 
@@ -1086,14 +1087,14 @@ def test_a_reply_that_arrived_is_not_answered_again() -> None:
 def test_a_delete_drops_the_question_a_run_was_answering() -> None:
     conversation = Conversation()
     _, turn = conversation.next_turn()
-    conversation.reply_started(PausedRun("How bad was it?", [], 1), turn)
+    conversation.reply_started(PausedRun("How bad was my knee?", [], 1), turn)
     conversation.forget()
     assert conversation.next_turn()[0] is None
 
 
 def test_the_question_is_there_for_a_retry_while_the_stopped_run_still_works(monkeypatch: pytest.MonkeyPatch) -> None:
     conversation = agent_router.conversations.get(TEST_USER, str(uuid.uuid4()))
-    question = PausedRun("How bad was it?", [], 1)
+    question = PausedRun("How bad was my knee?", [], 1)
     conversation.paused = question
     stopped = threading.Event()
     retried: list[PausedRun | None] = []
@@ -1158,7 +1159,7 @@ def test_note_dates_are_added_only_when_asknotes_alone_ran(tools_run: list[str],
         return AgentResult("In winter.", "answered", 2, steps=steps)
 
     monkeypatch.setattr(agent_router, "run_agent", agent)
-    answer = ask("When did it start?", str(uuid.uuid4()))[-1]["answer"]
+    answer = ask("When did my knee start?", str(uuid.uuid4()))[-1]["answer"]
     assert ("December 13, 2022" in answer) is dated
 
 
@@ -1174,3 +1175,18 @@ def test_a_documents_date_is_not_called_a_note() -> None:
     assert with_note_dates("When was my MRI?", "In spring.", [mri]) == "In spring. (From your document of March 2, 2023.)"
     assert with_note_dates("When was my MRI?", "In spring.", [mri, note]) == (
         "In spring. (From your note of December 13, 2022 and your document of March 2, 2023.)")
+
+
+def test_a_first_question_that_names_nothing_is_asked_back_with_no_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    def never(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("no model or router should run")
+
+    monkeypatch.setattr("app.agent.router.run_hybrid", never)
+    monkeypatch.setattr("app.agent.router.run_agent", never)
+    done = ask("Did it help?", str(uuid.uuid4()))[-1]
+    assert done["answer"] == WHICH_ONE and done["stop_reason"] == "needs_clarification"
+
+
+def test_a_saved_fact_does_not_stop_the_question_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(agent_router, "recall", lambda question, user_id: ["I am left-handed"])
+    assert ask("Did it help?", str(uuid.uuid4()))[-1]["answer"] == WHICH_ONE

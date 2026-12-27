@@ -13,6 +13,7 @@ from ollama import Message  # noqa: TID251 - the type of a message
 from pydantic import BaseModel
 
 from app.agent.agent import (
+    NOTHING_LISTED,
     ECHOED,
     about_the_user,
     EMPTY_NUDGE,
@@ -23,6 +24,8 @@ from app.agent.agent import (
     OFFER_TO_SAVE,
     SYSTEM_PROMPT,
     WHICH_INJURY,
+    WHICH_ONE,
+    which_one,
     PendingWrite,
     code_reply,
     drops_a_body_part,
@@ -37,7 +40,7 @@ from app.agent.agent import (
     without_ids,
 )
 from app.agent.memory import NOTES_UNSEARCHED, Memory, for_memory
-from app.agent.tools import AskNotesArgs, Tool, ToolRegistry, default_registry, report_found, reporting_reads
+from app.agent.tools import NOT_ANSWERED, AskNotesArgs, Tool, ToolRegistry, default_registry, report_found, reporting_reads
 from app.ask_notes.input_check import CRISIS, OUT_OF_SCOPE
 from app.ask_notes.retrieve import RetrievedChunk
 from app.core import llm, query_log
@@ -1011,7 +1014,11 @@ def test_the_rules_say_what_to_answer_to_an_off_topic_question() -> None:
 def test_the_users_question_asked_back_goes_back_to_the_model() -> None:
     """"What's the capital of France?" came back as askUser("What's the capital of France?")."""
     model = FakeModel(tool_call("askUser", question="what's the capital of France"), text(OUT_OF_SCOPE))
-    result = run_agent("What's the capital of France?", TOOLS, chat=model)
+    from app.agent.tools import ASK_USER
+
+    tools = off_topic_notes_registry([])
+    tools.register(ASK_USER)
+    result = run_agent("What's the capital of France?", tools, chat=model)
     assert result.steps[0].status == "error" and result.steps[0].result == ECHOED
     assert result.paused is None and result.stop_reason == "answered" and result.answer == OUT_OF_SCOPE
 
@@ -1148,7 +1155,7 @@ def test_a_medical_statement_is_not_offered_as_a_note(question: str) -> None:
 
 def test_a_medical_statement_is_never_answered_as_off_topic() -> None:
     model = FakeModel(text(OUT_OF_SCOPE), text("I could not find that in your notes."))
-    result = run_agent("I can't breathe.", TOOLS, chat=model)
+    result = run_agent("I can't breathe.", ask_notes_registry([]), chat=model)
     assert result.answer == "I could not find that in your notes." and len(model.calls) == 2
 
 
@@ -1190,7 +1197,7 @@ def test_the_off_topic_reply_to_a_question_about_the_user_is_sent_back(question:
 
 
 def test_a_real_off_topic_question_keeps_the_off_topic_reply() -> None:
-    result = run_agent("What is the capital of France?", TOOLS, chat=FakeModel(text(OUT_OF_SCOPE)))
+    result = run_agent("What is the capital of France?", off_topic_notes_registry([]), chat=FakeModel(text(OUT_OF_SCOPE)))
     assert result.answer == OUT_OF_SCOPE and result.stop_reason == "answered"
 
 
@@ -1439,7 +1446,7 @@ def test_a_question_about_my_body_called_off_topic_is_searched_in_the_notes() ->
 
 
 def test_a_real_off_topic_question_with_my_keeps_the_refusal() -> None:
-    result = run_agent("Help me debug my Python code", TOOLS, chat=FakeModel(text(OUT_OF_SCOPE)))
+    result = run_agent("Help me debug my Python code", off_topic_notes_registry([]), chat=FakeModel(text(OUT_OF_SCOPE)))
     assert result.answer == OUT_OF_SCOPE and result.stop_reason == "answered" and result.model_calls == 1
 
 
@@ -1592,7 +1599,6 @@ def test_a_follow_up_draft_with_new_facts_is_still_refused() -> None:
 
 def test_the_off_topic_refusal_keeps_the_old_path_so_the_off_topic_repair_can_run() -> None:
     from app.agent.agent import NOT_OFF_TOPIC
-    from app.agent.tools import NOT_ANSWERED
 
     registry = ToolRegistry("test-user")
     registry.register(Tool(ASK_NOTES.name, ASK_NOTES.description, ASK_NOTES.args_model,
@@ -1612,7 +1618,6 @@ def test_a_draft_that_repeats_the_question_or_says_only_yes_or_no_is_not_grounde
 
 
 def test_an_advice_refusal_from_ask_notes_is_the_answer_not_the_model_draft() -> None:
-    from app.agent.tools import NOT_ANSWERED
     from app.ask_notes.input_check import ADVICE
 
     registry = ToolRegistry("test-user")
@@ -2075,3 +2080,121 @@ def test_a_pdf_list_that_cannot_be_read_leaves_the_query(monkeypatch: pytest.Mon
     model = FakeModel(tool_call("askDatabase", question="x"), text("Done."))
     result = run_agent("When was my shoulder operation?", registry, chat=model)
     assert [step.tool for step in result.steps] == ["askDatabase"]
+
+
+def off_topic_notes_registry(ran: list[str]) -> ToolRegistry:
+    """askNotes that calls every question off-topic."""
+    def refuse(args: Any) -> str:
+        ran.append(args.question)
+        return NOT_ANSWERED + OUT_OF_SCOPE
+
+    registry = ToolRegistry("test-user")
+    registry.register(Tool(ASK_NOTES.name, ASK_NOTES.description, ASK_NOTES.args_model, refuse, untrusted=True))
+    return registry
+
+
+@pytest.mark.parametrize("question", ["When did I play my first full football match again?",
+                                      "How far do I need to hop before hopping is added to my exercises?",
+                                      "How many courses of prolotherapy have I had?", "Why was the second one stopped?",
+                                      "What did the scan show?"])
+def test_an_off_topic_reply_is_checked_in_the_notes_and_pdfs_first(question: str) -> None:
+    asked: list[str] = []
+    model = FakeModel(text(OUT_OF_SCOPE), text("I could not find that in your notes."))
+    result = run_agent(question, ask_notes_registry(asked), chat=model)
+    assert asked == [question] and result.answer != OUT_OF_SCOPE
+
+
+def test_when_asknotes_says_off_topic_too_the_model_is_not_asked_again() -> None:
+    asked: list[str] = []
+    model = FakeModel(text(OUT_OF_SCOPE))
+    result = run_agent("What is the capital of France?", off_topic_notes_registry(asked), chat=model)
+    assert asked and result.answer == OUT_OF_SCOPE and result.model_calls == 1
+
+
+def empty_list_registry(asked: list[str]) -> ToolRegistry:
+    registry = ask_notes_registry(asked)
+    registry.register(Tool(SEARCH_NOTES.name, SEARCH_NOTES.description, SEARCH_NOTES.args_model,
+                           lambda args: NOTHING_LISTED, untrusted=True))
+    return registry
+
+
+@pytest.mark.parametrize("question", ["What happened to my left calf in March 2021?",
+                                      "Has there ever been inflammation in my sacroiliac joints?",
+                                      "that needle in my butt bone, did it do anything"])
+def test_a_search_of_typed_notes_that_finds_nothing_reads_the_pdfs_too(question: str) -> None:
+    asked: list[str] = []
+    model = FakeModel(tool_call("searchNotes", query="calf"), text("I found no notes."), text("Swimming is fine again."))
+    result = run_agent(question, empty_list_registry(asked), chat=model)
+    assert asked == [question] and [s.tool for s in result.steps] == ["searchNotes", "askNotes"]
+
+
+@pytest.mark.parametrize("question", ["Show me my wrist notes", "Can you list my calf notes?"])
+def test_an_empty_list_of_notes_is_the_answer_to_a_request_for_the_list(question: str) -> None:
+    asked: list[str] = []
+    model = FakeModel(tool_call("searchNotes", query="wrist"), text("I found no notes."))
+    result = run_agent(question, empty_list_registry(asked), chat=model)
+    assert asked == [] and result.answer == "I found no notes."
+
+
+@pytest.mark.parametrize("question", ["Did it help?", "When was the injection?", "What did the doctor say?", "How bad is it?"])
+def test_a_question_that_names_nothing_gets_our_question(question: str) -> None:
+    result = which_one(question)
+    assert result is not None and (result.answer, result.stop_reason) == (WHICH_ONE, "needs_clarification")
+    assert result.paused is not None and result.paused.question == question
+
+
+@pytest.mark.parametrize("question", ["When was the knee injection?", "What did Dr. Moreau say?", "What happened in 2021?",
+                                      "What did I say?", "Did my back hurt?"])
+def test_a_question_that_names_something_is_not_asked_back(question: str) -> None:
+    assert which_one(question) is None
+
+
+def test_an_empty_reply_to_a_question_without_my_still_reads_the_notes() -> None:
+    asked: list[str] = []
+    model = FakeModel(text(""), text("Swimming is fine again."))
+    run_agent("What did the referral letter say?", ask_notes_registry(asked), chat=model)
+    assert asked == ["What did the referral letter say?"]
+
+
+def test_ask_user_with_no_question_gets_ours() -> None:
+    registry = ask_notes_registry([])
+    registry.register(TOOLS.get("askUser"))
+    result = run_agent("Is the elbow any good", registry, chat=FakeModel(tool_call("askUser")))
+    assert (result.answer, result.stop_reason) == (WHICH_ONE, "needs_clarification")
+
+
+def test_an_off_topic_question_answered_with_no_tool_is_checked_by_ask_notes() -> None:
+    asked: list[str] = []
+    model = FakeModel(text("I can help with recipes later."))
+    result = run_agent("Can you give me a recipe for lasagne?", off_topic_notes_registry(asked), chat=model)
+    assert asked and result.answer == OUT_OF_SCOPE
+
+
+def test_the_reply_to_which_one_is_searched_in_the_notes() -> None:
+    asked: list[str] = []
+    paused = which_one("Did it help?")
+    assert paused is not None
+    model = FakeModel(text("Yes, it helped a lot."), text("Swimming is fine again."))
+    result = run_agent("My knee injection", ask_notes_registry(asked), chat=model, resume=paused.paused)
+    assert asked == ["Did it help?\nMy knee injection"] and result.answer == "Swimming is fine again."
+
+
+@pytest.mark.parametrize("question", ["What are you?", "Can you help me?", "What is 2+2?"])
+def test_a_greeting_or_a_sum_answered_with_no_tool_is_not_checked_for_off_topic(question: str) -> None:
+    asked: list[str] = []
+    result = run_agent(question, off_topic_notes_registry(asked), chat=FakeModel(text("Sure.")))
+    assert (asked, result.answer) == ([], "Sure.")
+
+
+@pytest.mark.parametrize(("said", "ours"), [("Save a note", "What should the note say?"),
+                                            ("Remember something about me", "What should I remember?")])
+def test_ask_user_with_no_question_while_saving_asks_what_to_save(said: str, ours: str) -> None:
+    result = run_agent(said, TOOLS, chat=FakeModel(tool_call("askUser")))
+    assert (result.answer, result.stop_reason) == (ours, "needs_clarification")
+
+
+def test_ask_user_with_no_question_after_a_failed_search_says_so() -> None:
+    registry = broken_notes_registry()
+    registry.register(TOOLS.get("askUser"))
+    model = FakeModel(tool_call("searchNotes", query="ankle"), tool_call("askUser"))
+    assert run_agent("How is the elbow", registry, chat=model).answer == NOTES_UNSEARCHED

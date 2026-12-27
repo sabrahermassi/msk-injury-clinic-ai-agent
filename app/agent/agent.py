@@ -73,11 +73,11 @@ from app.agent.database import searched_for
 from app.ask_notes.agrees import CURLY, numbers, unsupported
 from app.ask_notes.answer import Citation, content_stems
 from app.ask_notes.input_check import (
+    ABOUT_MY_RECORDS,
     ADVICE,
     ADVICE_IN_ANSWER,
     CRISIS,
     MEDICAL,
-    SOMEONE_ELSE,
     my_health,
     NO_ADVICE,
     OUT_OF_SCOPE,
@@ -306,12 +306,16 @@ FOLLOW_UP = re.compile(r"\b(?:was|is|did|does|has) (?:it|that|this)\b|\b(?:it|th
 MAX_FOLLOW_UP_WORDS = 5  # "How bad was it?": short, no topic of its own
 
 
+def vague_follow_up(question: str) -> bool:
+    """"How bad was it?": there is no topic to search for, so the model has to ask or use the chat."""
+    return len(re.findall(r"\w+", question)) <= MAX_FOLLOW_UP_WORDS and bool(FOLLOW_UP.search(question))
+
+
 def about_the_user(question: str) -> bool:
     """This chat ("What was my first question?"), the user's health ("my knee", "my scan"), or a short follow-up
     with no topic ("How bad was it?")."""
-    short = len(re.findall(r"\w+", question)) <= MAX_FOLLOW_UP_WORDS
     return bool(ABOUT_THIS_CHAT.search(question) or ABOUT_MY_HEALTH.search(question)
-                or my_health(question) or (short and FOLLOW_UP.search(question)))
+                or my_health(question) or vague_follow_up(question))
 
 
 NOT_OFF_TOPIC = ("The question is about the user or this conversation, so it is not off-topic. Answer it from "
@@ -394,8 +398,13 @@ COUNTS_ENTRIES = re.compile(
     r"|\bmost (?:often|times|common)\b",
     re.IGNORECASE,
 )
+NOTHING_LISTED = "No matching notes."  # searchNotes reads typed notes only, so a PDF can still answer
+# "Show me my wrist notes" asks for the list itself: an empty list is its answer
+ASKS_FOR_LIST = re.compile(r"^\W*(?:(?:can|could|would) you |please )?(?:show|list|find|search|display|give)\b[^?.!]*\bnotes?\b",
+                           re.IGNORECASE)
 WHICH_INJURY = ("I'm not sure which injury you mean. Name it in your question, for example: "
                 "How bad was my ankle on average?")
+WHICH_ONE = "Which one do you mean? Name the injury, scan or visit in your question."
 FAILED_CHECK = (
     "I couldn't give an answer that passed my checks, so I won't guess. "
     "Try asking again, or more specifically."
@@ -916,6 +925,37 @@ def saved_pdfs(registry: ToolRegistry) -> bool:
         return False
 
 
+# Words that name no injury, scan or visit: a short question made only of these ("Did it help?") can't be searched
+UNNAMED_WORDS = frozenset(
+    "what when where why how did does do is are was were has have had will would can could the a an of to on in at for it "  # noqa: SIM905
+    "that this they he she me my i one them those help helped say said show showed tell told last lasted happen happened "
+    "start started stop stopped bad long much feel felt hurt hurts go went come came again doctor gp physio scan mri "
+    "xray ray injection surgery treatment exercise exercises appointment letter report result results pain medicine "
+    "medication tablets tablet pill pills physiotherapist consultant specialist operation ultrasound brace work worked "
+    "find found take took any better worse".split()
+)
+UNNAMED_QUESTION_WORDS = range(3, 7)  # "How bad?" is too short to judge
+
+
+@logged
+def which_one(question: str) -> AgentResult | None:
+    """Ask which injury is meant, in code: the model guessed one instead. Only for the first message of a chat,
+    where nothing earlier can say which. None: the question names something."""
+    found = re.findall(r"[a-z0-9']+", question.translate(CURLY).lower())
+    if (ABOUT_THIS_CHAT.search(question) or not question.rstrip().endswith("?") or len(found) not in UNNAMED_QUESTION_WORDS
+            or not UNNAMED_WORDS.issuperset(found)):
+        return None
+    messages = [{"role": "system", "content": system_prompt()}, {"role": "user", "content": question},
+                {"role": "assistant", "content": WHICH_ONE}]
+    return AgentResult(answer=WHICH_ONE, stop_reason="needs_clarification", model_calls=0, messages=messages,
+                       paused=PausedRun(question, list(messages), 1, by_code=True))
+
+
+# "Give me a lasagne recipe" asks the agent to make something: with no tool run, askNotes' off-topic check decides.
+# Not every no-tool answer: that refused "What are you?", "Can you help me?" and "What is 2+2?"
+ASKS_TO_MAKE = re.compile(r"\b(?:give|write|make|draft|compose|recommend|suggest)\s+(?:me\s+)?(?:a|an|some)\b", re.IGNORECASE)
+
+
 @logged
 def run_agent(
     question: str,
@@ -1088,10 +1128,12 @@ def run_agent(
 
     nudged = False  # asked once already after an empty reply
     # a question about the notes, answered before any tool was even tried in this run
+    # "My knee", in reply to "Which one?": answered without a search, the model can only guess
+    named_it = resume is not None and resume.by_code and resume.messages[-1].get("content") == WHICH_ONE and is_answer(question)
     needs_tool = (not ASKS_TO_WRITE.search(said) and not CHANGES_NOTES.search(said)
-                  and bool(ASKS_ABOUT_NOTES.search(said.translate(CURLY)))
-                  and bool(PERSONAL.search(said) or COUNTS_OR_RANKS.search(said)) and not (resume and resume.ran.strip())
-                  and not answered_by_a_fact(said, remembered))
+                  and (named_it or (bool(ASKS_ABOUT_NOTES.search(said.translate(CURLY)))
+                                    and bool(PERSONAL.search(said) or COUNTS_OR_RANKS.search(said))))
+                  and not (resume and resume.ran.strip()) and not answered_by_a_fact(said, remembered))
     repairs = 0  # answers sent back to the model by the validator
     swapped = False  # askNotes ran in place of askDatabase, so no check may ask for that query again
     started = clock()
@@ -1121,6 +1163,9 @@ def run_agent(
         # say what happened to an empty reply, instead of "wrote the answer"
         reads_notes = (needs_tool and not result.steps and not COUNTS_OR_RANKS.search(said)
                        and "askNotes" in registry.names())
+        # "What did the April 2026 referral letter say?" has no "my" or "I", and got two empty replies
+        reads_notes = reads_notes or (empty and not result.steps and bool(ABOUT_MY_RECORDS.search(said))
+                                      and not ASKS_TO_WRITE.search(said) and "askNotes" in registry.names())
         if empty:
             call_event["empty"] = "ran_notes" if reads_notes else "stopped" if nudged else "asked_again"
         emit(call_event)
@@ -1156,13 +1201,26 @@ def run_agent(
             if (any(p.startswith("These numbers are not") for p in problems) and COUNTS_OR_RANKS.search(said) and not swapped
                     and not any(s.tool == "askDatabase" and s.status == "ran" for s in result.steps)):
                 problems.append(NEEDS_COUNT)
-            # told it is not off-topic, the 3B model says so again: the search runs without it
+            # The 3B model calls questions about the user's own PDFs off-topic, or lists typed notes only and stops.
+            # askNotes reads both and has its own off-topic check
             plain = said.translate(CURLY)
-            health = bool(my_health(plain) or ABOUT_MY_HEALTH.search(plain)) and not SOMEONE_ELSE.search(plain)
-            turned_away = (same_text(draft, OUT_OF_SCOPE) and health
-                           and "askNotes" in registry.names() and not any(s.tool == "askNotes" for s in result.steps))
-            if reads_notes or turned_away:  # code runs askNotes itself, then the model answers
+            unread = "askNotes" in registry.names() and not any(s.tool == "askNotes" for s in result.steps)
+            # asked for a lasagne recipe, the model offered one "later" with no tool: askNotes' check decides
+            new_chat = list(history) == facts_only(history)  # saved facts alone are not an earlier message
+            unprompted = (not result.steps and new_chat and bool(ASKS_TO_MAKE.search(plain))
+                          and not PERSONAL.search(plain) and not BODY_PART.search(plain))
+            turned_away = (unread and (same_text(draft, OUT_OF_SCOPE) or unprompted) and not ABOUT_THIS_CHAT.search(plain)
+                           and not vague_follow_up(plain) and not ASKS_TO_WRITE.search(said) and not CHANGES_NOTES.search(said))
+            ran = [s for s in result.steps if s.status == "ran"]
+            listed_nothing = (unread and bool(ran) and not ASKS_FOR_LIST.search(plain)
+                              and all(s.tool == "searchNotes" and s.result == NOTHING_LISTED for s in ran))
+            if reads_notes or turned_away or listed_nothing:  # code runs askNotes itself, then the model answers
                 run_notes_by_code()
+                off_topic = result.steps[-1].result == NOT_ANSWERED + OUT_OF_SCOPE
+                if turned_away and off_topic and not under_warning and not about_the_user(plain):
+                    result.answer = OUT_OF_SCOPE  # both say off-topic: a draft now would be general knowledge
+                    result.stop_reason = "answered"
+                    return result
                 continue
             if needs_tool and not result.steps:
                 # every round, not once. UI retest: reminded twice, the model still answered "Which injury hurt
@@ -1233,6 +1291,20 @@ def run_agent(
                 if len(calls) > 1:  # pausing here would leave the reply's other calls without a result
                     add_step(ToolStep(name, arguments, ASK_ALONE, "error", 0.0))
                     continue
+                if "question" not in arguments and asked < MAX_CLARIFICATIONS:
+                    # asked with no question, the model then wrote about itself
+                    if broke() and unsearched():
+                        result.answer = NOTES_UNSEARCHED
+                        result.stop_reason = "answered"
+                        return result
+                    ours = WHICH_ONE
+                    if ASKS_TO_WRITE.search(said):
+                        ours = WHAT_TO_SAVE["rememberFact" if "remember" in said.lower() else "addNote"]
+                    result.messages[-1] = {"role": "assistant", "content": ours}
+                    result.paused = pause(by_code=True)
+                    result.answer = ours
+                    result.stop_reason = "needs_clarification"
+                    return result
                 try:
                     clarifying = registry.check(name, arguments).model_dump()["question"]
                 except Exception as error:  # noqa: BLE001 - bad arguments go back to the model like any tool error

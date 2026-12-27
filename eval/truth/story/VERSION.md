@@ -8,3 +8,7 @@
 - Known limits: word matching misses some phrasings and does not understand "not". Read failed answers by hand.
 - Any change to a question, a passage or a PDF makes it v2, with one line here saying why.
 - Compare scores only between runs on the same version.
+
+## v2 (2026-12-27)
+
+- `golden-v2.json`: 5 also accepts "60 degree angle", and 67 also accepts a question back, because both right answers failed.

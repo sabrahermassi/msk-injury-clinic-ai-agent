@@ -47,6 +47,7 @@ from app.agent.agent import (
     run_agent,
     same_text,
     still_waiting,
+    which_one,
     without_ids,
 )
 from app.agent.chat import LEFT_PENDING, NOT_RUN, NOT_SAVED, recall
@@ -192,6 +193,7 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
         warned = conversation.memory.warned
         memory = conversation.memory  # a delete during this run gives the chat a new one
         history = [] if paused else conversation.memory.context(recall(question, user_id))
+        first_message = not paused and not conversation.memory.context()  # saved facts are not an earlier message
     if paused is not None and paused.medical:  # "Today" answers a question asked under the warning
         level = "medical"
     if level == "medical":
@@ -202,7 +204,11 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
             emit({"type": "found", "items": items})
 
         with after_medical_warning(warned), reporting_reads(reads), collecting_citations() as found:
-            if paused is None and use_hybrid():  # an answer to a clarifying question always goes back to its run
+            # a chat's first message only: later, the chat itself says which one. Before the hybrid router too
+            unnamed = which_one(question) if first_message else None
+            if unnamed is not None:
+                result, remembered = unnamed, for_memory(unnamed.answer, unnamed.stop_reason)
+            elif paused is None and use_hybrid():  # an answer to a clarifying question always goes back to its run
                 routed = run_hybrid(question, None, registry, history=history, on_event=emit, stream=llm.chat_with_tools_stream)
                 result, remembered = routed.result, routed.remembered()  # a direct answer: ids only, no note text
             else:
