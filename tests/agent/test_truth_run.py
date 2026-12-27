@@ -281,7 +281,8 @@ def test_the_trace_of_a_question_holds_the_off_topic_check(monkeypatch: pytest.M
 
 
 def test_two_runs_started_together_write_two_files() -> None:
-    assert truth_run.result_path("truth") != truth_run.result_path("truth")
+    first, second = truth_run.result_path("truth"), truth_run.result_path("truth")
+    assert first != second
 
 
 def test_a_linked_pdf_that_leaves_eval_is_refused(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
