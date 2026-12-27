@@ -9,7 +9,7 @@ import pytest
 
 from app.ask_notes.setup_db import setup_db
 from app.core.db import connect
-from app.journal.summary import body_part_key, injury, pain_change, summary
+from app.journal.summary import body_part_key, document_keys, injury, pain_change, summary
 
 
 def test_left_and_right_are_taken_off_the_body_part() -> None:
@@ -23,6 +23,22 @@ def test_no_body_part_or_only_a_side_is_no_body_part() -> None:
     assert body_part_key(None) == (None, None)
     assert body_part_key("") == (None, None)
     assert body_part_key("left") == (None, "left")
+
+
+@pytest.mark.parametrize(("saved", "diagnosis", "other", "expected"), [
+    ("left knee, calf, shoulder, back", "Left knee ACL sprain", "Calf raises, shoulder width apart", {"knee": "left"}),
+    ("left knee, right knee", "Left knee and right knee osteoarthritis", "", {"knee": "both"}),
+    ("left knee, right knee", "Left knee ACL sprain", "", {"knee": "left"}),
+    ("left knee, right knee", None, "", {"knee": "both"}),  # one part, so no doubt which
+    ("knee, lower back", None, "knee-report.pdf", {"knee": None}),
+    ("knee, lower back", "Lumbar spine strain", "knee-report.pdf", {"lower back": None}),
+    ("knee, calf", "A sprain", "scan.pdf", {None: None}),
+    ("knee, calf", "ACL sprain", "knee_report.pdf", {"knee": None}),
+    ("right knee", "Left knee sprain", "", {"knee": "right"}),  # one saved part: the user's fix stands
+    (None, "Knee sprain", "", {None: None}),
+])
+def test_a_pdfs_facts_go_under_the_parts_they_are_about(saved, diagnosis, other, expected) -> None:  # type: ignore[no-untyped-def]
+    assert document_keys(saved, diagnosis, other) == expected
 
 
 def test_pain_change_needs_two_levels() -> None:
@@ -125,12 +141,12 @@ def test_a_document_with_nothing_saved_shows_none_everywhere(user: str) -> None:
 
 
 @needs_db
-def test_a_document_about_several_body_parts_is_listed_under_each(user: str) -> None:
+def test_a_document_is_listed_only_under_the_parts_its_diagnosis_names(user: str) -> None:
     with connect() as conn:
-        add_document(conn, user, "left knee, right knee, lower back,", date(2026, 3, 20), "several parts")
-    listed = {i.body_part: [d.diagnosis for d in i.documents].count("several parts") for i in summary(user).injuries}
+        add_document(conn, user, "left knee, right knee, lower back, calf,", date(2026, 3, 20), "Knee and lower back strain")
+    listed = {i.body_part: [d.diagnosis for d in i.documents].count("Knee and lower back strain") for i in summary(user).injuries}
     assert (listed["knee"], listed["lower back"]) == (1, 1)
-    assert listed.get(None, 0) == 0 and not any("," in (name or "") for name in listed)
+    assert listed.get(None, 0) == 0 and "calf" not in listed and not any("," in (name or "") for name in listed)
 
 
 @needs_db

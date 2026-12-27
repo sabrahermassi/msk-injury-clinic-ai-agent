@@ -9,6 +9,7 @@ from app.ask_notes.agrees import other_side_only, unsupported
 from app.ask_notes.answer import (
     NOT_FOUND,
     REFUSAL,
+    about,
     answer_from_chunks,
     Quote,
     ask,
@@ -426,7 +427,8 @@ def test_what_was_found_is_reported_before_the_model_writes(model: Prompts, monk
 
 
 def about_part(chunk_id: int, text: str, part: str | None) -> RetrievedChunk:
-    return chunk(chunk_id, text).model_copy(update={"body_part": part})
+    of = {"note_id": None, "document_id": 1} if part and "," in part else {}  # only a PDF saves a list
+    return chunk(chunk_id, text).model_copy(update={"body_part": part, **of})
 
 
 def test_a_question_about_one_body_part_never_reads_another_ones_notes() -> None:
@@ -447,6 +449,20 @@ def test_a_question_about_one_body_part_never_reads_another_ones_notes() -> None
     assert only_about(["shoulder"], [other], lambda part: [], 5) == []
     asked.clear()
     assert only_about(["shoulder", "knee"], [other], search, 2) == [named, right] and asked == ["shoulder"]  # full: stop
+
+
+def test_a_pdfs_list_of_body_parts_is_not_what_a_passage_is_about() -> None:
+    saved = "left knee, shoulder, lower back"
+    knee = about_part(1, "Stretch the knee daily.", saved)
+    shoulder = about_part(2, "Ice the shoulder.", saved)
+    spine = about_part(3, "Lumbar spine stretches helped.", saved)
+    assert only_about(["shoulder"], [knee, shoulder], lambda part: [knee], 5) == [shoulder]  # the top-up matches the list too
+    assert only_about(["back"], [knee, spine], lambda part: [], 5) == [spine]
+
+
+def test_a_pdfs_list_of_body_parts_proves_no_side() -> None:
+    passage = chunk(1, "The pain is worse on stairs.").model_copy(update={"body_part": "left knee, right knee", "note_id": None, "document_id": 1})
+    assert unsupported("Your right knee is worse on stairs.", proof([quote(1, passage.text)], [passage])) == ["right knee"]
 
 
 def test_a_wrong_date_line_on_a_quote_is_left_off() -> None:
@@ -521,6 +537,40 @@ def test_an_answer_about_the_other_side_is_retried_then_refused(model: Prompts, 
     result = ask("How did I hurt my L hip?", "nomic-embed-text", user_id="test-user")
     assert result.refused and result.answer == REFUSAL
     assert "asks about the left hip" in model[1][-1]["content"]
+
+
+@pytest.mark.parametrize(("saved", "wrong"), [
+    ("left knee, calf", []),
+    ("left knee, right knee", ["left knee"]),
+    ("right knee, left calf", ["left knee"]),
+])
+def test_a_list_proves_a_side_only_where_it_gives_that_part_one(saved: str, wrong: list[str]) -> None:
+    ligament = chunk(1, "The ligament is torn.").model_copy(update={"body_part": saved, "note_id": None, "document_id": 1})
+    assert unsupported("Your left knee ligament is torn.", proof([quote(1, ligament.text)], [ligament])) == wrong
+
+
+@pytest.mark.parametrize(("part", "stays"), [("knee", True), ("calf", False)])
+def test_a_passage_naming_no_part_counts_for_the_first_part_of_its_pdf(part: str, stays: bool) -> None:
+    plan = chunk(1, "Return in six weeks.").model_copy(update={"body_part": "left knee, calf", "note_id": None, "document_id": 1})
+    assert about(plan, [part]) is stays
+
+
+@pytest.mark.parametrize(("text", "wrong"), [("The elbow is sore.", ["left elbow"]), ("The knee is sore.", [])])
+def test_a_list_lends_a_side_only_to_a_part_the_passage_names(text: str, wrong: list[str]) -> None:
+    passage = chunk(1, text).model_copy(update={"body_part": "left knee, calf", "note_id": None, "document_id": 1})
+    answer = f"Your left {'elbow' if wrong else 'knee'} is sore."
+    assert unsupported(answer, proof([quote(1, text)], [passage])) == wrong
+
+
+@pytest.mark.parametrize(("saved", "proven"), [("Left knee, calf", ["Left knee"]), ("left knee, Right knee", [])])
+def test_a_list_is_read_in_any_case(saved: str, proven: list[str]) -> None:
+    passage = chunk(1, "Rest.").model_copy(update={"body_part": saved, "note_id": None, "document_id": 1})
+    assert passage.sided_parts == proven
+
+
+def test_a_notes_comma_value_is_not_a_list() -> None:
+    note = chunk(1, "Rest for six weeks.").model_copy(update={"body_part": "knee, calf"})
+    assert about(note, ["calf"]) and note.sided_parts == ["knee, calf"] and note.own_part == "knee, calf"
 
 
 def test_the_saved_body_part_does_not_override_the_side_a_passage_names() -> None:

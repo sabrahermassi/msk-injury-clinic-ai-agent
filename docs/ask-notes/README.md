@@ -125,8 +125,9 @@ the emergency lists first, before its router and the agent.
 3. **Your own medicines, results and scans are in scope, in plain code** (`MY_HEALTH`): "I", "my" or a phrase such as "gave me",
    with a word such as dose, blood, scan or surgery ("me" alone is not enough: "tell me a joke about surgery"). The small model called these off-topic. So is "my" or "the" referral, discharge or clinic letter, note or summary
    (`ABOUT_MY_RECORDS`). The agent doesn't take its own model's "off-topic" either: except for a question about this chat,
-   a short follow-up, or a request to save or change something, code runs askNotes first. A question that names someone
-   else ("my dad") is left to the model.
+   a short follow-up, or a request to save or change something, code runs askNotes first. For a question that names
+   someone else ("my dad"), the model's "off-topic" stands, unless the question is about your notes or names a
+   referral, discharge or clinic letter, note or summary: that one is still searched.
 4. **The model sorts the rest** into in scope or out of scope. It can't call a question urgent: the small
    model had little safety training and is easy to talk around, so it is never trusted to catch an
    emergency ([what isn't relied on](../agent/emergency-check.md#what-isnt-relied-on)). Out of scope gets "I can only answer questions about your

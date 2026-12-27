@@ -13,6 +13,7 @@ from ollama import Message  # noqa: TID251 - the type of a message
 from pydantic import BaseModel
 
 from app.agent.agent import (
+    ASKS_FOR_LIST,
     NOTHING_LISTED,
     ECHOED,
     about_the_user,
@@ -27,7 +28,10 @@ from app.agent.agent import (
     WHICH_ONE,
     which_one,
     PendingWrite,
+    ToolStep,
     code_reply,
+    notes_refusal,
+    notes_unsearched,
     drops_a_body_part,
     for_ask_notes,
     confirm_card,
@@ -2104,6 +2108,60 @@ def test_an_off_topic_reply_is_checked_in_the_notes_and_pdfs_first(question: str
     assert asked == [question] and result.answer != OUT_OF_SCOPE
 
 
+@pytest.mark.parametrize("question", ["What did my dad\u2019s scan show?", "What medication is my dad on?"])
+def test_an_off_topic_reply_about_someone_else_stands(question: str) -> None:
+    asked: list[str] = []
+    model = FakeModel(text(OUT_OF_SCOPE))
+    result = run_agent(question, ask_notes_registry(asked), chat=model)
+    assert asked == [] and result.answer == OUT_OF_SCOPE and result.model_calls == 1
+
+
+@pytest.mark.parametrize("question", ["Can I take it?", "Can I take this medication?"])
+def test_an_advice_question_is_not_asked_which_one(question: str) -> None:
+    assert which_one(question) is None
+
+
+def test_an_empty_note_search_does_not_replace_the_refusal() -> None:
+    empty = ToolStep("searchNotes", {}, NOTHING_LISTED, "ran", 0.0)
+    refused = ToolStep("askNotes", {}, NOT_ANSWERED + "I could not find that in your notes.", "ran", 0.0)
+    assert notes_refusal([empty, refused], "I found no notes.", "") == "I could not find that in your notes."
+
+
+def test_an_empty_note_search_does_not_cover_a_failed_asknotes() -> None:
+    empty = ToolStep("searchNotes", {}, NOTHING_LISTED, "ran", 0.0)
+    failed = ToolStep("askNotes", {}, "timed out", "timed_out", 0.0)
+    assert notes_unsearched([empty, failed], False, False)
+    assert not notes_unsearched([empty], False, False)
+
+
+def test_off_topic_repeated_after_asknotes_answered_is_not_the_answer() -> None:
+    model = FakeModel(text(OUT_OF_SCOPE), text(OUT_OF_SCOPE), text("Swimming is fine again."))
+    result = run_agent("When did I play my first full football match again?", ask_notes_registry([]), chat=model)
+    assert result.answer == "Swimming is fine again."
+
+
+@pytest.mark.parametrize("first", [tool_call("askUser"), tool_call("calculate", expression="1+1")])
+def test_after_which_one_the_notes_are_searched_whatever_the_model_does(first: Any) -> None:
+    asked: list[str] = []
+    paused = which_one("Did it help?")
+    assert paused is not None
+    model = FakeModel(first, text("Yes, it helped a lot."), text("Swimming is fine again."))
+    result = run_agent("My knee injection", ask_notes_registry(asked), chat=model, resume=paused.paused)
+    assert asked == ["Did it help?\nMy knee injection"] and result.stop_reason != "needs_clarification"
+
+
+@pytest.mark.parametrize("question", ["Could you list my wrist notes?", "Could you please list my wrist notes?"])
+def test_a_polite_request_for_a_list_is_one(question: str) -> None:
+    assert ASKS_FOR_LIST.search(question)
+
+
+def test_an_empty_reply_to_a_question_about_this_chat_does_not_search() -> None:
+    asked: list[str] = []
+    model = FakeModel(text(""), text("We have not talked about a letter."))
+    run_agent("What have you said about the clinic letter?", ask_notes_registry(asked), chat=model)
+    assert asked == []
+
+
 def test_when_asknotes_says_off_topic_too_the_model_is_not_asked_again() -> None:
     asked: list[str] = []
     model = FakeModel(text(OUT_OF_SCOPE))
@@ -2136,7 +2194,8 @@ def test_an_empty_list_of_notes_is_the_answer_to_a_request_for_the_list(question
     assert asked == [] and result.answer == "I found no notes."
 
 
-@pytest.mark.parametrize("question", ["Did it help?", "When was the injection?", "What did the doctor say?", "How bad is it?"])
+@pytest.mark.parametrize("question", ["Did it help?", "When was the injection?", "What did the scan show?", "How bad is it?",
+                                      "What did the doctor say?"])
 def test_a_question_that_names_nothing_gets_our_question(question: str) -> None:
     result = which_one(question)
     assert result is not None and (result.answer, result.stop_reason) == (WHICH_ONE, "needs_clarification")
@@ -2144,7 +2203,8 @@ def test_a_question_that_names_nothing_gets_our_question(question: str) -> None:
 
 
 @pytest.mark.parametrize("question", ["When was the knee injection?", "What did Dr. Moreau say?", "What happened in 2021?",
-                                      "What did I say?", "Did my back hurt?"])
+                                      "What did I say?", "Did my back hurt?",
+                                      "What did the MRI show?", "What did the X-ray show?", "What medication do I take?", "When was my last appointment?"])
 def test_a_question_that_names_something_is_not_asked_back(question: str) -> None:
     assert which_one(question) is None
 

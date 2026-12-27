@@ -362,8 +362,10 @@ REFERRED_BY = re.compile(r"(?:referred by|referral from)[\s:]*(?:(?:dr|mr|mrs|ms
 
 def only_a_referrer(text: str, name: str) -> bool:
     """Every place the text writes the name is right after "Referred by": who sent the patient, not who saw them."""
-    words = r"\W+".join(map(re.escape, re.findall(r"\w+", name)))  # "Dr Fiona Byrne" is the "Dr. Fiona Byrne" of the text
-    places = list(re.finditer(rf"\b{words}\b", text, re.IGNORECASE))
+    title = TITLE_AT_START.match(name)
+    bare = name[title.end():] if title else name  # "Signed: Fiona Byrne" is "Dr. Fiona Byrne" too
+    words = r"\W+".join(map(re.escape, re.findall(r"\w+", bare)))
+    places = list(re.finditer(rf"\b{words}\b", text, re.IGNORECASE)) if words else []
     return bool(places) and all(REFERRED_BY.search(text[: place.start()]) for place in places)
 
 
@@ -377,13 +379,20 @@ def is_a_clinician(text: str, name: str) -> bool:
     return re.search(ROLE_BEFORE + r"\s+".join(re.escape(word) for word in name.split()), text, re.IGNORECASE) is not None
 
 
+CLINIC_WORD = re.compile(
+    r"\b(?:clinic|hospital|centre|center|practice|physio|physiotherapy|therapy|medical|health|healthcare|laboratory|"
+    r"laboratories|labs?|surgery|institute|department|imaging|radiology|orthop(?:a)?edics|rehab|rehabilitation|care)\b",
+    re.IGNORECASE)
+
+
 def check_clinic(text: str, value: str | None) -> str | None:
     """The clinic as the text writes it. The model often adds the address, which the PDF writes apart: then the name alone."""
     if not value or held_in_a_line(text, value):
         return value
     name, *address = re.split("[,·\n]", value, maxsplit=1)
     numbered = [any(mark.isdigit() for mark in part) for part in [name, *address]]
-    if numbered == [False, True] and held_in_a_line(text, name):  # a name before a street number, never a street alone
+    # a name before a street number, never a street alone, and never a person's name over their home address
+    if numbered == [False, True] and CLINIC_WORD.search(name) and held_in_a_line(text, name):
         return name.strip()
     return None
 
