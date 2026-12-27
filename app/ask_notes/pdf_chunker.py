@@ -399,7 +399,12 @@ def chunk_pdf(layout: list[Item], table_mode: TableMode = "whole", max_chars: in
 
 def _titled(chunk: PdfChunk) -> str:
     # A blank line ends a sentence for the advice check: a heading glued to its first sentence made a copied one "advice".
-    return f"\n{chunk.section_title}\n\n{chunk.text}" if chunk.section_title else chunk.text
+    if not chunk.section_title:
+        return chunk.text
+    from app.ask_notes.pdf_fields import without_patient_name  # here: pdf_fields imports this module
+
+    # In the text it is embedded and can be quoted, so the patient's name goes, as it does from the header
+    return f"\n{without_patient_name(chunk.section_title)}\n\n{chunk.text}"
 
 
 def _size(text: str) -> int:
@@ -407,10 +412,10 @@ def _size(text: str) -> int:
     return len(text.strip().replace("\n\n", "\n"))
 
 
-def _other_sides(first: PdfChunk, second: PdfChunk, saved: set[str]) -> bool:
+def _side_of(chunk: PdfChunk, saved: set[str]) -> set[str]:
     # The side checks read the whole quoted chunk. One naming no side is about the document's saved side, so that is its side.
-    one, two = (sides_written(f"{chunk.section_title or ''}\n{chunk.text}") or saved for chunk in (first, second))
-    return bool(one and two and one != two)
+    # Heading and body are read apart: in "Right" above "The knee ...", the two as one string read as "right the", no side.
+    return sides_written(chunk.section_title or "") | sides_written(chunk.text) or saved
 
 
 @logged
@@ -424,9 +429,13 @@ def join_small_chunks(chunks: list[PdfChunk], body_part: str | None = None, limi
         return chunks  # "rows" table mode: its rows point at their table by position
     saved = sides_written(body_part or "")
     out: list[PdfChunk] = []
+    sides: list[set[str]] = []  # of each chunk in out: the joined text is never read again for its side
     for chunk in chunks:
         last = out[-1] if out else None
-        if last and chunk.page == last.page and _size(_titled(last)) + _size(_titled(chunk)) < limit and not _other_sides(last, chunk, saved):
+        side = _side_of(chunk, saved)
+        fits = last and chunk.page == last.page and _size(_titled(last)) + _size(_titled(chunk)) < limit
+        if last and fits and not (side and sides[-1] and side != sides[-1]):
+            sides[-1] = sides[-1] or side
             if chunk.section_title == last.section_title:
                 out[-1] = replace(last, text=f"{last.text}\n{chunk.text}")
             else:
@@ -434,4 +443,5 @@ def join_small_chunks(chunks: list[PdfChunk], body_part: str | None = None, limi
                 out[-1] = replace(last, section_title=None, text=text)
         else:
             out.append(replace(chunk, position=len(out)))
+            sides.append(side)
     return out

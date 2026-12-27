@@ -299,3 +299,10 @@ def test_column_headings_naming_no_side_are_not_read_as_a_page_header(gap_at: in
     stream += "".join(text_at(57, 700 - 20 * n, a, size=9) + text_at(gap_at, 700 - 20 * n, b, size=9)
                       for n, (a, b) in enumerate(zip(left, right, strict=True)))
     assert order_of(check_pdf(pdf_with(stream)).layout) == ["Before surgery", *left, "After surgery", *right]
+
+
+@pytest.mark.parametrize(("left", "right"), [("Left knee:", "Right knee:"), ("Before surgery:", "After surgery:")])
+def test_column_headings_ending_in_a_colon_stay_on_their_columns(left: str, right: str) -> None:
+    stream = text_at(57, 720, left, "F2") + text_at(320, 720, right, "F2")
+    stream += "".join(text_at(57, y, a, size=9) + text_at(320, y, b, size=9) for y, a, b in zip((700, 680, 660), WRAP_LEFT, WRAP_RIGHT, strict=True))
+    assert order_of(check_pdf(pdf_with(stream)).layout) == [left, *WRAP_LEFT, right, *WRAP_RIGHT]

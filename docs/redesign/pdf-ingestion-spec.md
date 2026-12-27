@@ -425,7 +425,7 @@ Command: `uv run --env-file .env.eval python -m app.ask_notes.evaluation.context
 | --- | --- | --- | --- | --- | --- |
 | Trial | sides not checked | 10 | 23 | 14 | 0 |
 | Trial | same sides named | 4 | 20 | 9 | 0 |
-| Trial | as built | 15 | 24 | 14 | 0 |
+| Trial | as built | 10 | 24 | 14 | 0 |
 | Locked | sides not checked | 16 | 23 | 13 | 1 |
 | Locked | same sides named | 4 | 20 | 8 | 0 |
 | Locked | as built | 10 | 21 | 12 | 1 |

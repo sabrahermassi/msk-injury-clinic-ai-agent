@@ -549,3 +549,16 @@ def test_sections_naming_the_same_side_are_joined_under_no_section_title() -> No
 def test_pieces_of_one_section_keep_its_title() -> None:
     [joined] = join_small_chunks([small(0, 1, "Plan", "Ice it."), small(1, 1, "Plan", "Rest it.")])
     assert (joined.section_title, joined.text) == ("Plan", "Ice it.\nRest it.")
+
+
+def test_a_heading_that_is_only_a_side_keeps_it_after_joining() -> None:
+    chunks = [small(0, 1, "Right", "The knee was normal."), small(1, 1, "Right", "Flexion was 85 degrees."),
+              small(2, 1, "Left knee", "Mild swelling.")]
+    joined, left = join_small_chunks(chunks, "left knee")
+    assert joined.text == "The knee was normal.\nFlexion was 85 degrees." and left.section_title == "Left knee"
+
+
+def test_a_patients_name_in_a_heading_is_not_copied_into_the_joined_text() -> None:
+    chunks = [small(0, 1, "Patient: Alex Sample", "Seen today."), small(1, 1, "Plan", "Ice the knee.")]
+    [joined] = join_small_chunks(chunks)
+    assert "Alex" not in joined.text and "Seen today." in joined.text and "Plan" in joined.text

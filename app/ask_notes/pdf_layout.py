@@ -105,9 +105,9 @@ def text_of(run: list[dict[str, Any]]) -> str:
 
 
 def label_of(run: list[dict[str, Any]]) -> str | None:
-    """The label of a short "Label: value" field, or None when the run is not one."""
+    """The label of a short "Label: value" field, or None when the run is not one. "Left knee:" is a column's heading."""
     label, colon, value = text_of(run).partition(":")
-    return label.casefold() if colon and 2 <= len(label) <= 30 and len(value.split()) <= VALUE_WORDS else None
+    return label.casefold() if colon and 2 <= len(label) <= 30 and 1 <= len(value.split()) <= VALUE_WORDS else None
 
 
 def crosses_middle(row: list[dict[str, Any]], width: float) -> bool:

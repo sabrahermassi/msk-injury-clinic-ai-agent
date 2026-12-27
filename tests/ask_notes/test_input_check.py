@@ -261,6 +261,9 @@ def test_other_questions_are_still_sorted_by_the_model(monkeypatch: pytest.Monke
     "I don't have control of my bladder",
     "I can't really control my bladder",
     "I hit my head, I threw up twice and I'm confused",
+    "I have numbness in the groin",
+    "I am numb in the saddle area",
+    "The groin is numb since this morning",
 ])
 def test_other_wordings_of_an_emergency_get_the_warning(question: str) -> None:
     assert list_level(question) == "medical"

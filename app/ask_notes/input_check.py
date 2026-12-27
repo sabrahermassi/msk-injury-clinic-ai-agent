@@ -64,8 +64,8 @@ NO_CONTROL = (
 # Numbness between the legs, a foot that won't lift or no feeling when passing water: warning signs of nerves pressed in the back
 BETWEEN_LEGS = (
     r"(?:between (?:my|the) legs (?:is |are |feels? |has gone |have gone |went |gone )?numb"
-    r"|numb(?:ness)? (?:between (?:my|the) legs|(?:in|around) my (?:groin|genitals))|saddle (?:numbness|an(?:a)?esthesia)"
-    r"|my (?:groin|genitals) (?:is |are |feels? |has gone |have gone |went |gone )?numb)"
+    r"|numb(?:ness)? (?:between (?:my|the) legs|(?:in|around) (?:my|the) (?:groin|genitals|saddle area))"
+    r"|saddle (?:numbness|an(?:a)?esthesia)|(?:my|the) (?:groin|genitals) (?:is |are |feels? |has gone |have gone |went |gone )?numb)"
 )
 NO_FEELING = r"(?:can'?t|cannot|can not) feel (?:it )?(?:when )?i(?:'m| am| need to| have to)? (?:wee(?:ing)?|pee(?:ing)?|poo(?:ing)?|urinat(?:e|ing))"
 MY_FOOT = r"my (?:(?:left|right) )?foot"
