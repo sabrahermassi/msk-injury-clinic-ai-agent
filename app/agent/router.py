@@ -56,10 +56,11 @@ from app.agent import proposals
 from app.agent.conversations import Conversation, Conversations
 from app.agent.facts import Fact, forget_fact, list_facts
 from app.agent.follow_up import WHICH_DO_YOU_MEAN, full_question, unresolved
-from app.agent.hybrid import run_hybrid
+from app.agent.hybrid import goes_to_notes, run_hybrid
+from app.agent.split import halves, split_question
 from app.agent.memory import CANCELLED, NOTES_UNSEARCHED, for_memory
 from app.agent.proposals import Card
-from app.agent.tools import collecting_citations, default_registry, reporting_reads
+from app.agent.tools import NOT_ANSWERED, ToolRegistry, collecting_citations, default_registry, keep_citations, reporting_reads
 from app.agent.writes import confirm_write
 from app.ask_notes.answer import NOT_FOUND, REFUSAL, Citation
 from app.ask_notes.input_check import (
@@ -216,6 +217,9 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
                 unnamed = AgentResult(answer=WHICH_DO_YOU_MEAN, stop_reason="answered", model_calls=0)
             if unnamed is not None:
                 result, remembered = unnamed, for_memory(unnamed.answer, unnamed.stop_reason)
+            elif (paused is None and use_hybrid() and code_reply(asked) is None and (parts := split_question(asked))
+                  and (split := answer_parts(parts, halves(asked), registry, history, emit))):
+                result, remembered = split
             elif paused is None and use_hybrid():  # an answer to a clarifying question always goes back to its run
                 routed = run_hybrid(asked, None, registry, history=history, on_event=emit, stream=llm.chat_with_tools_stream,
                                     rewritten=asked != question)
@@ -273,6 +277,38 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
     else:
         keep_reply()
     return result
+
+
+def answer_parts(parts: list[str], typed: list[str], registry: ToolRegistry, history: list[Any],
+                 emit: Any) -> tuple[AgentResult, str] | None:
+    """Each part searched and checked on its own, joined by code. A part with no answer is named in the user's words.
+    None when a part needs the agent or none is answered: the whole question then runs as usual."""
+    if not all(goes_to_notes(part) for part in parts):
+        return None
+    answers, memories, steps, cited, answered, model_calls = [], [], [], [], False, 0
+    for part, half in zip(parts, typed, strict=True):
+        with collecting_citations() as found:
+            routed = run_hybrid(part, None, registry, history=history, on_event=emit, stream=llm.chat_with_tools_stream,
+                                rewritten=True)
+        emit({"type": "reset"})  # this part's draft: the next one must not be written onto its end
+        if not routed.direct:  # askNotes failed and the agent took over: its card or question can't be joined
+            return None
+        text = routed.result.answer
+        if routed.result.steps[0].result.startswith(NOT_ANSWERED):  # every refusal, not only "not found"
+            text = f'About "{half.rstrip("?")}": {text}'
+        else:
+            text, answered = with_note_dates(part, text, found), True
+        answers.append(text)
+        memories.append(routed.remembered())
+        steps += routed.result.steps
+        cited += found
+        model_calls += routed.result.model_calls
+    if not answered:
+        return None
+    keep_citations(cited)
+    joined = AgentResult(answer="\n\n".join(answers), stop_reason="answered", model_calls=model_calls, steps=steps,
+                         as_shown=True)
+    return joined, "\n\n".join(memories)
 
 
 # not every "when": "What hurts when I run?" asks for no date

@@ -195,7 +195,8 @@ flowchart TB
    - **Which one?** A chat's first message that names no injury, scan or visit ("Did it help?") is asked back by code,
      with no model call. It catches only wordings built from a fixed word list.
    - **Agent loop on qwen2.5:3b.** With `AGENT_ROUTER=hybrid`, an embedding router in front sends a clear
-     search straight to its tool.
+     search straight to its tool. It also answers "What did X show, and what did Y do?" as two searches, joined by code
+     ([how](../agent/README.md#how-it-works)).
    - **Tools the agent can call:**
      - askNotes: BM25 + vector fused 0.3 / 0.7, MiniLM keeps the best 5 and drops those under -10.0, qwen2.5:3b answers,
        quote check. A doctor or date named in the question first narrows the PDFs, and then nothing is dropped.

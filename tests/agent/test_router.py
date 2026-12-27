@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api import app
+from app.agent.hybrid import Decision, HybridResult
 from app.agent.follow_up import WHICH_DO_YOU_MEAN
 from app.agent import router as agent_router
 from app.agent.agent import (
@@ -30,7 +31,7 @@ from app.agent.agent import (
 )
 from app.agent.memory import NOTES_UNSEARCHED
 from app.agent.router import with_note_dates
-from app.ask_notes.answer import NOT_FOUND, AskResult, Citation
+from app.ask_notes.answer import NOT_FOUND, REFUSAL, AskResult, Citation
 from app.ask_notes.input_check import ADVICE_IN_ANSWER, CRISIS, MEDICAL, OUT_OF_SCOPE
 from app.agent import chat as chat_module
 from app.agent import tools
@@ -128,6 +129,7 @@ def fresh(monkeypatch: pytest.MonkeyPatch) -> FakeProposals:
     monkeypatch.setattr(agent_router, "conversations", Conversations())
     monkeypatch.setattr(agent_router, "recall", lambda question, user_id: [])
     monkeypatch.setattr(agent_router, "full_question", lambda message, recent: message)
+    monkeypatch.setattr(agent_router, "split_question", lambda question: [])
     return store
 
 
@@ -1227,3 +1229,58 @@ def test_a_first_question_that_names_nothing_is_asked_back_with_no_model(monkeyp
 def test_a_saved_fact_does_not_stop_the_question_back(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(agent_router, "recall", lambda question, user_id: ["I am left-handed"])
     assert ask("Did it help?", str(uuid.uuid4()))[-1]["answer"] == WHICH_ONE
+
+
+def two_questions(monkeypatch: pytest.MonkeyPatch, replies: dict[str, str], notes: list[str] | None = None) -> tuple[list[str], str]:
+    """Ask a split question with a fake askNotes: what was searched, and the answer shown."""
+    asked: list[str] = []
+
+    def hybrid(question: str, router: object, registry: object, **options: object) -> HybridResult:
+        asked.append(question)
+        text = replies.get(question, "Whole answer.")
+        refused = text in (NOT_FOUND, REFUSAL, ADVICE_IN_ANSWER, OUT_OF_SCOPE)
+        raw = f"{tools.NOT_ANSWERED}{text}" if refused else f"Answer: {text}"
+        step = ToolStep("askNotes", {"question": question}, raw, "ran", 0.0)
+        result = AgentResult(answer=text, stop_reason="answered", model_calls=0, steps=[step])
+        return HybridResult(result, Decision("askNotes", "test"), notes=notes or [])
+
+    monkeypatch.setenv("AGENT_ROUTER", "hybrid")
+    monkeypatch.setattr(agent_router, "split_question", lambda question: list(replies))
+    monkeypatch.setattr(agent_router, "run_hybrid", hybrid)
+    events = ask("What did the study show, and what did the epidural do?", str(uuid.uuid4()))
+    return asked, events[-1]["answer"]
+
+
+WHOLE = "What did the study show, and what did the epidural do?"
+STUDY, EPIDURAL = "What did the study show?", "What did the epidural do?"
+
+
+@pytest.mark.parametrize("missed", [REFUSAL, NOT_FOUND, ADVICE_IN_ANSWER, OUT_OF_SCOPE])
+def test_two_questions_in_one_are_answered_apart_and_joined(monkeypatch: pytest.MonkeyPatch, missed: str) -> None:
+    asked, answer = two_questions(monkeypatch, {STUDY: "It was normal.", EPIDURAL: missed})
+    assert asked == [STUDY, EPIDURAL]
+    assert answer == f'It was normal.\n\nAbout "what did the epidural do": {missed}'
+
+
+def test_a_joined_answer_counts_the_model_calls_of_its_parts(monkeypatch: pytest.MonkeyPatch) -> None:
+    result = AgentResult(answer="Yes.", stop_reason="answered", model_calls=2,
+                         steps=[ToolStep("askNotes", {}, "Answer: Yes.", "ran", 0.0)])
+    monkeypatch.setattr(agent_router, "run_hybrid", lambda *args, **options: HybridResult(result, Decision("askNotes", "test")))
+    joined = agent_router.answer_parts([STUDY, EPIDURAL], [STUDY, EPIDURAL], cast(Any, None), [], lambda event: None)
+    assert joined is not None and joined[0].model_calls == 4
+
+
+def test_when_neither_part_is_answered_the_whole_question_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked, answer = two_questions(monkeypatch, {STUDY: REFUSAL, EPIDURAL: REFUSAL})
+    assert asked == [STUDY, EPIDURAL, WHOLE] and answer == "Whole answer."
+
+
+def test_a_part_the_agent_took_over_is_not_joined(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked, answer = two_questions(monkeypatch, {STUDY: "It was normal.", EPIDURAL: "It helped."},
+                                  notes=["askNotes failed, sent to the agent"])
+    assert asked == [STUDY, WHOLE] and answer == "Whole answer."
+
+
+def test_a_part_that_needs_the_agent_leaves_the_question_whole(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked, answer = two_questions(monkeypatch, {STUDY: "It was normal.", "How many epidurals did I have?": "One."})
+    assert asked == [WHOLE] and answer == "Whole answer."
