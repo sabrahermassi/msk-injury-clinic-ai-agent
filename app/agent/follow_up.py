@@ -15,7 +15,7 @@ from app.core.step_log import logged
 
 logger = logging.getLogger(__name__)
 
-LEANS = re.compile(r"^\s*(and|but|so|then|what about|how about)\b|\b(it|its|that|this|those|these|them|they|there|one|ones)\b",
+LEANS = re.compile(r"(?:^\s*(?:and|but|so|then|what about|how about)\b)|(?:\b(?:it|its|that|this|those|these|them|they|there|one|ones)\b)",
                    re.IGNORECASE)
 WHICH_ONE = re.compile(r"\b(first|second|third|other|last|same) ones?\b", re.IGNORECASE)  # the rewrite names it instead
 POINTS = re.compile(r"\b(it|them|they)\b", re.IGNORECASE)
