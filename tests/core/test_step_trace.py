@@ -90,3 +90,15 @@ def test_a_long_text_returned_twice_is_written_once(monkeypatch: pytest.MonkeyPa
         input_check.check_question("When?")
         input_check.check_question("When?")
     assert str(steps[1]["out"]).startswith("<same as in step 1:")
+
+
+def test_a_mistake_in_recording_never_fails_the_step(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(value: object) -> object:
+        raise TypeError("a mistake in the trace")
+
+    monkeypatch.setattr(input_check, "emergency_level", lambda text: "medical")
+    monkeypatch.setattr(step_trace, "short", broken)
+    records: list[dict[str, object]] = []
+    with step_trace.recording(("app.ask_notes.input_check:emergency_level",), records):
+        assert input_check.emergency_level("one") == "medical"
+    assert records[0]["out"] == "<not recorded: TypeError>"

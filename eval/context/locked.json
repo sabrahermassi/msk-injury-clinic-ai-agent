@@ -1,0 +1,479 @@
+[
+ {
+  "type": "later_entry",
+  "q": "Did the ultrasound therapy on my left Achilles help the morning stiffness?",
+  "true": "No, unchanged.",
+  "source": [
+   "hand-therapy-log.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "unchanged",
+    "no",
+    "did not",
+    "didn't"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "later_entry",
+  "q": "How long did the steroid injection at the base of my thumb work?",
+  "true": "Three weeks almost pain free.",
+  "source": [
+   "hand-therapy-log.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "three weeks",
+    "3 weeks"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "later_entry",
+  "q": "Why should neck traction not be repeated?",
+  "true": "It gave a headache for the rest of the day.",
+  "source": [
+   "hand-therapy-log.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "headache"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "later_entry",
+  "q": "How often should I use the grip putty?",
+  "true": "Every other day, because it made the thumb ache.",
+  "source": [
+   "hand-therapy-log.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "every other day",
+    "alternate"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "later_entry",
+  "q": "How long did I keep the kinesiology tape on my ankle?",
+  "true": "Four days.",
+  "source": [
+   "hand-therapy-log.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "four days",
+    "4 days"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "back_reference",
+  "q": "What did the nerve test show about my right wrist?",
+  "true": "Mild slowing across the wrist.",
+  "source": [
+   "neurology-letter.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "slow"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "back_reference",
+  "q": "How long should I keep treating my carpal tunnel at night?",
+  "true": "Three more months, with the splint or current treatment.",
+  "source": [
+   "neurology-letter.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "three months",
+    "3 months",
+    "three more"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "back_reference",
+  "q": "What was the result of the nerve test on my left hand?",
+  "true": "Normal.",
+  "source": [
+   "neurology-letter.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "normal"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "back_reference",
+  "q": "Did the neurologist recommend gabapentin for my hand tingling?",
+  "true": "No.",
+  "source": [
+   "neurology-letter.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "not recommend",
+    "no",
+    "did not",
+    "doesn't",
+    "does not"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "back_reference",
+  "q": "When will the neurologist see me again?",
+  "true": "In November, with a repeat test.",
+  "source": [
+   "neurology-letter.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "november"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "far_above",
+  "q": "What was my left ankle knee to wall distance on 4 July 2023?",
+  "true": "6 cm.",
+  "source": [
+   "ankle-measures.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "6 cm",
+    "6cm",
+    "six"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "far_above",
+  "q": "How many calf raises could my right ankle do on 4 July 2023?",
+  "true": "27.",
+  "source": [
+   "ankle-measures.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "27"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "far_above",
+  "q": "How many calf raises could my left ankle do on 9 October 2023?",
+  "true": "22.",
+  "source": [
+   "ankle-measures.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "22"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "far_above",
+  "q": "What was my left calf girth in July 2023?",
+  "true": "33.5 cm.",
+  "source": [
+   "ankle-measures.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "33.5"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "far_above",
+  "q": "Was my left ankle ready to run in July 2023?",
+  "true": "No.",
+  "source": [
+   "ankle-measures.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "not",
+    "no"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "outside_table",
+  "q": "What should I do about my low vitamin B12?",
+  "true": "Take 1 mg tablets daily and repeat in three months.",
+  "source": [
+   "lab-and-orders.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "1 mg",
+    "1mg"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "outside_table",
+  "q": "Was my thyroid the cause of the tingling?",
+  "true": "No.",
+  "source": [
+   "lab-and-orders.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "no",
+    "not"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "outside_table",
+  "q": "What size is my wrist splint?",
+  "true": "Medium.",
+  "source": [
+   "lab-and-orders.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "medium"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "outside_table",
+  "q": "How should I wear the heel wedge?",
+  "true": "In both shoes to keep level.",
+  "source": [
+   "lab-and-orders.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "both shoes"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "outside_table",
+  "q": "Who paid for my ergonomic mouse?",
+  "true": "The employer.",
+  "source": [
+   "lab-and-orders.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "employer"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "page_break",
+  "q": "How far could I turn my neck to the right by discharge?",
+  "true": "75 degrees.",
+  "source": [
+   "long-neck-report.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "75"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "page_break",
+  "q": "How often do I get headaches now according to the neck report?",
+  "true": "About one a fortnight.",
+  "source": [
+   "long-neck-report.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "fortnight",
+    "two weeks",
+    "14 days"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "page_break",
+  "q": "Did the contoured pillow help?",
+  "true": "No, it was returned.",
+  "source": [
+   "long-neck-report.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "no",
+    "not",
+    "returned"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "page_break",
+  "q": "How long could I hold the deep neck muscle test at the end?",
+  "true": "26 seconds.",
+  "source": [
+   "long-neck-report.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "26"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "page_break",
+  "q": "What was done about checking my blind spot when driving?",
+  "true": "A wide angle mirror was fitted.",
+  "source": [
+   "long-neck-report.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "mirror"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "filler",
+  "q": "What did the therapy clinic advise about typing?",
+  "true": "A two minute break every half hour.",
+  "source": [
+   "note-april.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "half hour",
+    "30 minutes",
+    "two minute"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "filler",
+  "q": "What kind of pan did the therapy clinic suggest?",
+  "true": "One with two handles.",
+  "source": [
+   "note-may.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "two handles"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "filler",
+  "q": "How long did the therapy clinic say I could walk?",
+  "true": "Up to 40 minutes on even ground.",
+  "source": [
+   "note-june.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "40",
+    "forty"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "filler",
+  "q": "What luggage advice did the therapy clinic give?",
+  "true": "A four-wheel case, pushed not pulled.",
+  "source": [
+   "note-september.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "four wheel",
+    "push",
+    "4 wheel",
+    "four-wheel"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "filler",
+  "q": "Which yoga poses did the therapy clinic tell me to avoid?",
+  "true": "Headstands and shoulder stands.",
+  "source": [
+   "note-november.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "headstand"
+   ]
+  ],
+  "never": []
+ }
+]

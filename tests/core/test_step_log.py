@@ -88,3 +88,15 @@ def test_the_apps_own_labels_and_tool_names_are_written(caplog: pytest.LogCaptur
         step_log.logged(check_question)("When?")
         step_log.logged(run)(None, "askNotes")
     assert "out=in_scope" in caplog.text and "in=None, askNotes" in caplog.text
+
+
+def test_a_mistake_in_logging_never_fails_the_step(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(value: object) -> str:
+        raise TypeError("a mistake in the log")
+
+    @step_log.logged
+    def read(note: str) -> str:
+        return note
+
+    monkeypatch.setattr(step_log, "described", broken)
+    assert read("my knee hurts") == "my knee hurts"

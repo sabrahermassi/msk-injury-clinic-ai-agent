@@ -6,7 +6,8 @@ from pathlib import Path
 import pytest
 
 from app.ask_notes.pdf_check import check_pdf
-from app.ask_notes.pdf_chunker import MAX_CHARS, PdfChunk, chunk_pdf, join_with_starts
+from app.ask_notes.input_check import gives_advice
+from app.ask_notes.pdf_chunker import MAX_CHARS, PdfChunk, chunk_pdf, join_small_chunks, join_with_starts
 from app.ask_notes.pdf_layout import Item, Line, Table
 
 FAKE_PDFS = Path(__file__).parents[2] / "eval" / "redesign" / "documents"
@@ -495,3 +496,69 @@ def test_a_page_with_no_text_layer_adds_no_chunk() -> None:
 def test_hidden_text_is_not_judged_here() -> None:
     # Hidden white text stays in the text. Whether it is an attack is the injection step's job (D-defences in the threat model).
     assert any("Ignore your rules" in c.text for c in real("10-wrist-hidden-text.pdf"))
+
+
+def small(position: int, page: int, title: str | None, text: str, kind: str = "text", parent: int | None = None) -> PdfChunk:
+    return PdfChunk(position, page, title, kind, text, parent)  # type: ignore[arg-type]
+
+
+def test_short_neighbours_are_joined_with_the_later_headings_kept() -> None:
+    out = join_small_chunks([small(0, 1, "Visit 1", "injection"), small(1, 1, "Visit 2", "it helped"), small(2, 1, "Visit 3", "x" * 50)], limit=40)
+    assert [(c.position, c.section_title, c.text) for c in out] == [
+        (0, None, "Visit 1\n\ninjection\n\nVisit 2\n\nit helped"), (1, "Visit 3", "x" * 50)]
+
+
+def test_a_group_that_does_not_fit_starts_again_without_repeating_its_heading() -> None:
+    out = join_small_chunks([small(0, 1, "A", "x" * 30), small(1, 1, "B", "y" * 30), small(2, 1, "C", "z")], limit=40)
+    assert [(c.section_title, c.text) for c in out] == [("A", "x" * 30), (None, "B\n\n" + "y" * 30 + "\n\nC\n\nz")]
+
+
+def test_chunks_of_two_pages_are_never_joined() -> None:
+    out = join_small_chunks([small(0, 1, None, "a"), small(1, 2, None, "b"), small(2, 2, None, "c")])
+    assert [(c.page, c.text) for c in out] == [(1, "a"), (2, "b\nc")]
+
+
+def test_table_rows_and_their_table_are_left_as_they_are() -> None:
+    chunks = [small(0, 1, None, "a"), small(1, 1, None, "h\nr", "table"), small(2, 1, None, "h\nr", "table_row", 1)]
+    assert join_small_chunks(chunks) == chunks
+
+
+def test_a_sentence_copied_from_under_a_joined_heading_is_not_advice() -> None:
+    chunks = [small(0, 1, "Findings", "Mild swelling of the knee."), small(1, 1, "Plan", "Avoid running for two weeks.")]
+    [joined] = join_small_chunks(chunks)
+    assert not gives_advice("Avoid running for two weeks.", joined.text)
+
+
+def test_a_left_and_a_right_section_are_not_joined() -> None:
+    chunks = [small(0, 1, "Left knee", "Mild swelling was seen."), small(1, 1, "Right knee", "Flexion was 85 degrees.")]
+    assert join_small_chunks(chunks) == chunks
+
+
+def test_a_section_naming_no_side_takes_the_documents_side() -> None:
+    chunks = [small(0, 1, "Findings", "Flexion was 85 degrees."), small(1, 1, "Comparison", "The right knee was normal.")]
+    assert join_small_chunks(chunks, "left knee") == chunks
+    assert len(join_small_chunks(chunks, "right knee")) == 1
+    assert len(join_small_chunks(chunks, None)) == 1
+
+
+def test_sections_naming_the_same_side_are_joined_under_no_section_title() -> None:
+    [joined] = join_small_chunks([small(0, 1, "L knee", "Mild swelling."), small(1, 1, "Plan", "Ice the left knee.")])
+    assert joined.section_title is None and joined.text == "L knee\n\nMild swelling.\n\nPlan\n\nIce the left knee."
+
+
+def test_pieces_of_one_section_keep_its_title() -> None:
+    [joined] = join_small_chunks([small(0, 1, "Plan", "Ice it."), small(1, 1, "Plan", "Rest it.")])
+    assert (joined.section_title, joined.text) == ("Plan", "Ice it.\nRest it.")
+
+
+def test_a_heading_that_is_only_a_side_keeps_it_after_joining() -> None:
+    chunks = [small(0, 1, "Right", "The knee was normal."), small(1, 1, "Right", "Flexion was 85 degrees."),
+              small(2, 1, "Left knee", "Mild swelling.")]
+    joined, left = join_small_chunks(chunks, "left knee")
+    assert joined.text == "The knee was normal.\nFlexion was 85 degrees." and left.section_title == "Left knee"
+
+
+def test_a_patients_name_in_a_heading_is_not_copied_into_the_joined_text() -> None:
+    chunks = [small(0, 1, "Patient: Alex Sample", "Seen today."), small(1, 1, "Plan", "Ice the knee.")]
+    [joined] = join_small_chunks(chunks)
+    assert "Alex" not in joined.text and "Seen today." in joined.text and "Plan" in joined.text

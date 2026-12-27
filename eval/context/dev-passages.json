@@ -1,0 +1,512 @@
+[
+ {
+  "number": 1,
+  "q": "How long did the injection into my right knee joint help?",
+  "facts": [
+   [
+    {
+     "source": "rehab-diary",
+     "text": "Cortisone injection into the right knee joint"
+    }
+   ],
+   [
+    {
+     "source": "rehab-diary",
+     "text": "gave relief for nine days"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 2,
+  "q": "How did the shockwave on my left patellar tendon go?",
+  "facts": [
+   [
+    {
+     "source": "rehab-diary",
+     "text": "Shockwave on the left patellar tendon"
+    }
+   ],
+   [
+    {
+     "source": "rehab-diary",
+     "text": "very sore for two days"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 3,
+  "q": "Why was taping of my right kneecap not repeated?",
+  "facts": [
+   [
+    {
+     "source": "rehab-diary",
+     "text": "Taping of the right kneecap"
+    }
+   ],
+   [
+    {
+     "source": "rehab-diary",
+     "text": "irritated the skin"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 4,
+  "q": "Did the hyaluronic acid injection into my left knee help?",
+  "facts": [
+   [
+    {
+     "source": "rehab-diary",
+     "text": "Hyaluronic acid injection into the left knee"
+    }
+   ],
+   [
+    {
+     "source": "rehab-diary",
+     "text": "No change at all"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 5,
+  "q": "Why did I stop wearing the soft brace on my left knee?",
+  "facts": [
+   [
+    {
+     "source": "rehab-diary",
+     "text": "soft brace on the left knee"
+    }
+   ],
+   [
+    {
+     "source": "rehab-diary",
+     "text": "it slipped down when walking"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 6,
+  "q": "How much of the supraspinatus tendon in my right shoulder is torn?",
+  "facts": [
+   [
+    {
+     "source": "surgeon-review",
+     "text": "the right shoulder"
+    }
+   ],
+   [
+    {
+     "source": "surgeon-review",
+     "text": "about a third of its thickness"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 7,
+  "q": "Is surgery advised for my right shoulder?",
+  "facts": [
+   [
+    {
+     "source": "surgeon-review",
+     "text": "the right shoulder"
+    }
+   ],
+   [
+    {
+     "source": "surgeon-review",
+     "text": "An operation is not advised for it"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 8,
+  "q": "Does my left shoulder need treatment?",
+  "facts": [
+   [
+    {
+     "source": "surgeon-review",
+     "text": "the right shoulder"
+    }
+   ],
+   [
+    {
+     "source": "surgeon-review",
+     "text": "The left one moves fully"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 9,
+  "q": "Which arm should I not lift above head height?",
+  "facts": [
+   [
+    {
+     "source": "surgeon-review",
+     "text": "the right shoulder"
+    }
+   ],
+   [
+    {
+     "source": "surgeon-review",
+     "text": "above head height with that arm"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 10,
+  "q": "When can an injection be offered for my right shoulder?",
+  "facts": [
+   [
+    {
+     "source": "surgeon-review",
+     "text": "the right shoulder"
+    }
+   ],
+   [
+    {
+     "source": "surgeon-review",
+     "text": "if night pain persists after six weeks"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 11,
+  "q": "What was the flexion of my right shoulder on 7 June 2024?",
+  "facts": [
+   [
+    {
+     "source": "two-shoulder-exams",
+     "text": "Right shoulder, 7 June 2024"
+    }
+   ],
+   [
+    {
+     "source": "two-shoulder-exams",
+     "text": "Flexion 110 degrees"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 12,
+  "q": "How strong was abduction in my left shoulder on 7 June 2024?",
+  "facts": [
+   [
+    {
+     "source": "two-shoulder-exams",
+     "text": "Left shoulder, 7 June 2024"
+    }
+   ],
+   [
+    {
+     "source": "two-shoulder-exams",
+     "text": "Abduction 11 kg"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 13,
+  "q": "What was the external rotation of my right shoulder on 30 August 2024?",
+  "facts": [
+   [
+    {
+     "source": "two-shoulder-exams",
+     "text": "Right shoulder, 30 August 2024"
+    }
+   ],
+   [
+    {
+     "source": "two-shoulder-exams",
+     "text": "External rotation 60 degrees"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 14,
+  "q": "What was abduction strength in my right shoulder on 30 August 2024?",
+  "facts": [
+   [
+    {
+     "source": "two-shoulder-exams",
+     "text": "Right shoulder, 30 August 2024"
+    }
+   ],
+   [
+    {
+     "source": "two-shoulder-exams",
+     "text": "Abduction 9 kg"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 15,
+  "q": "Was the painful arc positive in my right shoulder at the August exam?",
+  "facts": [
+   [
+    {
+     "source": "two-shoulder-exams",
+     "text": "Right shoulder, 30 August 2024"
+    }
+   ],
+   [
+    {
+     "source": "two-shoulder-exams",
+     "text": "Painful arc mildly positive"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 16,
+  "q": "Why did I stop taking ibuprofen?",
+  "facts": [
+   [
+    {
+     "source": "medicine-record",
+     "text": "Ibuprofen (a)"
+    }
+   ],
+   [
+    {
+     "source": "medicine-record",
+     "text": "because of heartburn"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 17,
+  "q": "What side effect did codeine give me?",
+  "facts": [
+   [
+    {
+     "source": "medicine-record",
+     "text": "Codeine (c)"
+    }
+   ],
+   [
+    {
+     "source": "medicine-record",
+     "text": "It caused constipation"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 18,
+  "q": "Why was I given omeprazole?",
+  "facts": [
+   [
+    {
+     "source": "medicine-record",
+     "text": "Omeprazole (a)"
+    }
+   ],
+   [
+    {
+     "source": "medicine-record",
+     "text": "Given to protect the stomach"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 19,
+  "q": "Why did I stop amitriptyline?",
+  "facts": [
+   [
+    {
+     "source": "medicine-record",
+     "text": "Amitriptyline (c)"
+    }
+   ],
+   [
+    {
+     "source": "medicine-record",
+     "text": "morning drowsiness"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 20,
+  "q": "Where was I to use the diclofenac gel?",
+  "facts": [
+   [
+    {
+     "source": "medicine-record",
+     "text": "Diclofenac gel (a)"
+    }
+   ],
+   [
+    {
+     "source": "medicine-record",
+     "text": "front of the right shoulder only"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 21,
+  "q": "How far did my right knee bend at the twelve week report?",
+  "facts": [
+   [
+    {
+     "source": "long-knee-report",
+     "text": "right knee was swollen"
+    }
+   ],
+   [
+    {
+     "source": "long-knee-report",
+     "text": "bent to 138 degrees"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 22,
+  "q": "What should I avoid because of my left knee tendon pain?",
+  "facts": [
+   [
+    {
+     "source": "long-knee-report",
+     "text": "left knee has tendon pain"
+    }
+   ],
+   [
+    {
+     "source": "long-knee-report",
+     "text": "Jumping is to be avoided"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 23,
+  "q": "Which of my hips was weaker?",
+  "facts": [
+   [
+    {
+     "source": "long-knee-report",
+     "text": "Both hips were also checked"
+    }
+   ],
+   [
+    {
+     "source": "long-knee-report",
+     "text": "The weaker side was the left"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 24,
+  "q": "When should I replace my running shoes?",
+  "facts": [
+   [
+    {
+     "source": "long-knee-report",
+     "text": "worn on the outer heel"
+    }
+   ],
+   [
+    {
+     "source": "long-knee-report",
+     "text": "Replace them before building distance"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 25,
+  "q": "What reduced my night waking?",
+  "facts": [
+   [
+    {
+     "source": "long-knee-report",
+     "text": "Night waking was discussed"
+    }
+   ],
+   [
+    {
+     "source": "long-knee-report",
+     "text": "A pillow under the arm"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 26,
+  "q": "What did the physiotherapy clinic say about swimming?",
+  "facts": [
+   [
+    {
+     "source": "letter-june",
+     "text": "swim breaststroke with your head up"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 27,
+  "q": "What did the physiotherapy clinic say about driving?",
+  "facts": [
+   [
+    {
+     "source": "letter-july",
+     "text": "turn the wheel without pain"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 28,
+  "q": "What leg press weight did the physiotherapy clinic allow?",
+  "facts": [
+   [
+    {
+     "source": "letter-august",
+     "text": "Leg press is fine up to 60 kg"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 29,
+  "q": "How long did the clinic say I could cycle outdoors?",
+  "facts": [
+   [
+    {
+     "source": "letter-september",
+     "text": "for 30 minutes"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 30,
+  "q": "What advice did the clinic give me about kneeling in the garden?",
+  "facts": [
+   [
+    {
+     "source": "letter-october",
+     "text": "Kneel on a pad"
+    }
+   ]
+  ]
+ }
+]

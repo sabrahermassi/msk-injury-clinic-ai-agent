@@ -166,7 +166,7 @@ def test_the_scan_sees_the_evals_we_know() -> None:
              "app.agent.server_check", "app.ask_notes.evaluation.not_found", "app.ask_notes.evaluation.answers", "app.ask_notes.evaluation.pdf_search",
              "app.ask_notes.evaluation.pdf_golden_run", "app.ask_notes.evaluation.rerank_cutoff", "app.ask_notes.evaluation.judge_check",
              "app.journal.highlights_eval", "app.agent.search_run", "app.agent.truth_run", "app.agent.truth_trace",
-             "app.agent.upload_trace"}
+             "app.agent.upload_trace", "app.ask_notes.evaluation.context_search"}
     opening = {module for module in scripts() if any(opens_database(module, step) for step in main_steps(module))}
     assert opening == known | APP_SCRIPTS | FAKE_READERS | EXCEPTIONS
 
