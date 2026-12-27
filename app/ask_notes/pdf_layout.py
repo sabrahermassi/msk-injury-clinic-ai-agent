@@ -5,7 +5,6 @@ in the same pass as the text check, inside the same child process (pdf_check.py)
 defence cover it too. This file only reads; it makes no decision about sections. Nothing here logs the text.
 """
 
-import re
 from collections import Counter
 from dataclasses import dataclass
 from typing import Any
@@ -19,7 +18,9 @@ MIN_SIDE = 0.15  # each side of the gap holds at least this share of the page's 
 MIN_COLUMN_LINE = 0.25  # a column's usual line is at least this share of the page's width
 MAX_ACROSS = 0.3  # full-width lines hold at most this share of the page's characters
 # "Patient: ... Date: ..." on one row is one line. A longer value is a sentence in a column, so it is left in its column.
-LABEL = re.compile(r"^[^:]{2,30}:\s*(?:\S+(?:\s+\S+){0,4})?\s*$")
+VALUE_WORDS = 5
+# Prose wraps onto a line starting in lower case; a table's cells don't. Each column needs this share of such line ends.
+WRAPPED = 0.3
 
 
 @dataclass(frozen=True)
@@ -97,10 +98,30 @@ def text_of(run: list[dict[str, Any]]) -> str:
     return str(text)
 
 
-def is_labelled(row: list[dict[str, Any]]) -> bool:
-    """A row of two or more labelled fields: it is read across, never one field in each column."""
-    runs = runs_of(row)
-    return len(runs) > 1 and all(LABEL.match(text_of(run)) for run in runs)
+def label_of(run: list[dict[str, Any]]) -> str | None:
+    """The label of a short "Label: value" field, or None when the run is not one."""
+    label, colon, value = text_of(run).partition(":")
+    return label.casefold() if colon and 2 <= len(label) <= 30 and len(value.split()) <= VALUE_WORDS else None
+
+
+def labelled_rows(rows: list[list[dict[str, Any]]]) -> list[list[dict[str, Any]]]:
+    """The rows of two or more labelled fields, which are read across. None of them when one row holds the same label twice:
+    the two sides then describe two things, such as a left and a right knee, and must stay in their columns."""
+    found = []
+    for row in rows:
+        labels = [label_of(run) for run in runs_of(row)]
+        if len(labels) < 2 or None in labels:
+            continue
+        if len(set(labels)) < len(labels):
+            return []
+        found.append(row)
+    return found
+
+
+def is_prose(lines: list[str]) -> bool:
+    """Whether one side of a page reads as running text, not as the cells of a table."""
+    wraps = sum(not line.endswith((".", "?", "!", ":")) and after[:1].islower() for line, after in zip(lines, lines[1:], strict=False))
+    return wraps > 0 and wraps >= WRAPPED * (len(lines) - 1)
 
 
 def split_around_full_width(chars: list[dict[str, Any]], width: float) -> tuple[float, list[list[dict[str, Any]]]] | None:
@@ -109,10 +130,11 @@ def split_around_full_width(chars: list[dict[str, Any]], width: float) -> tuple[
     centre = width / 2
     across: list[list[dict[str, Any]]] = []
     beside: list[list[dict[str, Any]]] = []
-    for row in rows_of(chars):
-        runs = runs_of(row)
-        crosses = any(run[0]["x0"] < centre < run[-1]["x1"] for run in runs)
-        (across if crosses or is_labelled(row) else beside).append(row)
+    rows = rows_of(chars)
+    fields = labelled_rows(rows)
+    for row in rows:
+        crosses = any(run[0]["x0"] < centre < run[-1]["x1"] for run in runs_of(row))
+        (across if crosses or row in fields else beside).append(row)
     rest = [char for row in beside for char in row]
     split = column_gap(rest, width)
     if split is None or sum(len(row) for row in across) > MAX_ACROSS * len(chars):
@@ -121,6 +143,8 @@ def split_around_full_width(chars: list[dict[str, Any]], width: float) -> tuple[
         parts = [[char for char in row if (char["x1"] <= split if left_side else char["x0"] >= split)] for row in beside]
         lengths = sorted(part[-1]["x1"] - part[0]["x0"] for part in parts if part)
         if not lengths or lengths[len(lengths) // 2] < MIN_COLUMN_LINE * width:
+            return None
+        if not is_prose([text_of(part) for part in parts if part]):
             return None
     return split, across
 
@@ -179,7 +203,7 @@ def read_page(page: Any, number: int) -> list[Item]:
         if found_around is not None:
             split, full_width = found_around
     else:
-        full_width = [row for row in rows_of(body_chars) if is_labelled(row)]
+        full_width = labelled_rows(rows_of(body_chars))
     items: list[Item]
     if split is None:
         items = [*lines_of(body, number, height), *(table for _, table in tables)]
@@ -194,10 +218,20 @@ def read_page(page: Any, number: int) -> list[Item]:
     across = [entry for entry in tables if entry[0][0] < split < entry[0][2]]
     taken = {char["top"] for row in full_width for char in row}
     breaks: list[tuple[float, list[Item]]] = [(box[1], [table]) for box, table in across]
-    for row in full_width:
-        tops = {char["top"] for char in row}
-        alone = body.filter(lambda obj, tops=tops: obj.get("object_type") != "char" or obj["top"] in tops)
-        breaks.append((min(char["top"] for char in row), [*lines_of(alone, number, height)]))
+    # Each side of the page is read once and its lines dealt into the bands: reading it again per band passed the time limit.
+    def rows_across(obj: dict[str, Any]) -> bool:
+        return obj.get("object_type") != "char" or obj["top"] in taken
+
+    breaks += [(line.top, [line]) for line in (lines_of(body.filter(rows_across), number, height) if taken else [])]
+
+    def on_left(obj: dict[str, Any]) -> bool:  # header and footer lines span the page: the left column reads them whole
+        return obj.get("object_type") != "char" or (obj["top"] not in taken and (in_margin(obj) or obj["x1"] <= split + 0.5))
+
+    def on_right(obj: dict[str, Any]) -> bool:
+        return obj.get("object_type") != "char" or (obj["top"] not in taken and not in_margin(obj) and obj["x0"] >= split - 0.5)
+
+    left_lines = lines_of(body.filter(on_left), number, height)
+    right_lines = lines_of(body.filter(on_right), number, height)
     bands: list[tuple[float, float, list[Item]]] = []
     low = -1.0
     for top, after in sorted(breaks, key=lambda entry: entry[0]):
@@ -207,22 +241,12 @@ def read_page(page: Any, number: int) -> list[Item]:
     items = []
     for low, high, after in bands:
 
-        def in_band(obj: dict[str, Any], low: float = low, high: float = high) -> bool:
-            return bool(low - 0.5 <= obj["top"] < high - 0.5) and obj["top"] not in taken
-
-        # Header and footer lines span the page, so the left column reads them whole and the right column skips them.
-        left = page.filter(
-            lambda obj, in_band=in_band: outside_tables(obj) and (obj.get("object_type") != "char" or (in_band(obj) and (in_margin(obj) or obj["x1"] <= split + 0.5)))
-        )
-        right = page.filter(
-            lambda obj, in_band=in_band: outside_tables(obj) and (obj.get("object_type") != "char" or (in_band(obj) and not in_margin(obj) and obj["x0"] >= split - 0.5))
-        )
         # A table in one column is read with that column, at its place among the column's lines.
         inside = [(box, table) for box, table in tables if (box, table) not in across and low - 0.5 <= box[1] < high - 0.5]
         left_tables = [table for box, table in inside if (box[0] + box[2]) / 2 < split]
         right_tables = [table for box, table in inside if (box[0] + box[2]) / 2 >= split]
-        left_items: list[Item] = [*lines_of(left, number, height), *left_tables]
-        right_items: list[Item] = [*lines_of(right, number, height), *right_tables]
+        left_items: list[Item] = [*(line for line in left_lines if low - 0.5 <= line.top < high - 0.5), *left_tables]
+        right_items: list[Item] = [*(line for line in right_lines if low - 0.5 <= line.top < high - 0.5), *right_tables]
         left_items.sort(key=lambda item: item.top)
         right_items.sort(key=lambda item: item.top)
         items += [*left_items, *right_items]

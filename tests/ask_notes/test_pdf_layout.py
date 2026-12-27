@@ -191,16 +191,20 @@ def test_a_small_table_beside_a_table_that_crosses_the_middle_is_kept_too() -> N
 # ---- two columns with lines that run across the page ----
 
 
+WRAP_LEFT = ["The left column holds the first part of the visit", "notes, written as running text that goes on to", "the next line the way a real report does it"]
+WRAP_RIGHT = ["The right column holds the second part of the visit", "notes, also written as running text that goes on", "to the next line in the same way as the left"]
+
+
 def columns_between(above: str, below: str) -> list[str]:
     """Three rows in two columns, with one stream above them and one below."""
-    rows = "".join(text_at(57, y, f"{LEFT} {n}", size=9) + text_at(320, y, f"{RIGHT} {n}", size=9) for n, y in enumerate((700, 680, 660)))
+    rows = "".join(text_at(57, y, a, size=9) + text_at(320, y, b, size=9) for y, a, b in zip((700, 680, 660), WRAP_LEFT, WRAP_RIGHT, strict=True))
     return order_of(check_pdf(pdf_with(above + rows + below)).layout)
 
 
 def test_a_full_width_line_does_not_turn_two_columns_into_one() -> None:
     signed = "Signed by the physiotherapist who saw the patient at the clinic on the day of this visit, for the records"
     texts = columns_between("", text_at(57, 600, signed))
-    assert texts == [f"{LEFT} {n}" for n in range(3)] + [f"{RIGHT} {n}" for n in range(3)] + [signed]
+    assert texts == [*WRAP_LEFT, *WRAP_RIGHT, signed]
 
 
 def test_a_row_of_labelled_fields_above_two_columns_stays_one_row() -> None:
@@ -221,3 +225,21 @@ def test_two_labelled_sentences_side_by_side_stay_in_their_columns() -> None:
     rows = "".join(text_at(57, y, a, size=9) + text_at(320, y, b, size=9)
                    for y, a, b in ((700, f"{LEFT} 0", f"{RIGHT} 0"), (680, left, right), (660, f"{LEFT} 2", f"{RIGHT} 2")))
     assert order_of(check_pdf(pdf_with(rows)).layout) == [f"{LEFT} 0", left, f"{LEFT} 2", f"{RIGHT} 0", right, f"{RIGHT} 2"]
+
+
+def test_the_same_labels_on_both_sides_stay_in_their_columns() -> None:
+    rows = text_at(57, 720, "Left knee", "F2") + text_at(320, 720, "Right knee", "F2") + "".join(
+        text_at(57, y, f"{name}: 130 degrees") + text_at(320, y, f"{name}: 85 degrees") for name, y in (("Flexion", 700), ("Extension", 680), ("Rotation", 660), ("Abduction", 640), ("Adduction", 620)))
+    assert order_of(check_pdf(pdf_with(rows)).layout) == [
+        "Left knee", *(f"{name}: 130 degrees" for name in ("Flexion", "Extension", "Rotation", "Abduction", "Adduction")),
+        "Right knee", *(f"{name}: 85 degrees" for name in ("Flexion", "Extension", "Rotation", "Abduction", "Adduction")),
+    ]
+
+
+def test_a_table_without_borders_under_a_title_keeps_its_rows() -> None:
+    title = text_at(57, 740, "Medicines taken since the first visit and what was decided about each one of them at the clinic")
+    rows = [("Ibuprofen 400 mg three times a day", "stopped after stomach upset in May"),
+            ("Paracetamol 1 g up to four times a day", "still taken when the pain is bad"),
+            ("Naproxen 250 mg twice a day with food", "not started, advised against it")]
+    stream = title + "".join(text_at(57, 700 - 20 * n, name) + text_at(320, 700 - 20 * n, note) for n, (name, note) in enumerate(rows))
+    assert order_of(check_pdf(pdf_with(stream)).layout)[1:] == [f"{name} {note}" for name, note in rows]
