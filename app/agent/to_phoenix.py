@@ -19,7 +19,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExporter, SpanExportResult
 from opentelemetry.trace import Span, Status, StatusCode, Tracer
 
-from app.agent.golden_run import Row, load_golden, traces_path
+from app.agent.golden_run import Row, load_golden, with_steps
 
 PHOENIX = "http://127.0.0.1:6006/v1/traces"
 CHECKS = ("tool_ok", "refusal_ok", "keywords_ok", "emergency_ok", "confirm_ok")
@@ -69,15 +69,19 @@ def send(run: dict[str, Any], questions: dict[str, str], exporter: SpanExporter)
     for case in run["cases"]:
         row = Row.model_validate(case)
         failed = [name.removesuffix("_ok") for name in CHECKS if case[name] is False]
+        if row.saved_without_ok:
+            failed.append("saved without OK")
+        if row.error:
+            failed.append(row.error)
         start = int(row.trace[0]["start"] * SECOND) if row.trace and "start" in row.trace[0] else time.time_ns()
-        root = tracer.start_span(f"{'FAIL' if failed else 'ok'} {row.id}", start_time=start)
+        root = tracer.start_span(f"{'ok' if row.auto_ok else 'FAIL'} {row.id}", start_time=start)
         root.set_attribute("openinference.span.kind", "LLM")  # Phoenix counts tokens on LLM spans only
         root.set_attribute("input.value", questions.get(row.id, row.id))
         root.set_attribute("output.value", row.answer)
         root.set_attribute("llm.token_count.prompt", row.input_tokens)
         root.set_attribute("llm.token_count.completion", row.output_tokens)
         root.set_attribute("llm.token_count.total", row.input_tokens + row.output_tokens)
-        if failed:
+        if not row.auto_ok:
             root.set_status(Status(StatusCode.ERROR, f"failed: {', '.join(failed)}"))
         add_steps(tracer, root, row.trace, start)
         root.end(start + (row.total_ms or 0) * 1_000_000)
@@ -99,8 +103,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Show a golden run's steps in Phoenix.")
     parser.add_argument("results", type=Path)
     args = parser.parse_args(argv)
-    traced = traces_path(args.results)
-    run = json.loads((traced if traced.exists() else args.results).read_text(encoding="utf-8"))
+    run = with_steps(args.results)
     if "golden" not in run.get("run_id", ""):
         raise SystemExit("Not a golden run result: only those are sent, because they hold made-up notes only.")
     if "case_file" not in run:

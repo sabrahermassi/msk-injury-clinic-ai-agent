@@ -1,3 +1,4 @@
+import contextvars
 from collections.abc import Iterator
 from datetime import date
 
@@ -102,3 +103,15 @@ def test_a_mistake_in_recording_never_fails_the_step(monkeypatch: pytest.MonkeyP
     with step_trace.recording(("app.ask_notes.input_check:emergency_level",), records):
         assert input_check.emergency_level("one") == "medical"
     assert records[0]["out"] == "<not recorded: TypeError>"
+
+
+def test_a_late_thread_adds_nothing_to_the_next_recording(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(input_check, "check_question", lambda question, model=None: "in_scope")
+    first: list[dict[str, object]] = []
+    second: list[dict[str, object]] = []
+    with step_trace.recording((VERDICT,), first):
+        late = contextvars.copy_context()  # what a tool's worker thread gets
+    with step_trace.recording((VERDICT,), second):
+        assert late.run(lambda: input_check.check_question("old")) == "in_scope"
+        input_check.check_question("new")
+    assert [step["in"] for step in second] == [["new"]] and first == []

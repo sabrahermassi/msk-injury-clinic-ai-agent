@@ -37,6 +37,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.agent.agent import NOT_UNDERSTOOD, AgentResult, Event, PendingWrite, on_date
 from app.agent.conversations import Conversation
+from app.agent.golden_grade import save_run
 from app.agent.router import answer, log_outcome
 from app.agent.tools import default_registry
 from app.agent.writes import WriteResult, confirm_write
@@ -333,12 +334,23 @@ def traces_path(results: Path) -> Path:
     return results.parent / "traces" / results.name
 
 
+def with_steps(results: Path) -> dict[str, Any]:
+    """The run with its steps, when the file in traces_path() is from this same run; else the results alone."""
+    run: dict[str, Any] = json.loads(results.read_text(encoding="utf-8"))
+    traced = traces_path(results)
+    if traced.exists():
+        steps: dict[str, Any] = json.loads(traced.read_text(encoding="utf-8"))
+        if steps.get("run_id") == run.get("run_id"):
+            return steps
+    return run
+
+
 def save(run: dict[str, Any], rows: list[Row], path: Path) -> None:
     """The results without the steps, and the same results with them in traces_path()."""
     for target, left_out in ((path, {"trace"}), (traces_path(path), set[str]())):
         target.parent.mkdir(parents=True, exist_ok=True)
         cases = [row.model_dump(exclude=left_out) for row in rows]
-        target.write_text(json.dumps({**run, "cases": cases}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        save_run(target, {**run, "cases": cases})
 
 
 def new_run_id() -> str:

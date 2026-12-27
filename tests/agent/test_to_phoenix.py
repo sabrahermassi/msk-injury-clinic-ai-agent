@@ -53,3 +53,10 @@ def test_a_stopped_phoenix_is_said_before_anything_is_sent(tmp_path: Path, monke
     monkeypatch.setattr(to_phoenix, "send", lambda *args: pytest.fail("sent"))
     with pytest.raises(SystemExit, match="not running"):
         to_phoenix.main([str(results)])
+
+
+def test_a_crashed_question_is_marked_though_every_check_passed() -> None:
+    exporter = InMemorySpanExporter()
+    to_phoenix.send({"run_id": "a-golden-1", "cases": [row(error="TimeoutError", trace=[])]}, {}, exporter)
+    [root] = exporter.get_finished_spans()
+    assert (root.name, root.status.description) == ("FAIL lookup-1", "failed: TimeoutError")
