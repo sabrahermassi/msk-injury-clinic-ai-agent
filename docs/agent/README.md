@@ -72,6 +72,10 @@ flowchart TB
   one of their main words, changes a "not", "before" or "after", adds a second request, a web address, more than two new
   words or a number that is in neither your message nor the last exchange, changes whether it asks for advice, or asks to
   save. This is a word check: it narrows what a rewrite can change, it does not prove the meaning is the same. When a short question still names nothing, the agent asks "Which one do you mean?". The terminal chat does not do this.
+- **Two questions in one** (only with `AGENT_ROUTER=hybrid`): when "and" is followed by a question word ("What did X say,
+  and what did Y show?"), the model writes each part as a full question and each is searched and checked on its own. Code
+  joins the two answers. Code keeps the whole question if a rewrite drops a word or adds a number or a link. It does not split
+  lists, counts or sums.
 - **Router** (only with `AGENT_ROUTER=hybrid`; the default sends every question to the model): code rules first (a write, arithmetic, counting, several requests, a follow-up go to the
   model), then the question's embedding is compared with labeled examples. Only a clear search or ask
   question skips the model (**Search or ask**: searchNotes or askNotes, run directly). Anything unsure goes to the model.

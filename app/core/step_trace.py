@@ -29,6 +29,7 @@ QUESTION_STEPS = (
     "app.agent.agent:crisis_result",
     "app.agent.agent:code_reply",
     "app.agent.follow_up:full_question",
+    "app.agent.split:split_question",
     "app.agent.hybrid:run_hybrid",
     "app.agent.agent:run_agent",
     "app.core.llm:chat_with_tools_stream",

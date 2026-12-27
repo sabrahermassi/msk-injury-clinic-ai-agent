@@ -1,0 +1,52 @@
+"""Two questions joined with "and" are searched one at a time, so one search does not have to find both."""
+
+import logging
+import re
+
+from pydantic import BaseModel, Field
+
+from app.agent.follow_up import MAX_CHARS, keeps_to
+from app.core.llm import chat
+from app.core.step_log import logged
+
+logger = logging.getLogger(__name__)
+
+ASKS = r"(?:what|how|when|who|which|where|why|did|does|do|was|were|is|are|has|have)\b"
+STARTS_ASKING = re.compile(rf"^\W*{ASKS}", re.IGNORECASE)
+# "back and hips" stays whole: only an "and" followed by a question word starts a second question
+SECOND = re.compile(rf",?\s+and\s+(?={ASKS})", re.IGNORECASE)
+MIN_WORDS = 4
+SYSTEM = """You get one message that holds two questions. Write each as a question that makes sense on its own.
+Where the second one leans on the first ("it", "the next month"), say what it means using the words of the message.
+Keep every other word. Do not answer. Do not add facts.
+Example: "Who scanned my wrist, and what did they find the week after?"
+gives {"first": "Who scanned my wrist?", "second": "What did the person who scanned my wrist find the week after the scan?"}
+Reply with JSON only, with the keys "first" and "second", as in the example."""
+
+
+class Parts(BaseModel):
+    first: str = Field(min_length=5, max_length=MAX_CHARS)
+    second: str = Field(min_length=5, max_length=MAX_CHARS)
+
+
+def halves(question: str) -> list[str]:
+    """The two questions as typed, or nothing when this is not clearly two."""
+    pieces = SECOND.split(question.strip())
+    two = len(pieces) == 2 and all(len(piece.split()) >= MIN_WORDS for piece in pieces)
+    return pieces if two and STARTS_ASKING.search(question) else []
+
+
+@logged
+def split_question(question: str) -> list[str]:
+    """Each half as a full question. Nothing when it is one question, or a rewrite can't be trusted."""
+    typed = halves(question)
+    if not typed:
+        return []
+    try:
+        reply = chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}], max_tokens=200)
+        parts = Parts.model_validate_json(reply)
+    except Exception as error:  # noqa: BLE001 - an extra step: the whole question is still answered
+        logger.warning("split failed (%s)", type(error).__name__)
+        return []
+    full = [parts.first.strip(), parts.second.strip()]
+    return full if all(keeps_to(part, half, question) for part, half in zip(full, typed, strict=True)) else []

@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api import app
+from app.agent.hybrid import Decision, HybridResult
 from app.agent.follow_up import WHICH_DO_YOU_MEAN
 from app.agent import router as agent_router
 from app.agent.agent import (
@@ -128,6 +129,7 @@ def fresh(monkeypatch: pytest.MonkeyPatch) -> FakeProposals:
     monkeypatch.setattr(agent_router, "conversations", Conversations())
     monkeypatch.setattr(agent_router, "recall", lambda question, user_id: [])
     monkeypatch.setattr(agent_router, "full_question", lambda message, recent: message)
+    monkeypatch.setattr(agent_router, "split_question", lambda question: [])
     return store
 
 
@@ -1227,3 +1229,21 @@ def test_a_first_question_that_names_nothing_is_asked_back_with_no_model(monkeyp
 def test_a_saved_fact_does_not_stop_the_question_back(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(agent_router, "recall", lambda question, user_id: ["I am left-handed"])
     assert ask("Did it help?", str(uuid.uuid4()))[-1]["answer"] == WHICH_ONE
+
+
+def test_two_questions_in_one_are_answered_apart_and_joined(monkeypatch: pytest.MonkeyPatch) -> None:
+    replies = {"What did the study show?": "It was normal.", "What did the epidural do?": NOT_FOUND}
+    asked: list[str] = []
+
+    def hybrid(question: str, router: object, registry: object, **options: object) -> HybridResult:
+        asked.append(question)
+        result = AgentResult(answer=replies[question], stop_reason="answered", model_calls=0)
+        return HybridResult(result, Decision("askNotes", "test"))
+
+    monkeypatch.setenv("AGENT_ROUTER", "hybrid")
+    monkeypatch.setattr(agent_router, "split_question", lambda question: list(replies))
+    monkeypatch.setattr(agent_router, "run_hybrid", hybrid)
+    events = ask("What did the study show, and what did the epidural do?", str(uuid.uuid4()))
+
+    assert asked == list(replies)
+    assert events[-1]["answer"] == f'It was normal.\n\nAbout "what did the epidural do": {NOT_FOUND}'
