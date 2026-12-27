@@ -144,21 +144,39 @@ class NoteFields(BaseModel):
     note_date: date | None
 
 
+NOTE_FIELD_LIMITS = {"injury": 200, "body_part": 100, "cause": 200}
+
+
+class FieldTooLong(Exception):
+    """A new value is over its limit. The text is for the user."""
+
+
 def fix_fields(note_id: int, fields: NoteFields, user_id: str) -> Note | None:
     """Replace the extracted fields of one of this user's notes with the person's corrections.
 
     The note's text and chunks don't change: search reads the fields from the notes table, so the fix
     shows up at once in the filters, the counts and the timeline. None if the note isn't theirs.
     Saving the same text again later keeps the corrections (the upsert only touches content_hash).
+    A value over its limit raises FieldTooLong, unless it is the value already saved (an unrelated edit must still work).
     """
     with connect() as conn:
         audit.lock_user(conn, user_id)
+        stored = conn.execute(
+            "SELECT injury, body_part, cause FROM notes WHERE id = %s AND user_id = %s FOR UPDATE", (note_id, user_id)
+        ).fetchone()
+        if stored is None:
+            return None
+        for (name, limit), old in zip(NOTE_FIELD_LIMITS.items(), stored):
+            new = getattr(fields, name)
+            if new is not None and len(new) > limit and new != (old or "").strip():
+                raise FieldTooLong(f"The {name.replace('_', ' ')} is longer than {limit} characters. Shorten it.")
         row = conn.execute(
             "UPDATE notes SET injury = %s, body_part = %s, cause = %s, severity = %s, note_date = %s"
             " WHERE id = %s AND user_id = %s RETURNING id, text, injury, body_part, cause, severity, note_date",
             (fields.injury, fields.body_part, fields.cause, fields.severity, fields.note_date, note_id, user_id),
         ).fetchone()
         if row is not None:
+            forget_card_questions(conn, user_id)  # a waiting card's question could repeat the old value
             audit.record(conn, "fields_corrected", user_id, note_id)
     if row is None:
         return None

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from app.agent import router as agent_router
 from app.api import app
 from tests.conftest import TEST_USER
-from app.ask_notes.ingest import Note, NoteFields
+from app.ask_notes.ingest import FieldTooLong, Note, NoteFields
 
 client = TestClient(app, base_url="http://localhost")
 
@@ -49,12 +49,7 @@ def fixes(monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, NoteFields]]:
         return Note(id=5, text="knee pain", **fields.model_dump())
 
     monkeypatch.setattr("app.ask_notes.router.fix_fields", fake)
-    monkeypatch.setattr("app.ask_notes.router.get_note", lambda note_id, user_id: STORED if note_id == 5 else None)
     return received
-
-
-# the cause is longer than the limit, as the model may save it
-STORED = Note(id=5, text="knee pain", injury=None, body_part="knee", cause="x" * 250, severity=3, note_date=None)
 
 
 def test_fixing_fields_returns_the_corrected_note(fixes: list[tuple[int, NoteFields]]) -> None:
@@ -95,19 +90,14 @@ def test_bad_fields_are_rejected_before_the_database(body: dict[str, Any], fixes
     assert fixes == []
 
 
-@pytest.mark.parametrize("name, limit", [("injury", 200), ("body_part", 100), ("cause", 200)])
-def test_a_new_value_over_its_limit_is_refused(name: str, limit: int, fixes: list[tuple[int, NoteFields]]) -> None:
-    response = client.put("/notes/5/fields", json={**ALL, name: "y" * (limit + 1)})
-    assert response.status_code == 422 and response.json()["detail"]["code"] == "too_long"
-    assert response.json()["detail"]["message"] == f"The {name.replace('_', ' ')} is longer than {limit} characters. Shorten it."
-    assert fixes == []
-    assert client.put("/notes/5/fields", json={**ALL, name: "y" * limit}).status_code == 200
+def test_a_too_long_value_is_a_422_with_its_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(note_id: int, fields: NoteFields, user_id: str) -> Note | None:
+        raise FieldTooLong("The cause is longer than 200 characters. Shorten it.")
 
-
-def test_changing_only_the_date_keeps_a_saved_value_over_the_limit(fixes: list[tuple[int, NoteFields]]) -> None:
-    body = {**ALL, "cause": STORED.cause, "note_date": "2026-05-01"}
-    assert client.put("/notes/5/fields", json=body).status_code == 200
-    assert fixes[0][1].cause == STORED.cause
+    monkeypatch.setattr("app.ask_notes.router.fix_fields", refuse)
+    response = client.put("/notes/5/fields", json=ALL)
+    assert response.status_code == 422
+    assert response.json()["detail"] == {"code": "too_long", "message": "The cause is longer than 200 characters. Shorten it."}
 
 
 def test_the_chats_forget_after_a_fix_and_not_after_a_404(fixes: list[tuple[int, NoteFields]], monkeypatch: pytest.MonkeyPatch) -> None:

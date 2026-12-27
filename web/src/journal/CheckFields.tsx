@@ -16,6 +16,8 @@ const asShown = (note: NoteFields) => ({
 type Shown = ReturnType<typeof asShown>;
 const EMPTY: Shown = { injury: "", body_part: "", cause: "", severity: "", note_date: "" };
 
+const saves = new Map<number, number>(); // the latest save started for each note
+
 // The fields the model read from the note just saved, to confirm or fix. Each saved note gets its own form (a new `key`), so a
 // late answer about a note that was skipped or deleted can't change the next one.
 export default function CheckFields({
@@ -91,6 +93,8 @@ export default function CheckFields({
     const was = JSON.parse(loaded) as Shown;
     setFixing(true);
     setError("");
+    const turn = (saves.get(noteId) ?? 0) + 1;
+    saves.set(noteId, turn);
     // All five fields are replaced, so an untouched one is read again: it may have been corrected on another page meanwhile.
     fetchNote(noteId)
       .then((now) => {
@@ -103,6 +107,8 @@ export default function CheckFields({
           note_date: fields.note_date === was.note_date ? now.note_date : fields.note_date || null,
         });
       })
+      // a newer save of this note started meanwhile: this answer may hold older values, so read it again
+      .then((note) => (saves.get(noteId) === turn ? note : fetchNote(noteId)))
       .then((note) => {
         onSaved(note);
         if (open()) onFixed();

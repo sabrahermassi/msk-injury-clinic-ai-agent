@@ -188,7 +188,7 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
             conversation.reply_started(paused, turn)
         conversation.memory.warned |= level == "medical"
         warned = conversation.memory.warned
-        memory = conversation.memory  # a delete during this run gives the chat a new one
+        memory = conversation.memory  # a delete or a correction during this run gives the chat a new one
         history = [] if paused else conversation.memory.context(recall(question, user_id))
     if paused is not None and paused.medical:  # "Today" answers a question asked under the warning
         level = "medical"
@@ -234,7 +234,7 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
     def keep_reply() -> None:
         with conversation.lock:
             if stopped is None or not stopped.is_set():  # the page can leave while this waits for the lock
-                conversation.memory.add(question, remembered)
+                memory.add(question, remembered)
             elif paused is not None:
                 conversation.keep_question(paused, turn)
 

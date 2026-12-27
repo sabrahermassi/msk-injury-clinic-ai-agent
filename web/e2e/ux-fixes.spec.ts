@@ -177,6 +177,38 @@ test("an older note's form refuses a too long cause and keeps what was typed", a
   await expect(page.getByLabel("Cause")).toHaveValue("x".repeat(249));
 });
 
+test("a save answered late does not put its older value back in the row", async ({ page }) => {
+  await fakes(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let saves = 0;
+  await page.route("**/api/notes/7/fields", async (route) => {
+    const saved = { ...NOTE, ...route.request().postDataJSON() };
+    if (++saves === 1) await held;
+    else await page.route("**/api/notes/7", (read) => read.fulfill({ json: saved }));
+    return route.fulfill({ json: saved });
+  });
+  await openSearch(page);
+  await page.getByRole("searchbox").filter({ visible: true }).fill("knee");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  const edit = page.getByRole("button", { name: "Edit fields" });
+  const pain = page.getByRole("slider", { name: "Pain level", exact: true });
+  await edit.click();
+  await pain.fill("4");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => saves).toBe(1);
+  await edit.click(); // close while the first save waits
+  await expect(pain).toHaveCount(0);
+  await edit.click();
+  await pain.fill("8");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".results .pill:visible")).toHaveText("8 / 10");
+  const reread = page.waitForResponse("**/api/notes/7");
+  release();
+  await reread;
+  await expect(page.locator(".results .pill:visible")).toHaveText("8 / 10");
+});
+
 test("one edit form in the list is open at a time", async ({ page }) => {
   await fakes(page, [NOTE, { ...NOTE, id: 8, text: "Another made-up note." }]);
   await openSearch(page);
