@@ -1,8 +1,8 @@
-"""Send a golden run's saved steps to a Phoenix screen on this computer, to browse failures, time and tokens.
+"""Send a golden run's or an upload trace's saved steps to a Phoenix screen on this computer, to browse failures, time and tokens.
 
-    uv run python -m app.agent.to_phoenix <golden run result file>
+    uv run python -m app.agent.to_phoenix <golden run or upload-trace result file>
 
-The steps hold text, so they go to 127.0.0.1 only, and only golden runs (made-up notes) are read.
+The steps hold text, so they go to 127.0.0.1 only, and only those two files (made-up data) are read.
 """
 
 import argparse
@@ -62,10 +62,35 @@ def running(url: str) -> bool:
         return False
 
 
+def project(name: str, exporter: SpanExporter) -> TracerProvider:
+    provider = TracerProvider(resource=Resource({"openinference.project.name": name}))
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    return provider
+
+
+def send_saves(run: dict[str, Any], name: str, exporter: SpanExporter) -> None:
+    """One trace per uploaded PDF and saved note. A failed step marks its trace FAIL, even if the save went on."""
+    provider = project(name, exporter)
+    tracer = provider.get_tracer(__name__)
+    for record in run["uploads"] + run.get("notes", []):
+        title = f"upload {record['file']}" if "file" in record else f"note {record['note']}"
+        steps = record["trace"]
+        failed = [step["step"] for step in steps if "error" in step]
+        error = record.get("error") or (f"failed: {', '.join(failed)}" if failed else None)
+        start = int(steps[0]["start"] * SECOND) if steps else time.time_ns()
+        root = tracer.start_span(f"{'FAIL' if error else 'ok'} {title}", start_time=start)
+        root.set_attribute("openinference.span.kind", "CHAIN")
+        root.set_attribute("input.value", title)
+        if error:
+            root.set_status(Status(StatusCode.ERROR, error))
+        add_steps(tracer, root, steps, start)
+        root.end(start + int(steps[0].get("seconds", 0) * SECOND) if steps else start)
+    provider.shutdown()
+
+
 def send(run: dict[str, Any], questions: dict[str, str], exporter: SpanExporter) -> None:
     """One trace per question, named FAIL or ok with its id."""
-    provider = TracerProvider(resource=Resource({"openinference.project.name": run["run_id"]}))
-    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    provider = project(run["run_id"], exporter)
     tracer = provider.get_tracer(__name__)
     for case in run["cases"]:
         row = Row.model_validate(case)
@@ -105,18 +130,26 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("results", type=Path)
     args = parser.parse_args(argv)
     run = with_steps(args.results)
-    if "golden" not in run.get("run_id", ""):
-        raise SystemExit("Not a golden run result: only those are sent, because they hold made-up notes only.")
-    if "case_file" not in run:
-        raise SystemExit("This result file does not name its question file. Make a new golden run and send that one.")
-    questions = {case.id: case.question for case in load_golden(in_eval(Path(run["case_file"]))).cases}
+    saves = "uploads" in run and args.results.name.startswith("upload-trace")
+    if saves:
+        name, sent = args.results.stem, len(run["uploads"]) + len(run.get("notes", []))
+    else:
+        if "golden" not in run.get("run_id", ""):
+            raise SystemExit("Not a golden run or upload trace result: only those are sent, because they hold made-up data only.")
+        if "case_file" not in run:
+            raise SystemExit("This result file does not name its question file. Make a new golden run and send that one.")
+        questions = {case.id: case.question for case in load_golden(in_eval(Path(run["case_file"]))).cases}
+        name, sent = run["run_id"], len(run["cases"])
     if not running(PHOENIX):
         raise SystemExit("Phoenix is not running. Start it first (docs/agent/README.md), then run this again.")
     exporter = Checked(endpoint=PHOENIX, timeout=5)
-    send(run, questions, exporter)
+    if saves:
+        send_saves(run, name, exporter)
+    else:
+        send(run, questions, exporter)
     if exporter.failed:
         raise SystemExit(f"Phoenix did not take {exporter.failed} steps. Restart it, then run this again.")
-    print(f"Sent {len(run['cases'])} questions. Open http://127.0.0.1:6006 and pick the project {run['run_id']}.")
+    print(f"Sent {sent} traces. Open http://127.0.0.1:6006 and pick the project {name}.")
 
 
 if __name__ == "__main__":

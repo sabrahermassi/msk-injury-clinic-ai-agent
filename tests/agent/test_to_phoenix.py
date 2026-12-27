@@ -73,3 +73,32 @@ def test_a_crashed_question_is_marked_though_every_check_passed() -> None:
     to_phoenix.send({"run_id": "a-golden-1", "cases": [row(error="TimeoutError", trace=[])]}, {}, exporter)
     [root] = exporter.get_finished_spans()
     assert (root.name, root.status.description) == ("FAIL lookup-1", "failed: TimeoutError")
+
+
+def test_uploads_and_notes_are_sent_and_a_failed_step_marks_its_trace() -> None:
+    step = {"step": "ingest_note", "depth": 0, "in": [], "start": 100.0, "seconds": 1.0}
+    broken = {"step": "extract", "depth": 1, "in": [], "start": 100.1, "seconds": 0.5, "error": "ValueError: no"}
+    exporter = InMemorySpanExporter()
+    run = {"uploads": [{"file": "a.pdf", "trace": [], "error": "PdfRefused: empty"}],
+           "notes": [{"note": "n1", "trace": [step, broken]}]}
+    to_phoenix.send_saves(run, "upload-trace-1", exporter)
+    spans = {span.name: span for span in exporter.get_finished_spans()}
+    assert spans["FAIL upload a.pdf"].status.description == "PdfRefused: empty"
+    assert spans["FAIL note n1"].status.description == "failed: extract"
+    assert spans["extract"].parent == spans["ingest_note"].context
+
+
+@pytest.mark.usefixtures("any_folder")
+def test_the_command_sends_an_upload_trace_file_only_under_its_own_name(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    data = json.dumps({"setup": {}, "uploads": [{"file": "a.pdf", "trace": []}], "notes": []})
+    named, other = tmp_path / "upload-trace-1.json", tmp_path / "other.json"
+    named.write_text(data, encoding="utf-8")
+    other.write_text(data, encoding="utf-8")
+    sent: list[str] = []
+    monkeypatch.setattr(to_phoenix, "running", lambda url: True)
+    monkeypatch.setattr(to_phoenix, "send_saves", lambda run, name, exporter: sent.append(name))
+    to_phoenix.main([str(named)])
+    assert sent == ["upload-trace-1"] and "Sent 1 traces" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="Not a golden run"):
+        to_phoenix.main([str(other)])

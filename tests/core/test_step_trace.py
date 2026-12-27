@@ -12,7 +12,7 @@ VERDICT = "app.ask_notes.input_check:check_question"
 
 
 def test_every_step_name_exists() -> None:
-    for target in step_trace.QUESTION_STEPS + step_trace.UPLOAD_STEPS:
+    for target in step_trace.QUESTION_STEPS + step_trace.UPLOAD_STEPS + step_trace.NOTE_STEPS:
         assert step_trace.places(target), target
 
 
