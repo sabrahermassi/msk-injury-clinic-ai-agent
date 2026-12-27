@@ -2104,6 +2104,14 @@ def test_an_off_topic_reply_is_checked_in_the_notes_and_pdfs_first(question: str
     assert asked == [question] and result.answer != OUT_OF_SCOPE
 
 
+@pytest.mark.parametrize("question", ["What did my dad\u2019s scan show?", "What medication is my dad on?"])
+def test_an_off_topic_reply_about_someone_else_stands(question: str) -> None:
+    asked: list[str] = []
+    model = FakeModel(text(OUT_OF_SCOPE))
+    result = run_agent(question, ask_notes_registry(asked), chat=model)
+    assert asked == [] and result.answer == OUT_OF_SCOPE and result.model_calls == 1
+
+
 def test_when_asknotes_says_off_topic_too_the_model_is_not_asked_again() -> None:
     asked: list[str] = []
     model = FakeModel(text(OUT_OF_SCOPE))

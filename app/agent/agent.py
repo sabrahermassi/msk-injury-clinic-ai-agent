@@ -81,6 +81,7 @@ from app.ask_notes.input_check import (
     my_health,
     NO_ADVICE,
     OUT_OF_SCOPE,
+    SOMEONE_ELSE,
     Level,
     emergency_level,
     gives_advice,
@@ -1196,20 +1197,22 @@ def run_agent(
                 problems.insert(0, KEEPS_WARNING)
             if SHOWS_SQL.search(draft) and not any(s.tool == "askDatabase" and s.status == "ran" for s in result.steps):
                 problems.insert(0, MADE_UP_SQL)
-            if same_text(draft, OUT_OF_SCOPE) and (under_warning or about_the_user(said.translate(CURLY))):
+            plain = said.translate(CURLY)
+            # "my mum's knee" is not the user's knee: an off-topic reply stands, and their notes aren't searched for it
+            other = bool(SOMEONE_ELSE.search(plain))
+            if same_text(draft, OUT_OF_SCOPE) and (under_warning or (about_the_user(plain) and not other)):
                 problems.insert(0, NOT_OFF_TOPIC)
             if (any(p.startswith("These numbers are not") for p in problems) and COUNTS_OR_RANKS.search(said) and not swapped
                     and not any(s.tool == "askDatabase" and s.status == "ran" for s in result.steps)):
                 problems.append(NEEDS_COUNT)
             # The 3B model calls questions about the user's own PDFs off-topic, or lists typed notes only and stops.
             # askNotes reads both and has its own off-topic check
-            plain = said.translate(CURLY)
             unread = "askNotes" in registry.names() and not any(s.tool == "askNotes" for s in result.steps)
             # asked for a lasagne recipe, the model offered one "later" with no tool: askNotes' check decides
             new_chat = list(history) == facts_only(history)  # saved facts alone are not an earlier message
             unprompted = (not result.steps and new_chat and bool(ASKS_TO_MAKE.search(plain))
                           and not PERSONAL.search(plain) and not BODY_PART.search(plain))
-            turned_away = (unread and (same_text(draft, OUT_OF_SCOPE) or unprompted) and not ABOUT_THIS_CHAT.search(plain)
+            turned_away = (unread and ((same_text(draft, OUT_OF_SCOPE) and not other) or unprompted) and not ABOUT_THIS_CHAT.search(plain)
                            and not vague_follow_up(plain) and not ASKS_TO_WRITE.search(said) and not CHANGES_NOTES.search(said))
             ran = [s for s in result.steps if s.status == "ran"]
             listed_nothing = (unread and bool(ran) and not ASKS_FOR_LIST.search(plain)

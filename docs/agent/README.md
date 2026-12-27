@@ -117,7 +117,8 @@ flowchart TB
   that shows the medical warning is sent back,
   so the model answers, uses a tool or asks. Any other off-topic reply is first checked by askNotes, which
   reads your notes and PDFs and has its own off-topic check: when both say off-topic, you get that reply at
-  once. The same check runs when a chat's first message asks the agent to make something ("give me a
+  once. A question about someone else ("my dad's scan") skips both: the off-topic reply stands, unless the message
+  shows the medical warning or is about your notes. The same check runs when a chat's first message asks the agent to make something ("give me a
   recipe") and no tool ran. A question about your notes is not dropped just because it has no "my" ("What did the scan show?"). A count that no
   askDatabase run gave is told to call askDatabase. A question about your notes answered with no tool gets
   askNotes run by code with your question, then the model answers from it (a counting question gets the
