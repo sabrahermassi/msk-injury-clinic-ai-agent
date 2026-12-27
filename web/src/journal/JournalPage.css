@@ -57,6 +57,10 @@
   margin: 0 0 4px;
 }
 
+.confirm p.error {
+  margin-top: 16px;
+}
+
 .confirm-fields {
   min-width: 0;
   margin: 0;
