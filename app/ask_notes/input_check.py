@@ -12,6 +12,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.ask_notes.guard import guard_says_crisis
 from app.core.llm import chat
+from app.core.step_log import logged
 
 logger = logging.getLogger(__name__)
 
@@ -90,6 +91,7 @@ def list_level(text: str) -> Level | None:
     return None
 
 
+@logged
 def emergency_level(text: str) -> Level | None:
     """Level 1 crisis, level 2 medical, or None, checked before anything else.
     1. The crisis list: a crisis ("I overdosed and can't breathe" gets the crisis message).
@@ -380,6 +382,7 @@ class ScopeReply(BaseModel):
     scope: Literal["in_scope", "out_of_scope"]  # emergencies are the lists' job, never the small model's
 
 
+@logged
 def check_question(question: str, model: str | None = None) -> Verdict:
     """A crisis first: "urgent", nothing else runs. Then a question that asks for advice, by the phrase list (no model).
     Then a question about the user's own medicines, results or scans is in scope, by words (no model).

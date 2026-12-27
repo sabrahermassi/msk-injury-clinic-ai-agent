@@ -30,6 +30,7 @@ import argparse
 import json
 import logging
 import math
+import os
 import tempfile
 import time
 from collections.abc import Iterator
@@ -42,7 +43,7 @@ from pydantic import BaseModel, ConfigDict
 from app.ask_notes import ingest_document as ingest
 from app.ask_notes.answer import AskResult, ask, normalize
 from app.ask_notes.best_search import warm_up
-from app.ask_notes.evaluation.pdf_search import delete_documents
+from app.ask_notes.evaluation.pdf_search import delete_documents, delete_leftovers
 from app.ask_notes.pdf_check import PdfRefused
 from app.ask_notes.retrieve import RetrievedChunk
 from app.core.database_guard import require_eval_database
@@ -63,7 +64,7 @@ FOLDER = Path("eval/redesign/documents")
 GOLDEN = FOLDER / "golden.json"
 QUESTION_FILES = {path.name: path for path in (GOLDEN, FOLDER / "golden-2.json")}
 RESULTS = Path("eval/redesign/results")
-USER = "eval-pdf-golden"  # a synthetic user: its documents are deleted before and after the run
+USER = f"eval-pdf-golden-{os.getpid()}"  # synthetic, one per run: a run deletes only its own documents
 K = 5  # chunks given to the answer, the same as the Ask page
 
 
@@ -303,7 +304,7 @@ def upload_all(embed_model: str) -> dict[int, str]:
 def saved_pdfs(embed_model: str, answer_model: str | None = None) -> Iterator[dict[int, str]]:
     """The fake PDFs saved for the run's own user and the models warm; everything is deleted again after, on a failure too."""
     original_dir = ingest.DOCS_DIR
-    delete_documents(USER)
+    delete_leftovers("eval-pdf-golden")
     try:
         with tempfile.TemporaryDirectory() as folder:
             ingest.DOCS_DIR = Path(folder)  # never data/docs

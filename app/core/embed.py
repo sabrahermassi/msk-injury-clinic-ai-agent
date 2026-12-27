@@ -4,6 +4,7 @@ from ollama import Client  # noqa: TID251 - the one place that embeds
 
 from app.core import model_call
 from app.core.env import require_env
+from app.core.step_log import logged
 
 logger = logging.getLogger(__name__)
 
@@ -28,12 +29,14 @@ def _embed(texts: list[str], model: str) -> list[list[float]]:
 
 
 # for notes, when saving
+@logged
 def embed_documents(texts: list[str], model: str) -> list[list[float]]:
     prefix = _prefixes(model)[0]
     return _embed([prefix + text for text in texts], model)
 
 
 # for a search question
+@logged
 def embed_query(text: str, model: str) -> list[float]:
     prefix = _prefixes(model)[1]
     return _embed([prefix + text], model)[0]

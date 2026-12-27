@@ -24,6 +24,7 @@ from typing import Literal
 
 from app.ask_notes.chunker import sentence_spans
 from app.ask_notes.pdf_layout import Item, Line, Table
+from app.core.step_log import logged
 
 # Measured with nomic-embed-text (docs/redesign/pdf-ingestion-spec.md): 1600 characters (about 330 tokens) with no overlap tied
 # for the best hit@5 and MRR@5, and shows less text than the 2400 settings it tied with.
@@ -74,7 +75,7 @@ def starts_new_paragraph(previous: Line, line: Line) -> bool:
 
 
 def is_heading(line: Line, before: Line | None, after: Line | None, body_size: float) -> bool:
-    if len(line.text) > MAX_HEADING_CHARS or line.text.endswith(".") or line.size >= body_size * TITLE_FACTOR:
+    if len(line.text) > MAX_HEADING_CHARS or line.text.endswith((".", "?", "!")) or line.size >= body_size * TITLE_FACTOR:
         return False
     by_font = line.bold or line.size > body_size + 0.5
     letters = [char for char in line.text if char.isalpha()]
@@ -346,6 +347,7 @@ def table_pieces(table: Table, max_chars: int) -> list[str]:
     return pieces
 
 
+@logged
 def chunk_pdf(layout: list[Item], table_mode: TableMode = "whole", max_chars: int = MAX_CHARS, overlap: float = OVERLAP) -> list[PdfChunk]:
     """The chunks of a document, in order. Pages are numbered from 1.
 

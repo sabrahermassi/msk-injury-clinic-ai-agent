@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 from app.core.db import connect
 from app.core.embed import embed_query
 from app.core.search_filters import SearchFilters
+from app.core.step_log import logged
 
 
 class DocumentFilters(SearchFilters):
@@ -115,6 +116,7 @@ def filter_params(filters: SearchFilters | None, user_id: str, embed_model: str,
     }
 
 
+@logged
 def retrieve(
     question: str,
     embed_model: str,
@@ -158,6 +160,7 @@ ORDER BY c.document_id, c.position
 """
 
 
+@logged
 def with_whole_short_documents(chunks: list[RetrievedChunk], embed_model: str, user_id: str) -> list[RetrievedChunk]:
     """The chunks, then the rest of each short PDF among them. Added at the end: in reading order, title pieces pushed
     the right passage out of the first 5 and the PDF golden run's recall fell from 0.92 to 0.83."""

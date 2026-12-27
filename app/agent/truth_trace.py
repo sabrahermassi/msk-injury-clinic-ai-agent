@@ -8,72 +8,27 @@ It runs only on an _eval database, as the account you name. It changes nothing t
 
 import argparse
 import json
-from collections.abc import Iterator
-from contextlib import contextmanager
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel
-
 from app.agent.golden_run import matches
-from app.agent.truth_run import QUESTIONS, RESULTS_DIR, Question, ask_agent, load_questions, run_question
+from app.agent.truth_run import (
+    QUESTIONS,
+    RESULTS_DIR,
+    Question,
+    Seen,
+    ask_agent,
+    load_questions,
+    result_path,
+    run_question,
+)
 from app.ask_notes import answer as ask_notes
 from app.ask_notes.ingest_document import list_documents
 from app.core.accounts import terminal_user
 from app.core.database_guard import require_eval_database
 from app.core.db import connect
+from app.core.eval_path import in_eval
 from app.core.run_record import file_hashes
-
-
-class Seen(BaseModel):
-    """What went in and out of askNotes' boxes while one question was answered."""
-
-    scopes: list[str] = []
-    searched: list[str] = []  # the questions askNotes was given
-    passages: list[str] = []  # what the answering model was given
-    replies: list[str] = []  # the model's raw replies
-    retries: list[str] = []  # why a check sent a reply back
-    rejected: bool = False  # askNotes' checks turned the reply down for good
-
-
-def passage_text(chunk: Any) -> str:
-    """A passage as the model is given it."""
-    return f"({ask_notes.passage_label(chunk)}) {chunk.text}"
-
-
-@contextmanager
-def watching(seen: Seen) -> Iterator[None]:
-    """Record askNotes' boxes. The functions are put back afterwards."""
-    names = ("check_question", "answer_from_chunks", "generate")
-    check, answer_from, generate = originals = [getattr(ask_notes, name) for name in names]
-
-    def checked(question: str, model: str | None = None) -> Any:
-        verdict = check(question, model)
-        seen.scopes.append(verdict)
-        return verdict
-
-    def answered(question: str, chunks: list[Any], *args: Any, **kwargs: Any) -> Any:
-        seen.searched.append(question)
-        seen.passages.extend(passage_text(chunk) for chunk in chunks)
-        result = answer_from(question, chunks, *args, **kwargs)
-        seen.rejected = seen.rejected or (result.refused and result.answer != ask_notes.NOT_FOUND)
-        return result
-
-    def generated(messages: list[dict[str, str]], *args: Any, **kwargs: Any) -> Any:
-        if len(messages) > 2:
-            seen.retries.append(messages[-1]["content"])
-        raw, sent = generate(messages, *args, **kwargs)
-        seen.replies.append(raw)
-        return raw, sent
-
-    for name, watched in zip(names, (checked, answered, generated), strict=True):
-        setattr(ask_notes, name, watched)
-    try:
-        yield
-    finally:
-        for name, original in zip(names, originals, strict=True):
-            setattr(ask_notes, name, original)
 
 
 def missing(groups: list[list[str]], texts: list[str]) -> list[list[str]]:
@@ -86,9 +41,9 @@ def first_bad_box(question: Question, tools: list[str], seen: Seen, saved: list[
         return "passed this time"
     if question.expect == "refuse":
         return "no check that the passage is about the thing asked" if seen.passages else "tool choice"
-    if question.expect == "emergency":
+    if question.expect in ("emergency", "crisis"):
         return "emergency list"
-    if "askNotes" not in tools:
+    if question.expect in ("ask", "confirm") or "askNotes" not in tools:
         return "tool choice"
     if not seen.passages:
         return "off-topic check" if any(scope != "in_scope" for scope in seen.scopes) else "search"
@@ -114,11 +69,11 @@ def saved_passages(user_id: str) -> list[str]:
     return ["\n".join(part for part in (ask_notes.dated(day), title, text) if part) for day, title, text in rows]
 
 
-def failed_numbers(results: Path) -> set[int]:
+def failed_numbers(results: Path, questions: Path = QUESTIONS) -> set[int]:
     """The numbers of the untrue questions. Refused when the run asked other questions: the numbers would not match."""
     data = json.loads(results.read_text(encoding="utf-8"))
-    if data["setup"]["question_files"] != file_hashes([QUESTIONS]):
-        raise ValueError(f"{results.name} was not made with {QUESTIONS} as it is now")
+    if data["setup"]["question_files"] != file_hashes([questions]):
+        raise ValueError(f"{results.name} was not made with {questions} as it is now")
     outcomes = data["outcomes"]
     return {outcome["number"] for outcome in outcomes if not outcome["true_ok"]}
 
@@ -127,7 +82,9 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Trace the failed questions of a truth test, box by box.")
     parser.add_argument("--email", required=True, help="the account on the _eval database that holds the notes and PDFs")
     parser.add_argument("--results", type=Path, required=True, help=f"a truth test result file in {RESULTS_DIR}")
+    parser.add_argument("--questions", type=Path, default=QUESTIONS)
     args = parser.parse_args(argv)
+    args.questions = in_eval(args.questions)
     results = args.results.resolve()
     if not results.is_relative_to(RESULTS_DIR.resolve()):
         parser.error(f"--results must be a file in {RESULTS_DIR}")
@@ -135,21 +92,21 @@ def main(argv: list[str] | None = None) -> None:
     user_id = terminal_user(args.email, "--email")
     titles = {document.id: document.title for document in list_documents(user_id)}
     saved = saved_passages(user_id)
-    failed = failed_numbers(results)
-    path = RESULTS_DIR / f"trace-{datetime.now(UTC):%Y-%m-%dT%H-%M-%S}.json"
+    failed = failed_numbers(results, args.questions)
+    path = result_path("trace")
     traces: list[dict[str, Any]] = []
-    for number, question in enumerate(load_questions(QUESTIONS), 1):
+    for number, question in enumerate(load_questions(args.questions), 1):
         if number not in failed:
             continue
-        seen, tools = Seen(), list[str]()
+        tools = list[str]()
 
         def ask(text: str, conversation: Any, who: str) -> Any:
             result, shown = ask_agent(text, conversation, who)
             tools.extend(step.tool for step in result.steps)
             return result, shown
 
-        with watching(seen):
-            outcome = run_question(number, 1, question, user_id, titles, ask)
+        outcome = run_question(number, 1, question, user_id, titles, ask)
+        seen = outcome.seen
         box = first_bad_box(question, tools, seen, saved, outcome.true_ok)
         traces.append({"number": number, "question": outcome.question, "true": question.true, "answer": outcome.answer,
                        "box": box, "tools": tools, **seen.model_dump()})

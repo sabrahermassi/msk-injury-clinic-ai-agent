@@ -59,6 +59,11 @@ def test_a_numbered_line_inside_a_paragraph_is_text_not_a_heading() -> None:
     assert chunks[0].text == "Advice: 1. Raise the screen 2. Take a break"
 
 
+def test_a_numbered_question_is_text_and_is_not_lost() -> None:
+    layout: list[Item] = [heading("Questions", 100), line("1. Would an injection help?", 140), line("2. Is referral useful?", 180)]
+    assert chunk_pdf(layout)[0].text == "1. Would an injection help?\n2. Is referral useful?"
+
+
 def test_a_heading_that_wraps_onto_a_second_line_is_one_title() -> None:
     layout: list[Item] = [heading("Follow-up after the second", 100), heading("physiotherapy block", 114), line("Pain is lower.", 140)]
     assert titles(chunk_pdf(layout)) == ["Follow-up after the second physiotherapy block"]

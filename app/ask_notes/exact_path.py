@@ -25,6 +25,7 @@ from app.ask_notes.retrieve import DocumentFilters, doctor_pattern, filter_param
 from app.core.db import connect
 from app.semantic_search.extraction.check import month_number
 from app.core.search_filters import SearchFilters
+from app.core.step_log import logged
 
 MONTH_YEAR = re.compile(r"\b([A-Za-z]{3,9})\.?,?\s+(\d{4})\b")
 # the one full-date form that holds a month and a year
@@ -108,6 +109,7 @@ WHERE d.user_id = %(user_id)s
 """
 
 
+@logged
 def with_exact_filters(question: str, filters: SearchFilters | None, user_id: str, embed_model: str) -> SearchFilters | None:
     """The filters to search with: the caller's, plus the doctor and the dates the question names, for PDFs only.
 

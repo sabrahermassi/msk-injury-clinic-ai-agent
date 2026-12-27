@@ -10,6 +10,7 @@ from ollama import ChatResponse, Client, Message  # noqa: TID251 - the one place
 
 from app.core import model_call, query_log
 from app.core.env import require_env
+from app.core.step_log import logged
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +51,7 @@ def log_if_empty(content: str, calls: object, written: int | None) -> None:
         logger.warning("empty reply from the model after %s tokens", written)
 
 
+@logged
 def chat(messages: list[dict[str, str]], model: str | None = None, max_tokens: int | None = None) -> str:
     """One JSON answer. max_tokens stops a model that never closes its answer (a list it keeps adding to); None means no limit."""
     model = model or require_env("LLM_MODEL")
@@ -69,6 +71,7 @@ def chat(messages: list[dict[str, str]], model: str | None = None, max_tokens: i
     return response.message.content or ""
 
 
+@logged
 def chat_with_tools(
     messages: Sequence[Mapping[str, Any]], tools: Sequence[Mapping[str, Any]] | None, model: str | None = None
 ) -> Message:
@@ -104,6 +107,7 @@ class StreamTooSlowError(Exception):
     """A streamed answer went past the time it was given."""
 
 
+@logged
 def chat_with_tools_stream(
     messages: Sequence[Mapping[str, Any]],
     tools: Sequence[Mapping[str, Any]] | None,
@@ -199,6 +203,7 @@ def chat_with_tools_stream(
     return Message(role="assistant", content="".join(text), tool_calls=calls or None)
 
 
+@logged
 def chat_stream(messages: list[dict[str, str]], model: str | None = None) -> Generator[str, None, None]:
     """Like chat, but yields the reply piece by piece as the model writes it.
 

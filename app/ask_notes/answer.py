@@ -38,6 +38,7 @@ from app.ask_notes.stream_answer import AnswerField, AnswerStream
 from app.core.links import passed_on_links
 from app.core.llm import chat, chat_stream
 from app.core.search_filters import SearchFilters
+from app.core.step_log import logged
 
 logger = logging.getLogger(__name__)
 
@@ -217,6 +218,7 @@ def place_quotes(
 
 
 # Core function: the check that makes answers trustworthy. Plain code, no AI.
+@logged
 def find_bad_quotes(quotes: list[Quote], chunks: list[RetrievedChunk]) -> list[Quote]:
     """Quotes that are NOT word for word in the passage they point to (or point to no passage)."""
     bad = []
@@ -320,6 +322,7 @@ def build_messages(question: str, chunks: list[RetrievedChunk]) -> list[dict[str
     ]
 
 
+@logged
 def search_chunks(
     question: str, embed_model: str, filters: SearchFilters | None, top_k: int, user_id: str
 ) -> list[RetrievedChunk]:
@@ -383,6 +386,7 @@ def about(chunk: RetrievedChunk, parts: Sequence[str]) -> bool:
     return any(re.search(rf"\b{re.escape(part)}", said) for part in parts)
 
 
+@logged
 def only_about(
     parts: Sequence[str], chunks: list[RetrievedChunk], search: Callable[[str], list[RetrievedChunk]], top_k: int
 ) -> list[RetrievedChunk]:
@@ -447,6 +451,7 @@ def forget_last_call() -> None:
         trace.dropped_by_threshold = trace.quote_check = trace.outcome = None
 
 
+@logged
 def ask(
     question: str,
     embed_model: str,
@@ -485,6 +490,7 @@ def ask(
     return answer_from_chunks(question, chunks, stream, model)
 
 
+@logged
 def generate(messages: list[dict[str, str]], stream: AnswerStream | None, model: str | None = None) -> tuple[str, bool]:
     """The model's reply, and whether any of its answer was sent to the page while it was written."""
     if stream is None:
@@ -498,6 +504,7 @@ def generate(messages: list[dict[str, str]], stream: AnswerStream | None, model:
     return "".join(parts), sent
 
 
+@logged
 def answer_from_chunks(
     question: str, chunks: list[RetrievedChunk], stream: AnswerStream | None = None, model: str | None = None
 ) -> AskResult:

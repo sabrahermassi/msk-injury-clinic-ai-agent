@@ -1,8 +1,10 @@
 """The PDF golden run's scoring, with the models faked: no Ollama, and the database is only touched by the query log."""
 
 import json
+import os
 from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -10,6 +12,7 @@ from app.ask_notes import answer, input_check
 from app.ask_notes import ingest_document as ingest
 from app.ask_notes.answer import AskResult, Citation
 from app.ask_notes.evaluation import pdf_golden_run as run
+from app.ask_notes.evaluation import pdf_search
 from app.ask_notes.retrieve import RetrievedChunk
 from app.core import query_log, run_record
 from app.rag_evals import judge as judge_module
@@ -168,6 +171,8 @@ def test_the_pdf_fields_are_read_with_the_default_model(monkeypatch: pytest.Monk
         return NAMES
 
     monkeypatch.setattr(run, "delete_documents", lambda user: None)
+    monkeypatch.setattr(run, "delete_leftovers", lambda prefix: None)
+    monkeypatch.setattr(run, "delete_leftovers", lambda prefix: None)
     monkeypatch.setattr(run, "upload_all", upload)
     monkeypatch.setattr(run, "warm_up", lambda: None)
     monkeypatch.setattr(run, "ask", lambda *args, **kwargs: asked.append(kwargs["model"]))
@@ -314,6 +319,8 @@ def test_the_run_deletes_its_documents_before_and_after_even_when_it_fails_and_w
     monkeypatch.setenv("LLM_MODEL", "llm")
     monkeypatch.setattr(run, "require_eval_database", lambda: None)
     monkeypatch.setattr(run, "delete_documents", deleted.append)
+    monkeypatch.setattr(run, "delete_leftovers", deleted.append)
+    monkeypatch.setattr(run, "delete_leftovers", deleted.append)
     monkeypatch.setattr(run, "upload_all", lambda embed_model: NAMES)
     monkeypatch.setattr(run, "warm_up", lambda: None)
     monkeypatch.setattr(run, "ask", lambda *args, **kwargs: AskResult(answer="", refused=True, citations=[]))
@@ -328,7 +335,7 @@ def test_the_run_deletes_its_documents_before_and_after_even_when_it_fails_and_w
 
     monkeypatch.setattr(run, "run_question", fake_run_question)
     run.main(["--limit", "3", "--judge-model", "judge", "--model", "big"])
-    assert deleted == [run.USER, run.USER] and ingest.DOCS_DIR == original_dir
+    assert deleted == ["eval-pdf-golden", run.USER] and ingest.DOCS_DIR == original_dir
     [saved] = list(tmp_path.glob("pdf-golden-*.json"))
     result = json.loads(saved.read_text(encoding="utf-8"))
     assert result["summary"]["questions"] == 3 and [r["id"] for r in result["rows"]] == ["q01", "q02", "q03"]
@@ -362,4 +369,28 @@ def test_the_run_deletes_its_documents_before_and_after_even_when_it_fails_and_w
     monkeypatch.setattr(run, "run_question", explode)
     with pytest.raises(RuntimeError):
         run.main(["--limit", "1"])
-    assert deleted == [run.USER, run.USER] and ingest.DOCS_DIR == original_dir  # cleaned up on a failure too
+    assert deleted == ["eval-pdf-golden", run.USER] and ingest.DOCS_DIR == original_dir  # cleaned up on a failure too
+
+
+def test_only_the_documents_of_dead_runs_are_left_over(monkeypatch: pytest.MonkeyPatch) -> None:
+    users = [("x-1",), ("x-2",), ("x-name",)]
+    connection = MagicMock()
+    connection.__enter__.return_value.execute.return_value.fetchall.return_value = users
+    deleted: list[str] = []
+    monkeypatch.setattr(pdf_search, "connect", lambda: connection)
+    monkeypatch.setattr(pdf_search, "running", lambda pid: pid == 2)
+    monkeypatch.setattr(pdf_search, "delete_documents", deleted.append)
+    pdf_search.delete_leftovers("x")
+    assert deleted == ["x-1"]
+
+
+@pytest.mark.parametrize(("error", "expected"), [(None, True), (ProcessLookupError, False), (PermissionError, True)])
+def test_a_process_is_running_unless_the_system_says_it_is_gone(
+    monkeypatch: pytest.MonkeyPatch, error: type[OSError] | None, expected: bool
+) -> None:
+    def kill(pid: int, signal: int) -> None:
+        if error:
+            raise error
+
+    monkeypatch.setattr(os, "kill", kill)
+    assert pdf_search.running(1) is expected

@@ -109,6 +109,7 @@ from app.core.data_label import DATA_LABEL
 from app.core.links import passed_on_links
 from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelMissingError
+from app.core.step_log import logged
 
 logger = logging.getLogger(__name__)
 
@@ -463,6 +464,7 @@ def unproven(answer: str, proof: str, user_text: str) -> list[str]:
                                *unsupported(" ;\n".join(rest), f"{proof}\n{user_text}", check_numbers=False)]))
 
 
+@logged
 def check_answer(answer: str, grounding: str, user_text: str = "", sources: str = "",
                  warned: bool = False, *, proof: str) -> list[str]:
     """The validator: what is wrong with this final answer, or [] if it passes.
@@ -643,6 +645,7 @@ class AgentResult:
     as_shown: bool = False
 
 
+@logged
 def crisis_result(question: str) -> AgentResult | None:
     """Level 1: a crisis gets only the fixed crisis message. Plain code: no model call, no tool, no search,
     nothing saved, even inside a note request or a question about your history. Level 2 (medical) runs as
@@ -655,6 +658,7 @@ def crisis_result(question: str) -> AgentResult | None:
     return AgentResult(answer=CRISIS, stop_reason="answered", model_calls=0, emergency="crisis")
 
 
+@logged
 def code_reply(question: str) -> AgentResult | None:
     """A reply written by code, with no model call: a question about the agent itself, a
     statement about yourself, letters that are no words, or a request for advice. None: the
@@ -912,6 +916,7 @@ def saved_pdfs(registry: ToolRegistry) -> bool:
         return False
 
 
+@logged
 def run_agent(
     question: str,
     registry: ToolRegistry,

@@ -76,6 +76,7 @@ from app.core.auth_router import CurrentUser
 from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelUnavailableError
 from app.core.request_limits import StrictRequest
+from app.core.step_log import logged
 
 logger = logging.getLogger(__name__)
 
@@ -165,6 +166,7 @@ def use_hybrid() -> bool:
     return (value or "agent").lower() == "hybrid"
 
 
+@logged
 def answer(question: str, conversation: Conversation, emit: Any, user_id: str, conversation_id: str,
            stopped: threading.Event | None = None) -> AgentResult:
     """Run the agent for this user, with this conversation's memory. A proposed write is kept until the user decides.

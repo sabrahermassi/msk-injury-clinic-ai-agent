@@ -73,6 +73,7 @@ from app.core.embed import embed_query
 from app.core.env import require_env
 from app.core.model_call import ModelMissingError
 from app.core.similarity import cosine_similarity
+from app.core.step_log import logged
 
 logger = logging.getLogger(__name__)
 
@@ -341,6 +342,7 @@ class Draft:
         return AnswerStream(text=self.text, reset=self.reset)
 
 
+@logged
 def run_hybrid(
     question: str,
     router: Router | None,
