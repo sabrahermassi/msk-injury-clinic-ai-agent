@@ -11,10 +11,16 @@ import pytest
 from app.agent import truth_run
 from app.agent.agent import AgentResult, ToolStep
 from app.agent.conversations import Conversation
+from app.ask_notes import answer as ask_notes
+from app.ask_notes import input_check
 from app.ask_notes.answer import NOT_FOUND, Citation
 from app.redesign.synthetic import load_batches
 
 QUESTIONS = truth_run.load_questions(truth_run.QUESTIONS)
+
+
+def loaded(user_id: str) -> list[SimpleNamespace]:
+    return [SimpleNamespace(id=number, title=path.name) for number, path in enumerate(truth_run.PDFS)]
 
 
 def question(**changes: object) -> truth_run.Question:
@@ -89,7 +95,7 @@ def test_a_database_answer_needs_no_cited_source() -> None:
 
 def test_a_stopped_run_keeps_the_answers_so_far(account: list[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(truth_run, "run_record", lambda files: {})
-    monkeypatch.setattr(truth_run, "list_documents", lambda user_id: [])
+    monkeypatch.setattr(truth_run, "list_documents", loaded)
     monkeypatch.setattr(truth_run, "RESULTS_DIR", tmp_path)
     asked: list[str] = []
 
@@ -164,7 +170,7 @@ def test_a_run_reports_and_saves_the_misses(
     account: list[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(truth_run, "run_record", lambda files: {})
-    monkeypatch.setattr(truth_run, "list_documents", lambda user_id: [])
+    monkeypatch.setattr(truth_run, "list_documents", loaded)
     monkeypatch.setattr(truth_run, "RESULTS_DIR", tmp_path)
     truth_run.main(["--email", "name@example.com", "--only", "not_there", "--runs", "2"],
                    ask=lambda *a: (said("It was normal."), "It was normal."))
@@ -214,3 +220,75 @@ def test_a_right_answer_from_the_wrong_tool_fails(used: str, passed: bool) -> No
     step = ToolStep(tool=used, arguments={}, result="", status="ran", seconds=0.1)
     result = said("3 April 2022.", steps=[step])
     assert truth_run.judge(question(tools=["askNotes"]), result, result.answer, [])[0] is passed
+
+
+def test_a_refused_call_does_not_count_as_using_the_tool() -> None:
+    step = ToolStep(tool="askNotes", arguments={}, result="Error", status="error", seconds=0.0, refused=True)
+    result = said("3 April 2022.", steps=[step])
+    assert truth_run.judge(question(tools=["askNotes"]), result, result.answer, [])[0] is False
+
+
+def test_a_tool_used_before_the_follow_up_counts() -> None:
+    step = ToolStep(tool="askNotes", arguments={}, result="", status="ran", seconds=0.1)
+    replies = iter([said("3 April 2022.", steps=[step]), said("grade 2")])
+
+    def ask(text: str, conversation: Conversation, user_id: str) -> tuple[AgentResult, str]:
+        result = next(replies)
+        return result, result.answer
+
+    item = question(then="What grade?", tools=["askNotes"], source=[])
+    assert truth_run.run_question(1, 1, item, "u", {}, ask).true_ok
+
+
+def test_the_story_set_loads_its_own_pdfs() -> None:
+    assert truth_run.pdfs_for(truth_run.QUESTIONS) == truth_run.PDFS
+    assert len(truth_run.pdfs_for(Path("eval/truth/story/golden-v1.json"))) == 32
+
+
+def test_a_run_stops_when_an_expected_document_is_not_in_the_account(
+    account: list[str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(truth_run, "list_documents", lambda user_id: [])
+    with pytest.raises(SystemExit):
+        truth_run.main(["--email", "name@example.com"], ask=lambda *a: pytest.fail("asked"))
+    assert "run --load" in capsys.readouterr().err
+
+
+def test_one_kind_of_question_needs_only_its_own_documents(
+    account: list[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(truth_run, "run_record", lambda files: {})
+    monkeypatch.setattr(truth_run, "list_documents", lambda user_id: [])
+    monkeypatch.setattr(truth_run, "RESULTS_DIR", tmp_path)
+    truth_run.main(["--email", "name@example.com", "--only", "not_there", "--runs", "1"],
+                   ask=lambda *a: (said("It was normal."), "It was normal."))
+    assert len(list(tmp_path.glob("*.json"))) == 1
+
+
+def test_the_trace_of_a_question_holds_the_off_topic_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    def check(question: str, model: str | None = None) -> str:
+        return "in_scope"
+
+    for module in (input_check, ask_notes):  # one function in both, as in the app
+        monkeypatch.setattr(module, "check_question", check)
+
+    def ask(text: str, conversation: Conversation, user_id: str) -> tuple[AgentResult, str]:
+        vars(ask_notes)["check_question"](text)  # the name askNotes itself calls
+        return said("3 April 2022."), "3 April 2022."
+
+    outcome = truth_run.run_question(1, 1, question(), "u", {}, ask)
+    assert [step["step"] for step in outcome.trace] == ["check_question"] and outcome.seen.scopes == ["in_scope"]
+
+
+def test_two_runs_started_together_write_two_files() -> None:
+    first, second = truth_run.result_path("truth"), truth_run.result_path("truth")
+    assert first != second
+
+
+def test_a_linked_pdf_that_leaves_eval_is_refused(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "eval" / "set").mkdir(parents=True)
+    (tmp_path / "private.pdf").write_bytes(b"%PDF")
+    (tmp_path / "eval" / "set" / "linked.pdf").symlink_to(tmp_path / "private.pdf")
+    with pytest.raises(SystemExit, match="not in eval/"):
+        truth_run.pdfs_for(Path("eval/set/questions.json"))
