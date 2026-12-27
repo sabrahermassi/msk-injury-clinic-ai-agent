@@ -74,8 +74,9 @@ flowchart TB
   save. This is a word check: it narrows what a rewrite can change, it does not prove the meaning is the same. When a short question still names nothing, the agent asks "Which one do you mean?". The terminal chat does not do this.
 - **Two questions in one** (only with `AGENT_ROUTER=hybrid`): when "and" is followed by a question word ("What did X say,
   and what did Y show?"), the model writes each part as a full question and each is searched and checked on its own. Code
-  joins the two answers. Code keeps the whole question if a rewrite drops a word or adds a number or a link. It does not split
-  lists, counts or sums.
+  joins the two answers and names a part it found nothing for. A "later" may be rewritten as "after" the first thing. The
+  whole question runs as usual if a rewrite drops a word or adds a number or a link, if a part needs the agent (a count, a
+  sum, a write), if askNotes fails, or if neither part is answered. Lists are not split.
 - **Router** (only with `AGENT_ROUTER=hybrid`; the default sends every question to the model): code rules first (a write, arithmetic, counting, several requests, a follow-up go to the
   model), then the question's embedding is compared with labeled examples. Only a clear search or ask
   question skips the model (**Search or ask**: searchNotes or askNotes, run directly). Anything unsure goes to the model.
@@ -162,8 +163,8 @@ flowchart TB
 
 - **Code rules first**: a write, arithmetic, counting ("how many", "average", "most"), several requests,
   or a follow-up ("is it…", "what about…") goes to the agent. Only the agent can propose a write, use the
-  calculator, write SQL, combine tools or use the conversation. A follow-up already rewritten as a full question goes to
-  askNotes instead, unless another rule or a word such as "notes" or "severity" sends it elsewhere.
+  calculator, write SQL, combine tools or use the conversation. A follow-up already rewritten as a full question, or one
+  half of a split question, goes to askNotes instead, unless another rule or a word such as "notes" or "severity" sends it elsewhere.
 - **Then embeddings**: body parts are replaced by "body part" in the question and the examples, so the
   router compares what is asked, not the topic. The question is compared by cosine with labelled example
   questions per route. A direct route needs a searchNotes or askNotes example as the best match, a score
@@ -484,7 +485,7 @@ answer or saved anything; each one fails safely:
 
 ## What I would do next
 
-- **Several requests in one question**: split the question in code, run each part, join the answers.
+- **Several requests in one question**: split in code any request that names two actions, not only two questions.
   This is the biggest group of misses (3 of 9).
 - **Clarifying questions**: a code rule for questions with no subject ("How bad was it?"), the way
   COUNTING works in the router, instead of hoping the model calls askUser.

@@ -48,3 +48,15 @@ def test_a_rewrite_that_changes_the_question_is_not_used(second: str, monkeypatc
 def test_a_broken_reply_leaves_the_question_whole(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(split, "chat", lambda *args, **options: "not json")
     assert split_question(QUESTION) == []
+
+
+def test_later_may_be_named_as_after_the_first_thing(monkeypatch: pytest.MonkeyPatch) -> None:
+    parts = ["What did the nerve study show?", "What did the epidural do after the nerve study?"]
+    model_says(monkeypatch, *parts)
+    assert split_question(QUESTION) == parts
+
+
+def test_after_is_not_added_without_later(monkeypatch: pytest.MonkeyPatch) -> None:
+    question = "What did the nerve study show, and what did the epidural do?"
+    model_says(monkeypatch, "What did the nerve study show?", "What did the epidural do after the nerve study?")
+    assert split_question(question) == []

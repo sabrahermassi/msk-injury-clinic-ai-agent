@@ -16,11 +16,14 @@ STARTS_ASKING = re.compile(rf"^\W*{ASKS}", re.IGNORECASE)
 # "back and hips" stays whole: only an "and" followed by a question word starts a second question
 SECOND = re.compile(rf",?\s+and\s+(?={ASKS})", re.IGNORECASE)
 MIN_WORDS = 4
+LATER = re.compile(r"\blater\b", re.IGNORECASE)
 SYSTEM = """You get one message that holds two questions. Write each as a question that makes sense on its own.
-Where the second one leans on the first ("it", "the next month"), say what it means using the words of the message.
+Where the second one leans on the first ("it", "later", "the next month"), name what it means, using the words of the message.
 Keep every other word. Do not answer. Do not add facts.
 Example: "Who scanned my wrist, and what did they find the week after?"
 gives {"first": "Who scanned my wrist?", "second": "What did the person who scanned my wrist find the week after the scan?"}
+Example: "What did the blood test show, and what did the tablets a few weeks later do?"
+gives {"first": "What did the blood test show?", "second": "What did the tablets a few weeks after the blood test do?"}
 Reply with JSON only, with the keys "first" and "second", as in the example."""
 
 
@@ -49,4 +52,7 @@ def split_question(question: str) -> list[str]:
         logger.warning("split failed (%s)", type(error).__name__)
         return []
     full = [parts.first.strip(), parts.second.strip()]
-    return full if all(keeps_to(part, half, question) for part, half in zip(full, typed, strict=True)) else []
+    # "later" may become "after <the first thing>", which the follow-up check would otherwise read as a new limit
+    kept = all(keeps_to(part, half, question) or keeps_to(part, LATER.sub("after", half), question)
+               for part, half in zip(full, typed, strict=True))
+    return full if kept else []

@@ -190,6 +190,11 @@ def rule(question: str) -> str | None:
     return None
 
 
+def goes_to_notes(question: str) -> bool:
+    """A full question that askNotes takes directly: no rule needs the agent and the typed notes aren't named."""
+    return rule(question) in (None, "follow-up") and not TYPED_NOTES.search(question)
+
+
 class Router:
     """Embeds the examples once (on first use), then one embedding per question."""
 
@@ -370,7 +375,7 @@ def run_hybrid(
     router = router or default_router()
     started = time.monotonic()
     try:
-        if rewritten and rule(question) in (None, "follow-up") and not TYPED_NOTES.search(question):
+        if rewritten and goes_to_notes(question):
             decision = Decision("askNotes", "rewritten follow-up")
         else:
             decision = router.decide(question)

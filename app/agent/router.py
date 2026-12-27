@@ -56,7 +56,7 @@ from app.agent import proposals
 from app.agent.conversations import Conversation, Conversations
 from app.agent.facts import Fact, forget_fact, list_facts
 from app.agent.follow_up import WHICH_DO_YOU_MEAN, full_question, unresolved
-from app.agent.hybrid import run_hybrid
+from app.agent.hybrid import goes_to_notes, run_hybrid
 from app.agent.split import halves, split_question
 from app.agent.memory import CANCELLED, NOTES_UNSEARCHED, for_memory
 from app.agent.proposals import Card
@@ -217,8 +217,9 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
                 unnamed = AgentResult(answer=WHICH_DO_YOU_MEAN, stop_reason="answered", model_calls=0)
             if unnamed is not None:
                 result, remembered = unnamed, for_memory(unnamed.answer, unnamed.stop_reason)
-            elif paused is None and use_hybrid() and code_reply(asked) is None and (parts := split_question(asked)):
-                result, remembered = answer_parts(parts, halves(asked), registry, history, emit)
+            elif (paused is None and use_hybrid() and code_reply(asked) is None and (parts := split_question(asked))
+                  and (split := answer_parts(parts, halves(asked), registry, history, emit))):
+                result, remembered = split
             elif paused is None and use_hybrid():  # an answer to a clarifying question always goes back to its run
                 routed = run_hybrid(asked, None, registry, history=history, on_event=emit, stream=llm.chat_with_tools_stream,
                                     rewritten=asked != question)
@@ -279,27 +280,32 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
 
 
 def answer_parts(parts: list[str], typed: list[str], registry: ToolRegistry, history: list[Any],
-                 emit: Any) -> tuple[AgentResult, str]:
-    """Each part answered and checked on its own, joined by code. A part with no answer is named in the user's words."""
-    answers, memories, steps, calls = [], [], [], 1  # the split itself
+                 emit: Any) -> tuple[AgentResult, str] | None:
+    """Each part searched and checked on its own, joined by code. A part with no answer is named in the user's words.
+    None when a part needs the agent or none is answered: the whole question then runs as usual."""
+    if not all(goes_to_notes(part) for part in parts):
+        return None
+    answers, memories, steps, cited, answered = [], [], [], [], False
     for part, half in zip(parts, typed, strict=True):
         with collecting_citations() as found:
             routed = run_hybrid(part, None, registry, history=history, on_event=emit, stream=llm.chat_with_tools_stream,
                                 rewritten=True)
-        keep_citations(found)
-        result = routed.result
-        if result.pending is not None or result.paused is not None:  # a card or a question back can't be joined
-            return result, routed.remembered()
-        text = result.answer
-        if same_text(text, NOT_FOUND) or result.stop_reason != "answered":
+        emit({"type": "reset"})  # this part's draft: the next one must not be written onto its end
+        if not routed.direct:  # askNotes failed and the agent took over: its card or question can't be joined
+            return None
+        text = routed.result.answer
+        if text in (NOT_FOUND, REFUSAL):
             text = f'About "{half.rstrip("?")}": {text}'
-        elif [step.tool for step in result.steps if step.status == "ran"] == ["askNotes"]:
-            text = with_note_dates(part, text, found)
+        else:
+            text, answered = with_note_dates(part, text, found), True
         answers.append(text)
         memories.append(routed.remembered())
-        steps += result.steps
-        calls += result.model_calls
-    joined = AgentResult(answer="\n\n".join(answers), stop_reason="answered", model_calls=calls, steps=steps, as_shown=True)
+        steps += routed.result.steps
+        cited += found
+    if not answered:
+        return None
+    keep_citations(cited)
+    joined = AgentResult(answer="\n\n".join(answers), stop_reason="answered", model_calls=1, steps=steps, as_shown=True)
     return joined, "\n\n".join(memories)
 
 
