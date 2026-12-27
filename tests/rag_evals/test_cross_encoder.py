@@ -61,6 +61,7 @@ def pdf_chunk(section_title: str | None, body_part: str | None) -> RetrievedChun
     ("5. Follow-up", "left knee", "Follow-up for the left knee:"),
     ("PLAN", None, "Plan:"),
     (None, "right ankle", "About the right ankle:"),
+    ("PLAN", "left knee, shoulder", "Plan:"),  # a list is every part the PDF mentions, not this passage's
 ])
 def test_the_reranker_reads_a_pdf_chunk_with_its_section_and_body_part(section_title: str | None, body_part: str | None, line: str) -> None:
     assert passage_text(pdf_chunk(section_title, body_part)) == f"{line}\nBalance drills daily."

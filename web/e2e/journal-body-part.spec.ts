@@ -15,7 +15,7 @@ const pdf = (id: number, body_part: string | null) => ({
   body_part,
   doc_type: "report",
 });
-const DOCUMENTS = [pdf(4, "knee"), pdf(3, "Right knee"), pdf(2, "ankle"), pdf(1, null)];
+const DOCUMENTS = [pdf(4, "knee"), pdf(3, "Right knee"), pdf(2, "ankle, lower back"), pdf(1, null)];
 const NOTE = { id: 7, text: "Right knee sore after the run.", injury: null, cause: null, body_part: "right knee", severity: 3, note_date: "2024-03-05", score: null };
 
 test("the body part filter finds PDFs with a longer name, as it does for notes", async ({ page }) => {
@@ -53,16 +53,22 @@ test("the body part filter finds PDFs with a longer name, as it does for notes",
   await search.click();
   await expect(parts).toHaveText(["Right knee", "Right knee"]);
 
+  // A PDF that names several parts is found by each, and each is its own choice.
+  await bodyPart.selectOption("lower back");
+  await search.click();
+  await expect(parts).toHaveText(["Right knee", "Ankle, lower back"]); // the note is the fake API's fixed answer
+
   // "Any": the page needs one filter before it searches, so an early date is set.
   await bodyPart.selectOption("");
   await page.getByRole("combobox", { name: "Date" }).selectOption("own");
   await page.getByRole("textbox", { name: "From" }).fill("2024-01-01");
   await search.click();
-  await expect(parts).toHaveText(["Right knee", "Knee", "Right knee", "Ankle", "Body part unknown"]);
+  await expect(parts).toHaveText(["Right knee", "Knee", "Right knee", "Ankle, lower back", "Body part unknown"]);
 
   expect(searched).toEqual([
     { filters: { body_part: "knee" } },
     { filters: { body_part: "right knee" } },
+    { filters: { body_part: "lower back" } },
     { filters: { date_from: "2024-01-01" } },
   ]);
   expect(unexpected).toEqual([]);

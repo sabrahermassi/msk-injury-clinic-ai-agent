@@ -359,25 +359,44 @@ def test_a_list_keeps_the_lines_the_text_holds_and_drops_the_others() -> None:
     assert check_document_fields(text, fields(follow_ups="Return in four weeks")).follow_ups is None  # nothing left: null
 
 
-def test_a_body_part_is_said_in_the_words_notes_use() -> None:
-    text = "Rehabilitation of the left Achilles tendon. MRI of the lumbar spine."
-    assert check_document_fields(text, fields(body_part="left Achilles tendon")).body_part == "left achilles"
-    assert check_document_fields(text, fields(body_part="lumbar spine")).body_part is None  # not a word on the notes' list
+@pytest.mark.parametrize(("text", "expected"), [
+    ("Rehabilitation of the left Achilles tendon. MRI of the lumbar spine.", "left achilles, lower back"),
+    ("Lumbar disc bulge. Cervical spine and thoracic spine are normal.", "lower back, neck, upper back"),
+    ("Pain in the left knee and low back. The knee is worse.", "left knee, lower back"),
+    ("Both sides: left knee, right\nknee, back pain.", "left knee, right knee, back"),
+    ("Come back in four weeks. On the other hand, the big toe is sore.", "big toe"),
+    ("The femoral necks are normal, and the neck of the left femur. The femoral head and neck junction. Left hip pain.", "left hip"),
+    ("Head and neck pain.", "neck"),
+    ("Pain in the back of the right knee.", "right knee"),
+    ("Blood test results.", None),
+    ("Left and right knee osteoarthritis.", "left knee, right knee"),
+    ("Left/right knees are stiff.", "left knee, right knee"),
+    ("Right & left lumbar spine.", "right lower back, left lower back"),
+    ("We will report back.", None),
+    ("Left knee sprain. Please write back if it locks, or phone back within a week.", "left knee"),
+    ("The patient reports back pain.", "back"),
+    ("She reported back and leg pain.", "back"),
+    ("The patient reports back, neck and shoulder pain.", "back, neck, shoulder"),
+    ("We will report back, if needed.", None),
+])
+def test_every_body_part_the_text_names_is_saved_in_the_words_notes_use(text: str, expected: str | None) -> None:
+    assert check_document_fields(text, fields(body_part="right ankle")).body_part == expected  # the model's is not used
 
 
-def test_a_body_part_the_text_does_not_name_becomes_null() -> None:
-    assert check_document_fields("Pain in the left knee.", fields(body_part="left knee")).body_part == "left knee"
-    # not swapped for the knee
-    assert check_document_fields("Pain in the left knee.", fields(body_part="right ankle")).body_part is None
-    # the side must be there too
-    assert check_document_fields("Pain in the right knee.", fields(body_part="left knee")).body_part is None
-    # a spelling notes also accept
-    assert check_document_fields("Low back pain.", fields(body_part="lower back")).body_part == "lower back"
+def test_body_parts_come_from_the_whole_document_not_only_the_pages_the_model_reads() -> None:
+    checked = check_document_fields("Pain in the knee.", fields(), whole="Pain in the knee.\nThe lower back is stiff.")
+    assert checked.body_part == "knee, lower back"
+
+
+def test_the_upload_reads_body_parts_from_every_page(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.ask_notes.pdf_fields.extract_fields", lambda text, model=None: fields())
+    pages = [chunk("Pain in the knee."), chunk("Stiff neck.", page=5, position=1)]
+    assert fields_of(pages).body_part == "knee, neck"
 
 
 def test_nothing_is_ever_added_to_an_answer_of_nulls() -> None:
     text = "Riverbend Sports Clinic. 12 March 2024. Dr. Nora Halloway. Pain in the left knee. Ibuprofen 400 mg."
-    assert check_document_fields(text, fields()) == fields()
+    assert check_document_fields(text, fields()) == fields(body_part="left knee")  # body parts are read by code
 
 
 def test_a_letter_must_say_it_is_one_and_a_lab_result_must_have_results() -> None:
@@ -386,6 +405,55 @@ def test_a_letter_must_say_it_is_one_and_a_lab_result_must_have_results() -> Non
     assert check_document_fields("Exercise sheet. Do the exercises slowly.", fields(doc_type="letter")).doc_type is None
     assert check_document_fields("Laboratory results. Test Result Unit", fields(doc_type="lab_result")).doc_type == "lab_result"
     assert check_document_fields("Orthopaedic consultation", fields(doc_type="lab_result")).doc_type is None
+
+
+@pytest.mark.parametrize("heading", ["Plan", "Treatment plan", "Plan:", "Assessment and Plan", "Assessment & plan"])
+def test_a_line_under_a_plan_heading_is_a_follow_up(heading: str) -> None:
+    text = f"{heading}\nNaproxen for seven days. Refer back to sports medicine."
+    kept = check_document_fields(text, fields(follow_ups="Refer back to sports medicine."))
+    assert kept.follow_ups == "Refer back to sports medicine."
+
+
+def test_the_number_of_a_numbered_list_is_not_a_line_of_its_own() -> None:
+    text = "Plan\n1. Nerve gliding daily."
+    assert check_document_fields(text, fields(follow_ups="1. Nerve gliding daily.")).follow_ups == "Nerve gliding daily."
+
+
+def test_the_word_plan_inside_a_sentence_is_not_a_cue() -> None:
+    text = "History\nNo explanation was found and the plan was unclear."
+    assert check_document_fields(text, fields(follow_ups="No explanation was found and the plan was unclear.")).follow_ups is None
+
+
+@pytest.mark.parametrize("name", ["Dr. Fiona Byrne", "Dr Fiona Byrne", "Fiona Byrne", "Dr. Fiona Byrne,"])
+def test_the_one_who_referred_is_not_the_doctor(name: str) -> None:
+    text = "Clinician: Sam Okafor\nReferred by Dr. Fiona Byrne for hip pain."
+    assert check_document_fields(text, fields(doctor=name)).doctor is None
+
+
+def test_a_referrer_who_also_signs_is_the_doctor() -> None:
+    text = "Referred by Dr. Fiona Byrne.\nSigned: Dr. Fiona Byrne"
+    assert check_document_fields(text, fields(doctor="Dr. Fiona Byrne")).doctor == "Dr. Fiona Byrne"
+
+
+def test_a_referrer_who_signs_without_the_title_is_the_doctor() -> None:
+    text = "Referred by Dr. Fiona Byrne.\nSigned: Fiona Byrne"
+    assert check_document_fields(text, fields(doctor="Dr. Fiona Byrne")).doctor == "Dr. Fiona Byrne"
+
+
+def test_a_name_over_a_street_address_is_never_saved_as_the_clinic() -> None:
+    text = "Alex Sample\n12 High Street"
+    assert check_document_fields(text, fields(clinic="Alex Sample, 12 High Street")).clinic is None
+
+
+@pytest.mark.parametrize("address", [", 9 Castlegate, Northbridge", " · 9 Castlegate"])
+def test_a_clinic_given_with_its_address_keeps_the_name(address: str) -> None:
+    text = "Castlegate Pain Clinic\nInterventional pain medicine · 9 Castlegate, Northbridge"
+    assert check_document_fields(text, fields(clinic=f"Castlegate Pain Clinic{address}")).clinic == "Castlegate Pain Clinic"
+
+
+def test_a_street_is_never_saved_as_the_clinic() -> None:
+    text = "5 Mill Lane\nNorthbridge"
+    assert check_document_fields(text, fields(clinic="5 Mill Lane, Unit 2")).clinic is None
 
 
 def test_a_report_has_no_cue_and_stays() -> None:

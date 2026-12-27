@@ -187,7 +187,7 @@ export default function JournalPage({
   // The dropdown lists the body parts of the notes and of the documents.
   const allBodyParts = useMemo(
     () =>
-      [...new Set([...bodyParts, ...documents.flatMap((document) => (document.body_part ? [document.body_part.toLowerCase()] : []))])].sort((a, b) =>
+      [...new Set([...bodyParts, ...documents.flatMap((document) => document.body_part?.toLowerCase().split(",").map((part) => part.trim()).filter(Boolean) ?? [])])].sort((a, b) =>
         a.localeCompare(b),
       ),
     [bodyParts, documents],

@@ -71,7 +71,7 @@ function factLines(area: Area, several: boolean, lines: Record<SectionId, Line[]
   const found = sides(area);
   if (found.length) {
     const sources = found.flatMap((side) => entries.find((entry) => entry.side === side)?.source ?? []);
-    add("where", "side", say(`${found.join(" and ")} side.`), sources);
+    add("where", "side", say(found.includes("both") ? "both sides." : `${found.join(" and ")} side.`), sources);
   }
 
   const leveled = area.notes.filter((n) => n.note_date !== null && n.severity !== null);

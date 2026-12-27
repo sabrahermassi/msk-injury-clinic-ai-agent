@@ -46,8 +46,8 @@ def passage_text(chunk: RetrievedChunk) -> str:
     if chunk.document_id is None:
         return chunk.text
     title = re.sub(r"^[\d.\s]+", "", chunk.section_title or "").strip().capitalize()  # "5. PLAN" -> "Plan"
-    if chunk.body_part:
-        about = f"{title} for the {chunk.body_part}" if title else f"About the {chunk.body_part}"
+    if chunk.own_part:
+        about = f"{title} for the {chunk.own_part}" if title else f"About the {chunk.own_part}"
     else:
         about = title
     return f"{about}:\n{chunk.text}" if about else chunk.text

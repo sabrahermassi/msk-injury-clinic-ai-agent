@@ -23,7 +23,7 @@ from app.ask_notes.chunker import sentence_spans
 from app.ask_notes.pdf_chunker import PdfChunk, join_decimals
 from app.core.data_label import DOCUMENT_LABEL
 from app.core.llm import chat
-from app.semantic_search.extraction.check import PART_WORD, PARTS, SIDE_PART, SIDES, month_number, names, plain, year_number
+from app.semantic_search.extraction.check import PARTS, SIDES, all_parts, month_number, year_number
 from app.core.step_log import logged
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -295,7 +295,9 @@ def dates_in(text: str) -> set[date]:
 # What a diagnosis, a follow-up or a letter says about itself. A value is kept only when its own line, or the heading of its
 # section, carries the cue: "Elbow pain on the outer side" in an exercise sheet is a reason for the sheet, not a diagnosis.
 DIAGNOSIS_CUE = re.compile(r"diagnos|impression|assessment|opinion|conclusion|suspected|consistent with", re.IGNORECASE)
-FOLLOW_UP_CUE = re.compile(r"follow|review|return|reassess|appointment|book|recheck|next visit|come back", re.IGNORECASE)
+FOLLOW_UP_CUE = re.compile(
+    r"follow|review|return|reassess|appointment|book|recheck|next visit|come back|^(?:assessment (?:and |& )|[a-z]+ )?plan(?::|$)", re.IGNORECASE
+)
 LETTER_CUE = re.compile(r"\bletter\b|\bdear\b|sincerely|regards|faithfully", re.IGNORECASE)
 LAB_CUE = re.compile(r"laborator|\blab\b|results?", re.IGNORECASE)
 
@@ -332,22 +334,10 @@ def keep_lines(
     lines = [line.strip() for line in (sentences(value or "") if one_per_sentence else (value or "").split("\n"))]
     kept = [
         line for line in lines
-        if line and held_in_a_line(text, line) and not (no_names and names_a_person(line)) and (cue is None or has_cue(text, line, cue))
+        if any(mark.isalpha() for mark in line) and held_in_a_line(text, line)
+        and not (no_names and names_a_person(line)) and (cue is None or has_cue(text, line, cue))
     ]
     return "\n".join(dict.fromkeys(kept)) or None
-
-
-def check_body_part(text: str, saved: str | None) -> str | None:
-    """The model's body part in the words notes use ("left knee", "achilles": app/semantic_search/extraction/check.py), only
-    if the text names that whole phrase. "left achilles tendon" becomes "left achilles", and a word that is not on the notes'
-    list ("lumbar spine") is null. Unlike a note, a document names many parts, so a part the model got wrong is never swapped
-    for another one from the text."""
-    found = PART_WORD.search(saved or "")
-    if not found:
-        return None
-    side = SIDE_PART.search(saved or "")
-    phrase = f"{side[1].lower()} {plain(side[2])}" if side else plain(found[1])
-    return phrase if names(text, phrase) else None
 
 
 def check_doc_type(text: str, kind: str | None) -> str | None:
@@ -363,20 +353,53 @@ def check_doc_type(text: str, kind: str | None) -> str | None:
 TITLE_AT_START = re.compile(r"(?:dr|mr|mrs|ms|miss|prof|professor)\b", re.IGNORECASE)
 ROLE_BEFORE = (
     r"(?:dr|mr|mrs|ms|miss|prof|professor|physician|doctor|surgeon|consultant|radiologist|physiotherapist|therapist|clinician|"
-    r"specialist|nurse|requested by|referred by|signed|sincerely|regards|faithfully)\b\.?[\s:,.-]*"
+    r"specialist|nurse|requested by|signed|sincerely|regards|faithfully)\b\.?[\s:,.-]*"
 )
+
+
+REFERRED_BY = re.compile(r"(?:referred by|referral from)[\s:]*(?:(?:dr|mr|mrs|ms|miss|prof|professor)\b\.?\s*)?$", re.IGNORECASE)
+
+
+def only_a_referrer(text: str, name: str) -> bool:
+    """Every place the text writes the name is right after "Referred by": who sent the patient, not who saw them."""
+    title = TITLE_AT_START.match(name)
+    bare = name[title.end():] if title else name  # "Signed: Fiona Byrne" is "Dr. Fiona Byrne" too
+    words = r"\W+".join(map(re.escape, re.findall(r"\w+", bare)))
+    places = list(re.finditer(rf"\b{words}\b", text, re.IGNORECASE)) if words else []
+    return bool(places) and all(REFERRED_BY.search(text[: place.start()]) for place in places)
 
 
 def is_a_clinician(text: str, name: str) -> bool:
     """The name starts with a title, or the text has a role word or label right before it ("Physiotherapist: Sam Okafor",
     "Yours sincerely, ..."). "thank you for seeing Alex Sample" is not a clinician, so that name cannot be the doctor."""
+    if only_a_referrer(text, name):
+        return False
     if TITLE_AT_START.match(name):
         return True
     return re.search(ROLE_BEFORE + r"\s+".join(re.escape(word) for word in name.split()), text, re.IGNORECASE) is not None
 
 
-def check_document_fields(text: str, fields: DocumentFields) -> DocumentFields:
-    """Keep a value only when the text it was read from supports it. Nothing is ever added: no support means null."""
+CLINIC_WORD = re.compile(
+    r"\b(?:clinic|hospital|centre|center|practice|physio|physiotherapy|therapy|medical|health|healthcare|laboratory|"
+    r"laboratories|labs?|surgery|institute|department|imaging|radiology|orthop(?:a)?edics|rehab|rehabilitation|care)\b",
+    re.IGNORECASE)
+
+
+def check_clinic(text: str, value: str | None) -> str | None:
+    """The clinic as the text writes it. The model often adds the address, which the PDF writes apart: then the name alone."""
+    if not value or held_in_a_line(text, value):
+        return value
+    name, *address = re.split("[,·\n]", value, maxsplit=1)
+    numbered = [any(mark.isdigit() for mark in part) for part in [name, *address]]
+    # a name before a street number, never a street alone, and never a person's name over their home address
+    if numbered == [False, True] and CLINIC_WORD.search(name) and held_in_a_line(text, name):
+        return name.strip()
+    return None
+
+
+def check_document_fields(text: str, fields: DocumentFields, whole: str | None = None) -> DocumentFields:
+    """Keep a value only when the text it was read from supports it, else null. The body parts are the exception: they are
+    every one that `whole`, the full document, names, so a search for any of them finds the PDF."""
     def in_text(value: str | None) -> str | None:
         return value if value and held_in_a_line(text, value) else None
 
@@ -384,11 +407,11 @@ def check_document_fields(text: str, fields: DocumentFields) -> DocumentFields:
     return fields.model_copy(update={
         "doc_date": fields.doc_date if chosen in dates_in(text) else None,
         "doctor": in_text(fields.doctor) if fields.doctor and is_a_clinician(text, fields.doctor) else None,
-        "clinic": in_text(fields.clinic),
+        "clinic": check_clinic(text, fields.clinic),
         "diagnosis": keep_lines(text, fields.diagnosis, DIAGNOSIS_CUE),
         "medications": keep_lines(text, fields.medications, no_names=False),
         "follow_ups": keep_lines(text, fields.follow_ups, FOLLOW_UP_CUE, one_per_sentence=True),
-        "body_part": check_body_part(text, fields.body_part),
+        "body_part": ", ".join(all_parts(whole or text)) or None,  # not the model's one part
         "doc_type": check_doc_type(text, fields.doc_type),
     })
 
@@ -397,4 +420,5 @@ def check_document_fields(text: str, fields: DocumentFields) -> DocumentFields:
 def fields_of(chunks: list[PdfChunk], model: str | None = None) -> DocumentFields:
     """The 8 checked fields of a document, from its chunks. The one call the upload makes."""
     text = reading_text(chunks)
-    return check_document_fields(text, extract_fields(text, model))
+    whole = reading_text(chunks, pages=max((chunk.page for chunk in chunks), default=0))
+    return check_document_fields(text, extract_fields(text, model), whole)

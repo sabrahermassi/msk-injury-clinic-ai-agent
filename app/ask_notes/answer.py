@@ -39,6 +39,7 @@ from app.core.links import passed_on_links
 from app.core.llm import chat, chat_stream
 from app.core.search_filters import SearchFilters
 from app.core.step_log import logged
+from app.semantic_search.extraction.check import all_parts
 
 logger = logging.getLogger(__name__)
 
@@ -287,6 +288,19 @@ def saved_part(body_part: str | None, text: str) -> str | None:
     return None if body_part and contradicts_side(body_part, text) else body_part
 
 
+def without_side(part: str) -> str:
+    return re.sub(r"^(?:left|right) ", "", part.lower())
+
+
+def proving_parts(chunk: RetrievedChunk) -> list[str]:
+    """The saved parts that can prove a side for this passage. From a PDF's list, only a part the passage names, unless it
+    names none: a passage about the elbow takes no side from the knee."""
+    if not chunk.is_part_list:
+        return chunk.sided_parts
+    named = {without_side(part) for part in all_parts(f"{chunk.section_title or ''} {chunk.text}")}
+    return [part for part in chunk.sided_parts if not named or without_side(part) in named]
+
+
 def proof(quotes: list[Quote], chunks: list[RetrievedChunk]) -> str:
     """What the answer's facts must come from: the quoted passages, each with its date, title, section and saved doctor.
     The saved body part counts too: a passage about "left hip" often says only "the pain". Not when the passage
@@ -295,7 +309,8 @@ def proof(quotes: list[Quote], chunks: list[RetrievedChunk]) -> str:
     used = [chunks[n - 1] for n in sorted({q.chunk_id for q in quotes})]
     return "\n".join(
         part for c in used
-        for part in (dated(c.note_date), c.title, c.section_title, saved_part(c.body_part, c.text), c.doctor, c.text) if part
+        for part in (dated(c.note_date), c.title, c.section_title, *(saved_part(p, c.text) for p in proving_parts(c)), c.doctor, c.text)
+        if part
     )
 
 
@@ -379,10 +394,13 @@ def scoped_chunks(
 
 
 def about(chunk: RetrievedChunk, parts: Sequence[str]) -> bool:
-    """False for a passage saved under another body part that never names one of these. One with no body part stays."""
+    """False for a passage saved under another body part that never names one of these. One with no body part stays.
+    In a PDF that names several, a passage that names none counts for the first one."""
     if chunk.body_part is None:
         return True
-    said = f"{chunk.body_part} {chunk.title or ''} {chunk.text}".lower()
+    said = f"{chunk.own_part or ''} {chunk.title or ''} {chunk.section_title or ''} {chunk.text}"
+    named = all_parts(said) or [chunk.body_part.split(",")[0]]
+    said = f"{said} {' '.join(named)}".lower()  # "lumbar spine" is the lower back
     return any(re.search(rf"\b{re.escape(part)}", said) for part in parts)
 
 
@@ -400,7 +418,7 @@ def only_about(
         if len(kept) >= top_k:
             break
         for chunk in search(part):
-            if chunk.chunk_id not in seen and len(kept) < top_k:
+            if chunk.chunk_id not in seen and len(kept) < top_k and about(chunk, parts):  # the search matches a PDF's list
                 seen.add(chunk.chunk_id)
                 kept.append(chunk)
     return kept
