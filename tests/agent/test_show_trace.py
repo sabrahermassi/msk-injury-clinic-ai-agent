@@ -31,3 +31,8 @@ def test_a_name_that_matches_two_uploads_is_refused() -> None:
 def test_a_golden_run_question_is_found_by_its_id() -> None:
     data = {"cases": [{"id": "lookup-1", "trace": [STEP]}, {"id": "lookup-10", "trace": []}]}
     assert show_trace.chosen(data, "lookup-1", 1)["trace"] == [STEP]
+
+
+def test_a_note_of_an_upload_trace_is_found_by_its_id() -> None:
+    data = {"uploads": [{"file": "a.pdf"}], "notes": [{"note": "s001"}]}
+    assert show_trace.chosen(data, "s001", 1) == {"note": "s001"}

@@ -62,6 +62,15 @@ UPLOAD_STEPS = (
     "app.ask_notes.pdf_prefix:texts_to_embed",
     "app.core.embed:embed_documents",
 )
+NOTE_STEPS = (
+    "app.ask_notes.ingest:ingest_note",
+    "app.ask_notes.ingest:read_fields",
+    "app.semantic_search.extraction.extract:extract",
+    "app.core.llm:chat",
+    "app.semantic_search.extraction.check:check_fields",
+    "app.ask_notes.chunker:chunk_note",
+    "app.core.embed:embed_documents",
+)
 
 
 # a timed-out tool's thread outlives its question and keeps its context: its later steps must not join the next one's

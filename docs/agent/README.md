@@ -519,12 +519,13 @@ The web page is the Agent page on http://localhost:5173 (start the whole app, ro
   the time taken and the error's type. They hold ids and counts, never text (`app/core/step_log.py`).
 - **Traces:** eval runs on made-up data also keep what went into and came out of each step, text included
   (`app/core/step_trace.py`). The truth test saves them with each answer; the golden run saves them in
-  `eval/agent/results/traces/`, which git ignores.
+  `eval/agent/results/traces/`, which git ignores; the upload trace saves them in `eval/truth/results/`.
   A step that fails is recorded with its error; a mistake in recording only marks the value "not recorded", and the step runs on.
-- **A screen for golden runs:** [Phoenix](https://arize.com/docs/phoenix) runs on this computer only and shows each
-  question's steps, time and tokens, with failed questions named `FAIL`. Start it in its own terminal (the first
-  time downloads it), send a result file, then open http://127.0.0.1:6006:
+- **A screen for golden runs and upload traces:** [Phoenix](https://arize.com/docs/phoenix) runs on this computer only and shows
+  each question's steps and time (tokens per question), and each uploaded PDF's and saved note's steps and time. A failed one
+  is named `FAIL`. Questions asked in the app are not sent. Start it in its own terminal (the first time downloads it),
+  send a result file, then open http://127.0.0.1:6006:
   - `PHOENIX_TELEMETRY_ENABLED=false PHOENIX_ALLOW_EXTERNAL_RESOURCES=false uvx arize-phoenix@23.3.0 serve`
-  - `uv run python -m app.agent.to_phoenix <golden run result file>`
-- Upload trace: `uv run --env-file .env.eval python -m app.agent.upload_trace`
-- Read one trace: `uv run python -m app.agent.show_trace <result file> <question number or id, or PDF name>`
+  - `uv run python -m app.agent.to_phoenix <golden run or upload-trace result file>`
+- Upload and note-saving trace, on made-up PDFs and notes: `uv run --env-file .env.eval python -m app.agent.upload_trace` (saves 5 notes; `--notes` changes it)
+- Read one trace: `uv run python -m app.agent.show_trace <result file> <question number or id, PDF name or note id>`
