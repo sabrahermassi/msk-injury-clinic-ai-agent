@@ -230,8 +230,8 @@ Two queries are sent back before they run: one that filters on a word you didn't
 - **After a delete, every open web chat of that user forgets** (`forget_chats`), whether a note, a PDF or a fact was deleted (waiting cards also lose the question they came from): its earlier messages, its summary and a waiting question,
   so the agent can't repeat what was deleted. Waiting Confirm cards stay, but the question they came from is not
   remembered when you decide, and the text on the page stays until you reload it.
-  Known limits: an answer still being written during the delete can stay in that chat's memory, and the terminal chat is
-  another process, so its memory lasts until you quit it.
+  Correcting a note's fields does the same. An answer still being written during either is not remembered.
+  Known limit: the terminal chat is another process, so its memory lasts until you quit it.
 - **A query's card** asks in plain words ("Look up your notes about knee?") and folds the SQL under "Show the query"
   until you decide.
 - **The confirm card** is written by code (`confirm_card`): its title, the exact text, hidden characters
@@ -355,7 +355,8 @@ run on 2026-12-26 (`truth-2026-12-26T22-42-48.json`, not committed because of it
 - **139 of 300 answers passed** (47, 46 and 46 of 100 per run).
 - Two of the five emergency questions got no emergency message in any run. Their wordings are now on the emergency list,
   checked by its tests. A second run on 2026-12-27 (`truth-2026-12-27T02-46-00.json`, not committed), with short sections
-  joined, also passed 139 of 300, and all 15 emergency answers passed.
+  joined, also passed 139 of 300, and all 15 emergency answers passed (`docs/redesign/pdf-ingestion-spec.md`, "Lost context
+  and filler, measured").
 - The largest group of failures was answers refused although the PDFs hold them.
 - The run was made before the field check learned accented letters; no name in the story PDFs has one.
 
@@ -461,7 +462,7 @@ answer or saved anything; each one fails safely:
 | `uv run --env-file .env.eval python -m app.agent.golden_run --cases everyday`                     | The everyday questions ([results](slo-performance.md#change-everyday-questions-2026-12-25)) |
 | `uv run --env-file .env python -m app.agent.mcp_server`                                           | MCP server (Claude Desktop starts it for you)    |
 | `uv run --env-file .env.test pytest -q -rs tests/agent`                                           | This project's tests                             |
-| `uv run --env-file .env.eval python -m app.agent.truth_run --email <account>`                       | Questions with known answers (`eval/truth/questions.json`) over made-up notes and PDFs; `--load` uploads the PDFs first; `--questions eval/truth/story/golden-v1.json` asks the story set ([results](#truth-test)) |
+| `uv run --env-file .env.eval python -m app.agent.truth_run --email <account>`                       | Questions with known answers (`eval/truth/questions.json`) over made-up notes and PDFs; `--load` uploads the question file's PDFs first, and a run stops if one it expects is missing; `--questions eval/truth/story/golden-v1.json` asks the story set ([results](#truth-test)) |
 | `uv run --env-file .env.eval python -m app.agent.search_run --email <account>`                      | How often search brings the passages those questions need ([results](#search-on-its-own)) |
 
 The web page is the Agent page on http://localhost:5173 (start the whole app, root README).

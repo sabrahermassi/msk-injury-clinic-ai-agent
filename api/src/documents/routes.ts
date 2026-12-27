@@ -2,8 +2,8 @@ import { Router, type Response as ExpressResponse } from "express";
 import { Readable } from "node:stream";
 import { MAX_UPLOAD_BYTES } from "../config.js";
 import { deleteRoute } from "../delete-route.js";
-import { sendFailure } from "../python-errors.js";
-import { FieldTooLong, UploadRefused, type DocumentsClient } from "./python-client.js";
+import { FieldTooLong, sendFailure } from "../python-errors.js";
+import { UploadRefused, type DocumentsClient } from "./python-client.js";
 import { DocumentFieldsRequest, REFUSALS, type RefusalCode } from "./schemas.js";
 
 const BODY_CAP = MAX_UPLOAD_BYTES + 100_000; // the file and the multipart framing, like Python's UPLOAD_BODY_BYTES

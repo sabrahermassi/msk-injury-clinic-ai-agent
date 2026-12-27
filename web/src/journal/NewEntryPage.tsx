@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import ListCard from "../ListCard";
 import PdfUpload from "../documents/PdfUpload";
 import SavedDocuments from "../documents/SavedDocuments";
+import type { Note } from "../ask-notes/api";
 import type { useUploads } from "../documents/useUploads";
 import PageLayout from "../PageLayout";
 import AddNote from "./AddNote";
@@ -32,7 +33,7 @@ export default function NewEntryPage({
   deleted: ReadonlySet<number>;
   onDeleted: (noteId: number) => void;
   edits: number;
-  onEdited: () => void;
+  onEdited: (note: Note) => void;
 }) {
   const [listEdit, setListEdit] = useState<{ id: number } | null>(null); // the note last corrected in the list below
   const [version, setVersion] = useState(0); // goes up when a note is added or fixed: the list reloads
@@ -61,7 +62,7 @@ export default function NewEntryPage({
       title="New entry"
       intro={
         kind === "note"
-          ? "Write how it went. You can fix the body part, pain level and date after saving."
+          ? "Write how it went. You can fix the injury, body part, cause, pain level and date after saving."
           : "Reports, letters or lab results. A scan without selectable text can't be read."
       }
       rail={
@@ -104,9 +105,9 @@ export default function NewEntryPage({
             notes={shown}
             step={5}
             onDeleted={handleDeleted}
-            onEdited={(noteId) => {
-              setListEdit({ id: noteId });
-              onEdited();
+            onEdited={(note) => {
+              setListEdit({ id: note.id });
+              onEdited(note);
             }}
           />
         )}

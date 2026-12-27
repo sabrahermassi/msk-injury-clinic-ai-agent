@@ -15,6 +15,7 @@ import json
 import os
 import re
 import statistics
+import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
@@ -94,6 +95,8 @@ def read_fields(chunks: list[PdfChunk], name: str) -> DocumentFields:
 
 def answered(question: str, found: list[RetrievedChunk], must: list[list[str]]) -> dict[str, Any]:
     """The answer and its score. A timeout is a wrong answer, as in the app, and doesn't stop the run."""
+    if not found:  # as in the app: nothing found is refused without asking the model
+        return {"right": False, "refused": True, "answer": ask_notes.NOT_FOUND, "timed_out": False}
     try:
         result = ask_notes.answer_from_chunks(question, found)
     except ModelUnavailableError:
@@ -123,7 +126,7 @@ def run_variant(half: str, name: str, fields: dict[str, DocumentFields], answers
     remove(user)
     rows: list[dict[str, Any]] = []
     try:
-        join = join_small_chunks if name == "joined" else list
+        join = join_small_chunks if name == "joined" else lambda chunks, body_part: chunks
         with patched(ingest, "fields_of", same_fields), patched(ingest, "join_small_chunks", join):
             for path in sorted((SET / half).glob("*.pdf")):
                 current = path.name
@@ -176,16 +179,18 @@ def main(argv: list[str] | None = None) -> None:
     if unknown := set(names) - set(VARIANTS):
         parser.error(f"unknown variant: {', '.join(sorted(unknown))}")
     require_eval_database(reader=True)
-    delete_leftovers(PREFIX)
-    RESULTS.mkdir(parents=True, exist_ok=True)
-    fields: dict[str, DocumentFields] = {}
-    for name in names:
-        rows = run_variant(args.half, name, fields, args.answers)
-        total = summary(rows)
-        path = RESULTS / f"{args.half}-{name}-{datetime.now():%Y%m%d-%H%M%S}.json"
-        path.write_text(json.dumps({"variant": name, "summary": total, "rows": rows}, indent=1, ensure_ascii=False) + "\n",
-                        encoding="utf-8")
-        print(f"RESULT {name} {json.dumps(total)}", flush=True)
+    # Never data/docs: deleting there could remove a file the journal also has.
+    with tempfile.TemporaryDirectory() as folder, patched(ingest, "DOCS_DIR", Path(folder)):
+        delete_leftovers(PREFIX)
+        RESULTS.mkdir(parents=True, exist_ok=True)
+        fields: dict[str, DocumentFields] = {}
+        for name in names:
+            rows = run_variant(args.half, name, fields, args.answers)
+            total = summary(rows)
+            path = RESULTS / f"{args.half}-{name}-{datetime.now():%Y%m%d-%H%M%S}.json"
+            path.write_text(json.dumps({"variant": name, "summary": total, "rows": rows}, indent=1, ensure_ascii=False) + "\n",
+                            encoding="utf-8")
+            print(f"RESULT {name} {json.dumps(total)}", flush=True)
 
 
 if __name__ == "__main__":

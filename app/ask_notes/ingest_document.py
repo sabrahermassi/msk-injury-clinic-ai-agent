@@ -198,7 +198,7 @@ def read_and_embed(data: bytes, embed_model: str) -> tuple[int, list[int], Docum
         raise PdfRefused("unreadable")  # text, but no passage Ask could ever use: saving it would be a success that does nothing
     try:
         fields = fields_of(chunks)  # from the sections as cut: joined, the model failed to read one test PDF's fields
-        chunks = join_small_chunks(chunks)
+        chunks = join_small_chunks(chunks, fields.body_part)
         vectors: list[list[float]] = []
         to_embed = texts_to_embed(fields, chunks)
         for start in range(0, len(to_embed), EMBED_BATCH):

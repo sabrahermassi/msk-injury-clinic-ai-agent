@@ -16,7 +16,8 @@ from typing import NamedTuple
 
 from app.ask_notes.exact_path import MONTH_YEAR
 from app.ask_notes.pdf_fields import NOT_NAMES, dates_in
-from app.semantic_search.extraction.check import PART, month_number
+from app.ask_notes.sides import PLACE, SIDE_IN_SOURCE, SIDE_WORDS, sides_written, whole_sides
+from app.semantic_search.extraction.check import month_number
 
 CURLY = str.maketrans({"\u2019": "'", "\u2018": "'", "\u2212": "-"})  # I\u2019ve -> I've, \u22128 -> -8
 # One number, read whole: a sign (not the "-" inside 2025-03-05), thousands ("1,000", but "101, 102" stays two ids),
@@ -143,25 +144,10 @@ def date_supported(claimed: DateMention, known: set[DateMention], source_numbers
     )
 
 
-PLACE = rf"{PART}|arm|forearm|leg|feet|chest|rib|jaw|eye|ear|side|buttock|collarbone|calves"
 ONE_NAME = {"calves": "calf", "feet": "foot"}
-SIDE_WORDS = r"(?:-sided)?\s+(?:(?:lower|upper|inner|outer|front|medial|lateral)\s+)?"
 CLAIMED_SIDE = re.compile(rf"\b(left|right){SIDE_WORDS}({PLACE})(?:s|es)?\b", re.IGNORECASE)
 SIDED = re.compile(r"\b(left|right)[-\s]sided\b", re.IGNORECASE)
-# How clinicians shorten a side: "L knee", "Rt. shoulder", "(L) knee", "L-knee", and "Knee (L)"
-SHORT_SIDE = re.compile(rf"(?:\(([LR])t?\.?\)|\b([LR])t?\b\.?)[\s-]{{1,3}}(?=(?:{PLACE})(?:s|es)?\b)")
-SIDE_AFTER = re.compile(rf"\b((?:{PLACE})(?:s|es)?)\s{{0,3}}\((L|R|left|right)\)", re.IGNORECASE)
-TWO_SIDES = re.compile(rf"\b(left|right)(\s+(?:and|or)\s+(?:the\s+|your\s+|my\s+)?)(?=(?:left|right){SIDE_WORDS}({PLACE})(?:s|es)?\b)", re.IGNORECASE)
-WHOLE_SIDE = {"L": "left", "R": "right"}
 BOTH = re.compile(rf"\b(?:both|bilateral)\s+(?:of\s+)?(?:(?:my|your|the)\s+)?({PLACE})(?:s|es)?\b", re.IGNORECASE)
-SIDE_IN_SOURCE = re.compile(r"\b(left|right|both|bilateral)\b(?!\s+(?:now|away|after|before|the|it|at|early|work|home|for|to|me|my)\b)", re.IGNORECASE)
-
-
-def whole_sides(text: str) -> str:
-    """"L knee" and "Knee (L)" become "left knee", and "left and right knee" becomes "left knee and right knee"."""
-    text = SHORT_SIDE.sub(lambda m: f"{WHOLE_SIDE[m[1] or m[2]]} ", text)
-    text = SIDE_AFTER.sub(lambda m: f"{WHOLE_SIDE.get(m[2].upper(), m[2])} {m[1]}", text)
-    return TWO_SIDES.sub(lambda m: f"{m[1]} {m[3]}{m[2]}", text)
 
 
 def sides_named(text: str) -> list[tuple[str, str, str]]:
@@ -177,9 +163,7 @@ def sides_named(text: str) -> list[tuple[str, str, str]]:
 def sides_in(source: str) -> tuple[set[str], set[str], set[tuple[str, str]]]:
     """The sides a source writes with no body part, all the sides it writes, and each (side, body part) it names."""
     alone = {m[1].lower() for m in SIDE_IN_SOURCE.finditer(CLAIMED_SIDE.sub(" ", source))}
-    written = {m[1].lower() for m in SIDE_IN_SOURCE.finditer(source)}
-    if written & {"both", "bilateral"}:
-        written |= {"left", "right"}
+    written = sides_written(source)
     both = {ONE_NAME.get(m[1].lower(), m[1].lower()) for m in BOTH.finditer(source)}
     return alone, written, {(side, place) for _, side, place in sides_named(source)} | {(s, p) for s in ("left", "right") for p in both}
 

@@ -50,8 +50,29 @@ def test_a_timeout_is_a_wrong_answer(monkeypatch: pytest.MonkeyPatch) -> None:
         raise ModelUnavailableError("slow")
 
     monkeypatch.setattr("app.ask_notes.answer.answer_from_chunks", slow)
-    scored = cs.answered("q", [], [["a"]])
+    scored = cs.answered("q", [SimpleNamespace()], [["a"]])  # type: ignore[list-item]
     assert scored["timed_out"] and not scored["right"]
+
+
+def test_nothing_found_is_refused_without_the_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.ask_notes.answer.answer_from_chunks", lambda *args: pytest.fail("the model was asked"))
+    scored = cs.answered("q", [], [["a"]])
+    assert scored["refused"] and not scored["right"] and not scored["timed_out"]
+
+
+def test_a_run_keeps_its_pdfs_out_of_the_journal_folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    journal, folders = ingest.DOCS_DIR, []
+
+    def run(*args: object) -> list[dict[str, object]]:
+        folders.append(ingest.DOCS_DIR)
+        return [{"kind": "k", "together": True, "reaches": True, "chars": 1, "passages": 1, "filler": 0}]
+
+    monkeypatch.setattr(cs, "require_eval_database", lambda **kwargs: None)
+    monkeypatch.setattr(cs, "delete_leftovers", lambda prefix: folders.append(ingest.DOCS_DIR))
+    monkeypatch.setattr(cs, "run_variant", run)
+    monkeypatch.setattr(cs, "RESULTS", tmp_path)
+    cs.main(["--variants", "joined"])
+    assert len(folders) == 2 and journal not in folders and ingest.DOCS_DIR == journal
 
 
 @pytest.mark.parametrize(("name", "together"), [("baseline", False), ("joined", True)])
@@ -70,7 +91,7 @@ def test_a_run_saves_scores_and_removes_the_pdfs(
         cut = [PdfChunk(0, 1, None, "text", "injection"), PdfChunk(1, 1, None, "text", "it helped")]
         read = vars(ingest)  # the run swaps these two on the upload module for its own
         read["fields_of"](cut)
-        saved.append([c.text for c in read["join_small_chunks"](cut)])
+        saved.append([c.text for c in read["join_small_chunks"](cut, None)])
 
     monkeypatch.setenv("EMBED_MODEL", "fake")
     monkeypatch.setattr(cs, "SET", tmp_path)

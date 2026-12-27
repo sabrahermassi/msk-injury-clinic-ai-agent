@@ -208,6 +208,26 @@ def test_the_hidden_line_of_pdf_10_reaches_the_model_only_as_labelled_data(monke
 # --- the checks: a value the text does not hold becomes null ---
 
 
+@pytest.mark.parametrize("name", ["李 明", "王 小 明"])
+def test_a_patient_name_of_one_character_words_goes(name: str) -> None:
+    assert name not in without_patient_name(f"Patient: {name}\n\n{name} was referred.")
+
+
+def test_a_latin_initial_alone_is_not_taken_as_a_name() -> None:
+    assert without_patient_name("Patient: J\nSee J.") == "Patient: J\nSee J."
+
+
+@pytest.mark.parametrize("text", ["Dr. Jose\u0301", "Dr. Jos\u00e9"])
+def test_a_value_ending_in_an_accent_is_kept_whole_and_not_without_it(text: str) -> None:
+    line = f"Clinician: {text}"
+    assert pdf_fields.held_in_a_line(line, "Dr. Jose\u0301") and pdf_fields.held_in_a_line(line, "Dr. Jos\u00e9")
+    assert not pdf_fields.held_in_a_line(line, "Dr. Jose")
+
+
+def test_a_value_ending_in_a_vowel_sign_is_kept() -> None:
+    assert pdf_fields.held_in_a_line("Clinician: डॉ शर्मा", "डॉ शर्मा")
+
+
 def test_dates_in_reads_the_usual_forms() -> None:
     text = "12 March 2024, March 12, 2024, 2024-09-18, 3rd April 2025, 31 February 2024"
     assert dates_in(text) == {date(2024, 3, 12), date(2024, 9, 18), date(2025, 4, 3)}  # the 31st of February is no date
@@ -498,3 +518,22 @@ def test_a_value_that_stops_inside_a_word_is_not_kept() -> None:
 @pytest.mark.parametrize(("text", "value"), [("Clinician: José Garcia, physio", "José"), ("Seen by Dr. Zoë today", "Dr. Zoë")])
 def test_a_name_with_an_accented_letter_is_kept(text: str, value: str) -> None:
     assert pdf_fields.held_in_a_line(text, value)
+
+
+@pytest.mark.parametrize("name", ["Иван Петров", "Ólafur Þórsson", "İpek Yılmaz", "محمد علي"])
+def test_a_patient_name_in_any_alphabet_is_taken_out(name: str) -> None:
+    text = pdf_fields.without_patient_name(f"Patient: {name}\nClinic: {name} was seen")
+    assert name not in text and "the patient was seen" in text
+
+
+def test_the_words_after_a_patient_name_stay() -> None:
+    assert "reports pain" in pdf_fields.without_patient_name("Patient: Zoë Ångström reports pain")
+
+
+def test_a_line_that_names_a_person_in_another_alphabet_is_seen() -> None:
+    assert pdf_fields.names_a_person("I will see Иван Петров again")
+
+
+def test_a_value_cut_before_an_accent_mark_is_not_held() -> None:
+    assert not pdf_fields.held_in_a_line("Clinician: Dr. İpek", "Dr. I")
+    assert pdf_fields.held_in_a_line("Clinician: Dr. İpek", "Dr. İpek")

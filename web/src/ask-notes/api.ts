@@ -6,7 +6,9 @@ import { failure } from "../server-message";
 export type Note = {
   id: number;
   text: string;
+  injury: string | null;
   body_part: string | null;
+  cause: string | null;
   severity: number | null;
   note_date: string | null;
 };

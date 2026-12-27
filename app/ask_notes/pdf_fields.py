@@ -13,6 +13,7 @@ The rules are in docs/redesign/pdf-ingestion-spec.md, "What is extracted". In sh
 """
 
 import re
+import unicodedata
 from datetime import date
 from typing import Annotated, Any, Literal
 
@@ -103,9 +104,21 @@ class DocumentFields(BaseModel):
         return value
 
 
-# A name after "Patient:", "Patient name:" or "PATIENT:" and the same name anywhere else in the text. The label ignores case; the
-# name is a first name and one or two more capitalised words, and a word followed by a colon ("Date:") is the next label.
-PATIENT_LABEL = re.compile(r"\b(?i:Patient(?: name)?):[ \t]*([A-Z][A-Za-z'-]+(?:[ \t]+[A-Z][A-Za-z'-]+(?![\w:])){0,2})")
+# A word in any alphabet. A name after "Patient:", "Patient name:" or "PATIENT:" is up to three of them, and a word followed
+# by a colon ("Date:") is the next label.
+WORD = r"[^\W\d_](?:[^\W\d_]|['-])*"
+PATIENT_LABEL = re.compile(rf"\b(?i:Patient(?: name)?):[ \t]*({WORD}(?:[ \t]+{WORD}(?![\w:])){{0,2}})")
+
+
+def name_in(captured: str) -> str:
+    """The captured words up to the first lower-case one. An alphabet without capitals keeps them all."""
+    end = 0
+    for word in re.finditer(WORD, captured):
+        # a lone Latin letter is an initial; in an alphabet without capitals one character can be a whole name, as in "李 明"
+        if word[0][0].islower() or (len(word[0]) < 2 and word[0][0].isupper()):
+            break
+        end = word.end()
+    return captured[:end]
 
 
 def looks_like_a_name(captured: str) -> bool:
@@ -114,13 +127,24 @@ def looks_like_a_name(captured: str) -> bool:
     return not all(word.lower() in NOT_NAMES | TITLES for word in captured.split())
 
 
+def labelled_names(text: str) -> set[str]:
+    """The patient names a label points at."""
+    names = (name_in(match[1]) for match in PATIENT_LABEL.finditer(text))
+    return {name for name in names if name and looks_like_a_name(name)}
+
+
 def without_patient_name(text: str) -> str:
     """The text without the patient's name, as far as a label says it: "Patient: Alex Sample" goes, and so does every other
     place the same name is written, as whole words in any case ("ALEX SAMPLE", but not "Market" for "Mark"). A name that no
     label points at (a letter that says "thank you for seeing Alex Sample") stays: the model is told not to extract it, and the
     evaluation counts any field that holds it."""
-    found = {match[1] for match in PATIENT_LABEL.finditer(text) if looks_like_a_name(match[1])}
-    text = PATIENT_LABEL.sub(lambda match: "" if match[1] in found else match[0], text)
+    found = labelled_names(text)
+
+    def unlabelled(match: re.Match[str]) -> str:
+        name = name_in(match[1])
+        return match[1][len(name):] if name in found else match[0]
+
+    text = PATIENT_LABEL.sub(unlabelled, text)
     for name in sorted(found, key=len, reverse=True):  # the longest first: "Alex Sample" before "Alex"
         text = re.sub(rf"\b{re.escape(name)}\b", "the patient", text, flags=re.IGNORECASE)
     return text
@@ -162,23 +186,39 @@ def extract_fields(text: str, model: str | None = None) -> DocumentFields:
 SKIPPED = re.compile(r"(?<![0-9])[\W_]|[\W_](?![0-9])")
 
 
+def folded(text: str) -> str:
+    """Lower case, with each accented letter as one character where Unicode has one: the two ways of writing "é" are the same."""
+    return unicodedata.normalize("NFC", text).lower()
+
+
+def kept_places(lower: str) -> list[int]:
+    """Where the characters that squash keeps stand. An accent mark or vowel sign belongs to its word, so it stays."""
+    return [i for i, character in enumerate(lower) if in_a_word(character) or not SKIPPED.match(lower, i)]
+
+
 def squash(text: str) -> str:
-    """Lower case, with only letters and digits: "Dr. Nora  Halloway" and "dr nora halloway" are the same. A mark between two
-    digits stays, because it is part of the number: "2.5 mg" and "25 mg", or "6/10" and "610", are different."""
-    return SKIPPED.sub("", text.lower())
+    """Lower case, with only letters, their marks and digits: "Dr. Nora  Halloway" and "dr nora halloway" are the same. A mark
+    between two digits stays, because it is part of the number: "2.5 mg" and "25 mg", or "6/10" and "610", are different."""
+    lower = folded(text)
+    return "".join(lower[i] for i in kept_places(lower))
 
 
 def inside_a_word(line: str, place: int) -> bool:
     """A letter on each side: a value cut here would keep half a word, as in "Dr. Marta Kowals"."""
-    return 0 < place < len(line) and line[place - 1].isalpha() and line[place].isalpha()
+    return 0 < place < len(line) and in_a_word(line[place - 1]) and in_a_word(line[place])
+
+
+def in_a_word(character: str) -> bool:
+    """A letter or an accent mark: lower-casing "İ" gives an "i" and a separate mark."""
+    return character.isalpha() or unicodedata.category(character).startswith("M")
 
 
 def holds(line: str, wanted: str) -> bool:
     """The squashed value is in the line, and a number in it is not cut out of a longer one: "5 mg daily" is not in
     "Prednisolone 2.5 mg daily" or "Prednisolone 25 mg daily". Spaces are gone after squash, so only digits can be checked."""
-    lower = line.lower()
-    squashed = squash(line)
-    at = [i for i in range(len(lower)) if not SKIPPED.match(lower, i)]  # where each squashed character stands in the line
+    lower = folded(line)
+    at = kept_places(lower)  # where each squashed character stands in the line
+    squashed = "".join(lower[i] for i in at)
     start = squashed.find(wanted)
     while start != -1:
         end = start + len(wanted)
@@ -215,7 +255,7 @@ def names_a_person(line: str) -> bool:
     A run of three or more ("Dr. Priya Venn", "St. Aldwin General Hospital", a Title Case diagnosis) is not a first and last
     name. A capitalised pair that is not a name ("Voltaren Emulgel", "Start Physiotherapy") is dropped too: a miss costs less
     than a leaked name. Medications are not checked for names."""
-    words = re.findall(r"[A-Za-z][A-Za-z'-]*\.?", line)
+    words = re.findall(rf"{WORD}\.?", line)
     run: list[str] = []
     for word in [*words, ""]:  # the empty word ends the last run
         bare = word.rstrip(".")

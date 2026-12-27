@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from app.agent import router as agent_router
 from app.api import app
 from tests.conftest import TEST_USER
-from app.ask_notes.ingest import Note, NoteFields
+from app.ask_notes.ingest import FieldTooLong, Note, NoteFields
 
 client = TestClient(app, base_url="http://localhost")
 
@@ -46,30 +46,30 @@ def fixes(monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, NoteFields]]:
         received.append((note_id, fields))
         if note_id != 5:
             return None
-        return Note(id=5, text="knee pain", body_part=fields.body_part, severity=fields.severity, note_date=fields.note_date)
+        return Note(id=5, text="knee pain", **fields.model_dump())
 
     monkeypatch.setattr("app.ask_notes.router.fix_fields", fake)
     return received
 
 
 def test_fixing_fields_returns_the_corrected_note(fixes: list[tuple[int, NoteFields]]) -> None:
-    body = {"body_part": " knee ", "severity": 3, "note_date": "2026-04-03"}
+    body = {**ALL, "injury": " sprain ", "body_part": " knee ", "cause": "running"}
     response = client.put("/notes/5/fields", json=body)
     assert response.status_code == 200
-    assert response.json() == {"id": 5, "text": "knee pain", "body_part": "knee", "severity": 3, "note_date": "2026-04-03"}
-    assert fixes == [(5, NoteFields(body_part="knee", severity=3, note_date=date(2026, 4, 3)))]
+    assert response.json() == {"id": 5, "text": "knee pain", **ALL, "injury": "sprain", "cause": "running"}
+    assert fixes == [(5, NoteFields(injury="sprain", body_part="knee", cause="running", severity=3, note_date=date(2026, 4, 3)))]
 
 
 def test_null_or_blank_clears_a_field(fixes: list[tuple[int, NoteFields]]) -> None:
-    client.put("/notes/5/fields", json={"body_part": "   ", "severity": None, "note_date": None})
-    assert fixes == [(5, NoteFields(body_part=None, severity=None, note_date=None))]
+    client.put("/notes/5/fields", json={"injury": "", "body_part": "   ", "cause": " ", "severity": None, "note_date": None})
+    assert fixes == [(5, NoteFields(injury=None, body_part=None, cause=None, severity=None, note_date=None))]
 
 
 def test_someone_elses_or_a_missing_note_is_404(fixes: list[tuple[int, NoteFields]]) -> None:
     assert client.put("/notes/6/fields", json=ALL).status_code == 404
 
 
-ALL = {"body_part": "knee", "severity": 3, "note_date": "2026-04-03"}
+ALL = {"injury": None, "body_part": "knee", "cause": None, "severity": 3, "note_date": "2026-04-03"}
 
 
 @pytest.mark.parametrize("body", [
@@ -79,15 +79,32 @@ ALL = {"body_part": "knee", "severity": 3, "note_date": "2026-04-03"}
     {**ALL, "note_date": "2026-02-30"},
     {**ALL, "note_date": "last spring"},
     {**ALL, "body_part": "knee\x00"},
-    {**ALL, "body_part": "x" * 101},
-    {**ALL, "injury": "sprain"},
-    {"body_part": "knee"},  # a missing key would clear that field: all three are required
-    {"body_part": "knee", "severity": 3},
+    {**ALL, "cause": "knee\x00"},
+    {**ALL, "side": "left"},
+    {"body_part": "knee"},  # a missing key would clear that field: all five are required
+    {"body_part": "knee", "severity": 3, "note_date": None},
     {},
 ])
 def test_bad_fields_are_rejected_before_the_database(body: dict[str, Any], fixes: list[tuple[int, NoteFields]]) -> None:
     assert client.put("/notes/5/fields", json=body).status_code == 422
     assert fixes == []
+
+
+def test_a_too_long_value_is_a_422_with_its_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(note_id: int, fields: NoteFields, user_id: str) -> Note | None:
+        raise FieldTooLong("The cause is longer than 200 characters. Shorten it.")
+
+    monkeypatch.setattr("app.ask_notes.router.fix_fields", refuse)
+    response = client.put("/notes/5/fields", json=ALL)
+    assert response.status_code == 422
+    assert response.json()["detail"] == {"code": "too_long", "message": "The cause is longer than 200 characters. Shorten it."}
+
+
+def test_the_chats_forget_after_a_fix_and_not_after_a_404(fixes: list[tuple[int, NoteFields]], monkeypatch: pytest.MonkeyPatch) -> None:
+    forgotten: list[str] = []
+    monkeypatch.setattr(agent_router.conversations, "forget_memories", forgotten.append)
+    assert client.put("/notes/6/fields", json=ALL).status_code == 404 and forgotten == []
+    assert client.put("/notes/5/fields", json=ALL).status_code == 200 and forgotten == [TEST_USER]
 
 
 def test_the_chats_forget_after_a_delete_and_not_after_a_404(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { deleteRoute } from "../delete-route.js";
-import { sendFailure } from "../python-errors.js";
+import { FieldTooLong, sendFailure } from "../python-errors.js";
 import { NoteFieldsRequest, NoteRequest } from "./schemas.js";
 import type { AskNotesClient } from "./python-client.js";
 
@@ -56,6 +56,10 @@ export function askNotesRoutes(python: AskNotesClient): Router {
       }
       res.json(note);
     } catch (error) {
+      if (error instanceof FieldTooLong) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
       sendFailure(res, error, "The notes service is not available.");
     }
   });
