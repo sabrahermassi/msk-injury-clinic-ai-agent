@@ -61,7 +61,8 @@ BACK_BEFORE = re.compile(
 REPLY_BEFORE = re.compile(
     r"\b(?:report|reports|reported|reporting|write|writes|wrote|written|writing|phone|ring|reply|replies|replied|hear|heard)$",
     re.IGNORECASE)
-REPLY_AFTER = re.compile(r"\s*(?:$|[.,;:!?)]|(?:if|when|once|within|by|before|immediately)\b)", re.IGNORECASE)
+# No comma alone: "reports back, neck and shoulder pain" is a list of what hurts.
+REPLY_AFTER = re.compile(r"$|[.;:!?)]|(?:, ?)?(?:if|when|once|within|by|before|immediately)\b", re.IGNORECASE)
 BACK_OF = re.compile(r"of\b", re.IGNORECASE)  # "the back of the thigh" is not your back
 # The neck of a bone is not your neck: "femoral neck", "neck of the femur".
 BONE_BEFORE = re.compile(r"\b(?:femoral|humeral|radial|fibular)(?:\s+head\s+and)?$", re.IGNORECASE)
@@ -158,7 +159,7 @@ def mentions(text: str) -> Iterator[tuple[str, str]]:
         part, before, after = plain(m[1]), text[:m.start()], text[m.end():]
         if part == "back" and (precedes(BACK_AFTER, after) or precedes(BACK_OF, after) or follows(BACK_BEFORE, before)):
             continue
-        if part == "back" and follows(REPLY_BEFORE, before) and REPLY_AFTER.match(after):
+        if part == "back" and follows(REPLY_BEFORE, before) and REPLY_AFTER.match(after.lstrip()):
             continue
         if part in ("hand", "foot") and follows(HAND_FOOT_BEFORE, before):
             continue

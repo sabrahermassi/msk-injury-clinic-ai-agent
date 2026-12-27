@@ -356,6 +356,8 @@ def test_a_list_keeps_the_lines_the_text_holds_and_drops_the_others() -> None:
     ("Left knee sprain. Please write back if it locks, or phone back within a week.", "left knee"),
     ("The patient reports back pain.", "back"),
     ("She reported back and leg pain.", "back"),
+    ("The patient reports back, neck and shoulder pain.", "back, neck, shoulder"),
+    ("We will report back, if needed.", None),
 ])
 def test_every_body_part_the_text_names_is_saved_in_the_words_notes_use(text: str, expected: str | None) -> None:
     assert check_document_fields(text, fields(body_part="right ankle")).body_part == expected  # the model's is not used
@@ -411,6 +413,16 @@ def test_the_one_who_referred_is_not_the_doctor(name: str) -> None:
 def test_a_referrer_who_also_signs_is_the_doctor() -> None:
     text = "Referred by Dr. Fiona Byrne.\nSigned: Dr. Fiona Byrne"
     assert check_document_fields(text, fields(doctor="Dr. Fiona Byrne")).doctor == "Dr. Fiona Byrne"
+
+
+def test_a_referrer_who_signs_without_the_title_is_the_doctor() -> None:
+    text = "Referred by Dr. Fiona Byrne.\nSigned: Fiona Byrne"
+    assert check_document_fields(text, fields(doctor="Dr. Fiona Byrne")).doctor == "Dr. Fiona Byrne"
+
+
+def test_a_name_over_a_street_address_is_never_saved_as_the_clinic() -> None:
+    text = "Alex Sample\n12 High Street"
+    assert check_document_fields(text, fields(clinic="Alex Sample, 12 High Street")).clinic is None
 
 
 @pytest.mark.parametrize("address", [", 9 Castlegate, Northbridge", " · 9 Castlegate"])

@@ -427,7 +427,8 @@ def test_what_was_found_is_reported_before_the_model_writes(model: Prompts, monk
 
 
 def about_part(chunk_id: int, text: str, part: str | None) -> RetrievedChunk:
-    return chunk(chunk_id, text).model_copy(update={"body_part": part})
+    of = {"note_id": None, "document_id": 1} if part and "," in part else {}  # only a PDF saves a list
+    return chunk(chunk_id, text).model_copy(update={"body_part": part, **of})
 
 
 def test_a_question_about_one_body_part_never_reads_another_ones_notes() -> None:
@@ -460,7 +461,7 @@ def test_a_pdfs_list_of_body_parts_is_not_what_a_passage_is_about() -> None:
 
 
 def test_a_pdfs_list_of_body_parts_proves_no_side() -> None:
-    passage = chunk(1, "The pain is worse on stairs.").model_copy(update={"body_part": "left knee, right knee"})
+    passage = chunk(1, "The pain is worse on stairs.").model_copy(update={"body_part": "left knee, right knee", "note_id": None, "document_id": 1})
     assert unsupported("Your right knee is worse on stairs.", proof([quote(1, passage.text)], [passage])) == ["right knee"]
 
 
@@ -544,14 +545,32 @@ def test_an_answer_about_the_other_side_is_retried_then_refused(model: Prompts, 
     ("right knee, left calf", ["left knee"]),
 ])
 def test_a_list_proves_a_side_only_where_it_gives_that_part_one(saved: str, wrong: list[str]) -> None:
-    ligament = chunk(1, "The ligament is torn.").model_copy(update={"body_part": saved})
+    ligament = chunk(1, "The ligament is torn.").model_copy(update={"body_part": saved, "note_id": None, "document_id": 1})
     assert unsupported("Your left knee ligament is torn.", proof([quote(1, ligament.text)], [ligament])) == wrong
 
 
 @pytest.mark.parametrize(("part", "stays"), [("knee", True), ("calf", False)])
 def test_a_passage_naming_no_part_counts_for_the_first_part_of_its_pdf(part: str, stays: bool) -> None:
-    plan = chunk(1, "Return in six weeks.").model_copy(update={"body_part": "left knee, calf"})
+    plan = chunk(1, "Return in six weeks.").model_copy(update={"body_part": "left knee, calf", "note_id": None, "document_id": 1})
     assert about(plan, [part]) is stays
+
+
+@pytest.mark.parametrize(("text", "wrong"), [("The elbow is sore.", ["left elbow"]), ("The knee is sore.", [])])
+def test_a_list_lends_a_side_only_to_a_part_the_passage_names(text: str, wrong: list[str]) -> None:
+    passage = chunk(1, text).model_copy(update={"body_part": "left knee, calf", "note_id": None, "document_id": 1})
+    answer = f"Your left {'elbow' if wrong else 'knee'} is sore."
+    assert unsupported(answer, proof([quote(1, text)], [passage])) == wrong
+
+
+@pytest.mark.parametrize(("saved", "proven"), [("Left knee, calf", ["Left knee"]), ("left knee, Right knee", [])])
+def test_a_list_is_read_in_any_case(saved: str, proven: list[str]) -> None:
+    passage = chunk(1, "Rest.").model_copy(update={"body_part": saved, "note_id": None, "document_id": 1})
+    assert passage.sided_parts == proven
+
+
+def test_a_notes_comma_value_is_not_a_list() -> None:
+    note = chunk(1, "Rest for six weeks.").model_copy(update={"body_part": "knee, calf"})
+    assert about(note, ["calf"]) and note.sided_parts == ["knee, calf"] and note.own_part == "knee, calf"
 
 
 def test_the_saved_body_part_does_not_override_the_side_a_passage_names() -> None:

@@ -288,6 +288,19 @@ def saved_part(body_part: str | None, text: str) -> str | None:
     return None if body_part and contradicts_side(body_part, text) else body_part
 
 
+def without_side(part: str) -> str:
+    return re.sub(r"^(?:left|right) ", "", part.lower())
+
+
+def proving_parts(chunk: RetrievedChunk) -> list[str]:
+    """The saved parts that can prove a side for this passage. From a PDF's list, only a part the passage names, unless it
+    names none: a passage about the elbow takes no side from the knee."""
+    if not chunk.is_part_list:
+        return chunk.sided_parts
+    named = {without_side(part) for part in all_parts(f"{chunk.section_title or ''} {chunk.text}")}
+    return [part for part in chunk.sided_parts if not named or without_side(part) in named]
+
+
 def proof(quotes: list[Quote], chunks: list[RetrievedChunk]) -> str:
     """What the answer's facts must come from: the quoted passages, each with its date, title, section and saved doctor.
     The saved body part counts too: a passage about "left hip" often says only "the pain". Not when the passage
@@ -296,7 +309,7 @@ def proof(quotes: list[Quote], chunks: list[RetrievedChunk]) -> str:
     used = [chunks[n - 1] for n in sorted({q.chunk_id for q in quotes})]
     return "\n".join(
         part for c in used
-        for part in (dated(c.note_date), c.title, c.section_title, *(saved_part(p, c.text) for p in c.sided_parts), c.doctor, c.text)
+        for part in (dated(c.note_date), c.title, c.section_title, *(saved_part(p, c.text) for p in proving_parts(c)), c.doctor, c.text)
         if part
     )
 

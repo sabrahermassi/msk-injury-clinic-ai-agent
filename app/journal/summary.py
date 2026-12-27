@@ -125,7 +125,7 @@ def document_keys(saved: str | None, diagnosis: str | None, other: str) -> dict[
     named = all_parts(diagnosis or "")
     if several:
         keys = {body_part_key(part)[0] for part in listed}
-        for said in (named, all_parts(other)):
+        for said in (named, all_parts(other.replace("_", " "))):  # "knee_report.pdf"
             about = [part for part in said if body_part_key(part)[0] in keys]
             if about:
                 named, listed = about, [part for part in listed if body_part_key(part)[0] in {body_part_key(a)[0] for a in about}]

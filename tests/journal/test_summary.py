@@ -33,6 +33,7 @@ def test_no_body_part_or_only_a_side_is_no_body_part() -> None:
     ("knee, lower back", None, "knee-report.pdf", {"knee": None}),
     ("knee, lower back", "Lumbar spine strain", "knee-report.pdf", {"lower back": None}),
     ("knee, calf", "A sprain", "scan.pdf", {None: None}),
+    ("knee, calf", "ACL sprain", "knee_report.pdf", {"knee": None}),
     ("right knee", "Left knee sprain", "", {"knee": "right"}),  # one saved part: the user's fix stands
     (None, "Knee sprain", "", {None: None}),
 ])
