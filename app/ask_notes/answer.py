@@ -296,7 +296,8 @@ def proof(quotes: list[Quote], chunks: list[RetrievedChunk]) -> str:
     used = [chunks[n - 1] for n in sorted({q.chunk_id for q in quotes})]
     return "\n".join(
         part for c in used
-        for part in (dated(c.note_date), c.title, c.section_title, saved_part(c.own_part, c.text), c.doctor, c.text) if part
+        for part in (dated(c.note_date), c.title, c.section_title, *(saved_part(p, c.text) for p in c.sided_parts), c.doctor, c.text)
+        if part
     )
 
 
@@ -380,11 +381,13 @@ def scoped_chunks(
 
 
 def about(chunk: RetrievedChunk, parts: Sequence[str]) -> bool:
-    """False for a passage saved under another body part that never names one of these. One with no body part stays."""
+    """False for a passage saved under another body part that never names one of these. One with no body part stays.
+    In a PDF that names several, a passage that names none counts for the first one."""
     if chunk.body_part is None:
         return True
     said = f"{chunk.own_part or ''} {chunk.title or ''} {chunk.section_title or ''} {chunk.text}"
-    said = f"{said} {' '.join(all_parts(said))}".lower()  # "lumbar spine" is the lower back
+    named = all_parts(said) or [chunk.body_part.split(",")[0]]
+    said = f"{said} {' '.join(named)}".lower()  # "lumbar spine" is the lower back
     return any(re.search(rf"\b{re.escape(part)}", said) for part in parts)
 
 

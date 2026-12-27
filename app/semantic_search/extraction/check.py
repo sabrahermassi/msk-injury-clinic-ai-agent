@@ -57,6 +57,11 @@ BACK_AFTER = re.compile(
 BACK_BEFORE = re.compile(
     r"\b(?:came|come|comes|coming|get|got|getting|go|going|went|bring|brought|put|take|took|call|called|looking|"
     r"looked|bounce|bounced|bouncing|set|setting|fall|fell|fight|fought)$", re.IGNORECASE)
+# "We will report back." is a reply, but "reports back pain" is a back: only skipped when no symptom can follow.
+REPLY_BEFORE = re.compile(
+    r"\b(?:report|reports|reported|reporting|write|writes|wrote|written|writing|phone|ring|reply|replies|replied|hear|heard)$",
+    re.IGNORECASE)
+REPLY_AFTER = re.compile(r"\s*(?:$|[.,;:!?)]|(?:if|when|once|within|by|before|immediately)\b)", re.IGNORECASE)
 BACK_OF = re.compile(r"of\b", re.IGNORECASE)  # "the back of the thigh" is not your back
 # The neck of a bone is not your neck: "femoral neck", "neck of the femur".
 BONE_BEFORE = re.compile(r"\b(?:femoral|humeral|radial|fibular)(?:\s+head\s+and)?$", re.IGNORECASE)
@@ -153,6 +158,8 @@ def mentions(text: str) -> Iterator[tuple[str, str]]:
         part, before, after = plain(m[1]), text[:m.start()], text[m.end():]
         if part == "back" and (precedes(BACK_AFTER, after) or precedes(BACK_OF, after) or follows(BACK_BEFORE, before)):
             continue
+        if part == "back" and follows(REPLY_BEFORE, before) and REPLY_AFTER.match(after):
+            continue
         if part in ("hand", "foot") and follows(HAND_FOOT_BEFORE, before):
             continue
         if part == "neck" and (follows(BONE_BEFORE, before) or precedes(BONE_AFTER, after)):
@@ -166,6 +173,8 @@ def first_part(text: str) -> str | None:
 
 
 SIDE_BEFORE = re.compile(r"\b(left|right)$", re.IGNORECASE)
+# "left and right knee", "left/right knee": one body part word for both sides
+SHARED_SIDE = re.compile(rf"\b(left|right)(?:\s*[/&]\s*|\s+and\s+)(left|right)\s+({PART})(s|es)?\b", re.IGNORECASE)
 
 
 def all_parts(text: str) -> list[str]:
@@ -174,6 +183,7 @@ def all_parts(text: str) -> list[str]:
     text = " ".join(text.split())
     for part, spellings in SPELLED.items():
         text = re.sub(rf"\b({'|'.join(spellings)})\b", part, text, flags=re.IGNORECASE)
+    text = SHARED_SIDE.sub(r"\1 \3 and \2 \3", text)
     found = []
     for part, before in mentions(text):
         side = SIDE_BEFORE.search(before.rstrip()) if follows(SIDE_BEFORE, before) else None

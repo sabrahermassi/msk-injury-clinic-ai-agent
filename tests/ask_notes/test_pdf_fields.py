@@ -349,6 +349,13 @@ def test_a_list_keeps_the_lines_the_text_holds_and_drops_the_others() -> None:
     ("Head and neck pain.", "neck"),
     ("Pain in the back of the right knee.", "right knee"),
     ("Blood test results.", None),
+    ("Left and right knee osteoarthritis.", "left knee, right knee"),
+    ("Left/right knees are stiff.", "left knee, right knee"),
+    ("Right & left lumbar spine.", "right lower back, left lower back"),
+    ("We will report back.", None),
+    ("Left knee sprain. Please write back if it locks, or phone back within a week.", "left knee"),
+    ("The patient reports back pain.", "back"),
+    ("She reported back and leg pain.", "back"),
 ])
 def test_every_body_part_the_text_names_is_saved_in_the_words_notes_use(text: str, expected: str | None) -> None:
     assert check_document_fields(text, fields(body_part="right ankle")).body_part == expected  # the model's is not used

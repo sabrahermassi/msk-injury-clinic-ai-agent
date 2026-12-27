@@ -1,6 +1,7 @@
 """Find the chunks closest in meaning to a question, with the same field filters as Project 1."""
 
 import re
+from collections import Counter
 from datetime import date
 from typing import Any
 
@@ -50,6 +51,16 @@ class RetrievedChunk(BaseModel):
     def own_part(self) -> str | None:
         """The saved body part, if it can speak for this passage. A PDF's list is every part it mentions, only for finding it."""
         return None if self.body_part and "," in self.body_part else self.body_part
+
+    @property
+    def sided_parts(self) -> list[str]:
+        """The saved parts that can prove a side. In a list: each with a side the list gives that part no other of."""
+        listed = [part.strip() for part in (self.body_part or "").split(",") if part.strip()]
+        if len(listed) < 2:
+            return listed
+        sided = [(part, part.split(" ", 1)) for part in listed if part.startswith(("left ", "right "))]
+        counts = Counter(words[1] for _, words in sided)
+        return [part for part, words in sided if counts[words[1]] == 1]
 
 
 def like_pattern(text: str) -> str:

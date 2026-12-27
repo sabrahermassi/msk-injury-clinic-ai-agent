@@ -9,6 +9,7 @@ from app.ask_notes.agrees import other_side_only, unsupported
 from app.ask_notes.answer import (
     NOT_FOUND,
     REFUSAL,
+    about,
     answer_from_chunks,
     Quote,
     ask,
@@ -535,6 +536,22 @@ def test_an_answer_about_the_other_side_is_retried_then_refused(model: Prompts, 
     result = ask("How did I hurt my L hip?", "nomic-embed-text", user_id="test-user")
     assert result.refused and result.answer == REFUSAL
     assert "asks about the left hip" in model[1][-1]["content"]
+
+
+@pytest.mark.parametrize(("saved", "wrong"), [
+    ("left knee, calf", []),
+    ("left knee, right knee", ["left knee"]),
+    ("right knee, left calf", ["left knee"]),
+])
+def test_a_list_proves_a_side_only_where_it_gives_that_part_one(saved: str, wrong: list[str]) -> None:
+    ligament = chunk(1, "The ligament is torn.").model_copy(update={"body_part": saved})
+    assert unsupported("Your left knee ligament is torn.", proof([quote(1, ligament.text)], [ligament])) == wrong
+
+
+@pytest.mark.parametrize(("part", "stays"), [("knee", True), ("calf", False)])
+def test_a_passage_naming_no_part_counts_for_the_first_part_of_its_pdf(part: str, stays: bool) -> None:
+    plan = chunk(1, "Return in six weeks.").model_copy(update={"body_part": "left knee, calf"})
+    assert about(plan, [part]) is stays
 
 
 def test_the_saved_body_part_does_not_override_the_side_a_passage_names() -> None:
