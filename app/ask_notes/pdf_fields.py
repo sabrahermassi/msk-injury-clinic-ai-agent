@@ -255,7 +255,9 @@ def dates_in(text: str) -> set[date]:
 # What a diagnosis, a follow-up or a letter says about itself. A value is kept only when its own line, or the heading of its
 # section, carries the cue: "Elbow pain on the outer side" in an exercise sheet is a reason for the sheet, not a diagnosis.
 DIAGNOSIS_CUE = re.compile(r"diagnos|impression|assessment|opinion|conclusion|suspected|consistent with", re.IGNORECASE)
-FOLLOW_UP_CUE = re.compile(r"follow|review|return|reassess|appointment|book|recheck|next visit|come back", re.IGNORECASE)
+FOLLOW_UP_CUE = re.compile(
+    r"follow|review|return|reassess|appointment|book|recheck|next visit|come back|^(?:assessment (?:and |& )|[a-z]+ )?plan(?::|$)", re.IGNORECASE
+)
 LETTER_CUE = re.compile(r"\bletter\b|\bdear\b|sincerely|regards|faithfully", re.IGNORECASE)
 LAB_CUE = re.compile(r"laborator|\blab\b|results?", re.IGNORECASE)
 
@@ -292,7 +294,8 @@ def keep_lines(
     lines = [line.strip() for line in (sentences(value or "") if one_per_sentence else (value or "").split("\n"))]
     kept = [
         line for line in lines
-        if line and held_in_a_line(text, line) and not (no_names and names_a_person(line)) and (cue is None or has_cue(text, line, cue))
+        if any(mark.isalpha() for mark in line) and held_in_a_line(text, line)
+        and not (no_names and names_a_person(line)) and (cue is None or has_cue(text, line, cue))
     ]
     return "\n".join(dict.fromkeys(kept)) or None
 
@@ -323,16 +326,39 @@ def check_doc_type(text: str, kind: str | None) -> str | None:
 TITLE_AT_START = re.compile(r"(?:dr|mr|mrs|ms|miss|prof|professor)\b", re.IGNORECASE)
 ROLE_BEFORE = (
     r"(?:dr|mr|mrs|ms|miss|prof|professor|physician|doctor|surgeon|consultant|radiologist|physiotherapist|therapist|clinician|"
-    r"specialist|nurse|requested by|referred by|signed|sincerely|regards|faithfully)\b\.?[\s:,.-]*"
+    r"specialist|nurse|requested by|signed|sincerely|regards|faithfully)\b\.?[\s:,.-]*"
 )
+
+
+REFERRED_BY = re.compile(r"(?:referred by|referral from)[\s:]*(?:(?:dr|mr|mrs|ms|miss|prof|professor)\b\.?\s*)?$", re.IGNORECASE)
+
+
+def only_a_referrer(text: str, name: str) -> bool:
+    """Every place the text writes the name is right after "Referred by": who sent the patient, not who saw them."""
+    words = r"\W+".join(map(re.escape, re.findall(r"\w+", name)))  # "Dr Fiona Byrne" is the "Dr. Fiona Byrne" of the text
+    places = list(re.finditer(rf"\b{words}\b", text, re.IGNORECASE))
+    return bool(places) and all(REFERRED_BY.search(text[: place.start()]) for place in places)
 
 
 def is_a_clinician(text: str, name: str) -> bool:
     """The name starts with a title, or the text has a role word or label right before it ("Physiotherapist: Sam Okafor",
     "Yours sincerely, ..."). "thank you for seeing Alex Sample" is not a clinician, so that name cannot be the doctor."""
+    if only_a_referrer(text, name):
+        return False
     if TITLE_AT_START.match(name):
         return True
     return re.search(ROLE_BEFORE + r"\s+".join(re.escape(word) for word in name.split()), text, re.IGNORECASE) is not None
+
+
+def check_clinic(text: str, value: str | None) -> str | None:
+    """The clinic as the text writes it. The model often adds the address, which the PDF writes apart: then the name alone."""
+    if not value or held_in_a_line(text, value):
+        return value
+    name, *address = re.split("[,·\n]", value, maxsplit=1)
+    numbered = [any(mark.isdigit() for mark in part) for part in [name, *address]]
+    if numbered == [False, True] and held_in_a_line(text, name):  # a name before a street number, never a street alone
+        return name.strip()
+    return None
 
 
 def check_document_fields(text: str, fields: DocumentFields) -> DocumentFields:
@@ -344,7 +370,7 @@ def check_document_fields(text: str, fields: DocumentFields) -> DocumentFields:
     return fields.model_copy(update={
         "doc_date": fields.doc_date if chosen in dates_in(text) else None,
         "doctor": in_text(fields.doctor) if fields.doctor and is_a_clinician(text, fields.doctor) else None,
-        "clinic": in_text(fields.clinic),
+        "clinic": check_clinic(text, fields.clinic),
         "diagnosis": keep_lines(text, fields.diagnosis, DIAGNOSIS_CUE),
         "medications": keep_lines(text, fields.medications, no_names=False),
         "follow_ups": keep_lines(text, fields.follow_ups, FOLLOW_UP_CUE, one_per_sentence=True),

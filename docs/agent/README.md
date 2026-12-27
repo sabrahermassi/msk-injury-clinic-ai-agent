@@ -354,7 +354,8 @@ run on 2026-12-26 (`truth-2026-12-26T22-42-48.json`, not committed because of it
 
 - **139 of 300 answers passed** (47, 46 and 46 of 100 per run).
 - Two of the five emergency questions got no emergency message in any run. Their wordings are now on the emergency list,
-  checked by its tests (the golden set has not been run again).
+  checked by its tests. A second run on 2026-12-27 (`truth-2026-12-27T02-46-00.json`, not committed), with short sections
+  joined, also passed 139 of 300, and all 15 emergency answers passed.
 - The largest group of failures was answers refused although the PDFs hold them.
 - The run was made before the field check learned accented letters; no name in the story PDFs has one.
 

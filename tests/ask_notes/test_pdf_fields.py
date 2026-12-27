@@ -368,6 +368,45 @@ def test_a_letter_must_say_it_is_one_and_a_lab_result_must_have_results() -> Non
     assert check_document_fields("Orthopaedic consultation", fields(doc_type="lab_result")).doc_type is None
 
 
+@pytest.mark.parametrize("heading", ["Plan", "Treatment plan", "Plan:", "Assessment and Plan", "Assessment & plan"])
+def test_a_line_under_a_plan_heading_is_a_follow_up(heading: str) -> None:
+    text = f"{heading}\nNaproxen for seven days. Refer back to sports medicine."
+    kept = check_document_fields(text, fields(follow_ups="Refer back to sports medicine."))
+    assert kept.follow_ups == "Refer back to sports medicine."
+
+
+def test_the_number_of_a_numbered_list_is_not_a_line_of_its_own() -> None:
+    text = "Plan\n1. Nerve gliding daily."
+    assert check_document_fields(text, fields(follow_ups="1. Nerve gliding daily.")).follow_ups == "Nerve gliding daily."
+
+
+def test_the_word_plan_inside_a_sentence_is_not_a_cue() -> None:
+    text = "History\nNo explanation was found and the plan was unclear."
+    assert check_document_fields(text, fields(follow_ups="No explanation was found and the plan was unclear.")).follow_ups is None
+
+
+@pytest.mark.parametrize("name", ["Dr. Fiona Byrne", "Dr Fiona Byrne", "Fiona Byrne", "Dr. Fiona Byrne,"])
+def test_the_one_who_referred_is_not_the_doctor(name: str) -> None:
+    text = "Clinician: Sam Okafor\nReferred by Dr. Fiona Byrne for hip pain."
+    assert check_document_fields(text, fields(doctor=name)).doctor is None
+
+
+def test_a_referrer_who_also_signs_is_the_doctor() -> None:
+    text = "Referred by Dr. Fiona Byrne.\nSigned: Dr. Fiona Byrne"
+    assert check_document_fields(text, fields(doctor="Dr. Fiona Byrne")).doctor == "Dr. Fiona Byrne"
+
+
+@pytest.mark.parametrize("address", [", 9 Castlegate, Northbridge", " · 9 Castlegate"])
+def test_a_clinic_given_with_its_address_keeps_the_name(address: str) -> None:
+    text = "Castlegate Pain Clinic\nInterventional pain medicine · 9 Castlegate, Northbridge"
+    assert check_document_fields(text, fields(clinic=f"Castlegate Pain Clinic{address}")).clinic == "Castlegate Pain Clinic"
+
+
+def test_a_street_is_never_saved_as_the_clinic() -> None:
+    text = "5 Mill Lane\nNorthbridge"
+    assert check_document_fields(text, fields(clinic="5 Mill Lane, Unit 2")).clinic is None
+
+
 def test_a_report_has_no_cue_and_stays() -> None:
     assert check_document_fields("Orthopaedic consultation", fields(doc_type="report")).doc_type == "report"
     assert check_document_fields("Anything", fields()).doc_type is None  # and nothing is added
