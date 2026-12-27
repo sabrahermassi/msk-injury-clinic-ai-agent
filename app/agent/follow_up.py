@@ -26,7 +26,8 @@ SAY_AGAIN = re.compile(r"\b(?:say|repeat|explain|show)\b.{0,15}\b(?:it|that|them
 # One of these lost, added or swapped asks a different question
 TURNS = frozenset("not no never nor without before after since until during".split())
 EXTRA_CLAUSE = re.compile(r"\b(?:and|or|also)\b|;|,(?!\s*\d)|[.?!](?=\s+\w)", re.IGNORECASE)
-HOST = re.compile(r"(?!\d+\.\d+(?![\w.]))[\w-]+(?:\.[\w-]+)+")  # any dotted name or IP address, not a dose like 2.5
+DOTTED = re.compile(r"[\w.-]+")
+DECIMAL = re.compile(r"\d+\.\d+")
 NEW_WORDS = 2  # a rewrite may rephrase ("gave" for "give"), not bring a request of its own
 MAX_CHARS = 300
 SHORT_WORDS = 8  # a longer question usually names its own subject
@@ -51,6 +52,12 @@ def turns(text: str) -> set[str]:
     return {"not" if word.endswith("n't") or word == "cannot" else word for word in words} & TURNS
 
 
+def hosts(text: str) -> set[str]:
+    """Any dotted name or IP address, but not a dose like 2.5."""
+    words = (word.strip(".-") for word in DOTTED.findall(text.lower()))
+    return {word for word in words if "." in word and not DECIMAL.fullmatch(word)}
+
+
 def adds_too_much(rewritten: str, message: str, before: str) -> bool:
     """A second request, or more new words than rephrasing needs. It narrows what planted text can add, not to nothing."""
     known = content_stems(f"{before} {message}")
@@ -64,7 +71,7 @@ def keeps_to(rewritten: str, message: str, before: str) -> bool:
         "\n" not in rewritten
         and not ASKS_TO_WRITE.search(rewritten)
         and not passed_on_links(rewritten, message)  # a link from a note must not pass as one the user typed
-        and {h.lower() for h in HOST.findall(rewritten)} <= {h.lower() for h in HOST.findall(message)}
+        and hosts(rewritten) <= hosts(message)
         and content_stems(WHICH_ONE.sub("", message)) <= content_stems(rewritten)
         and turns(rewritten) == turns(message)
         # both halves of the advice refusal must see what the user asked: an added emergency word would switch it off
@@ -99,6 +106,5 @@ def unresolved(message: str, asked: str) -> bool:
     """True when the question still points at something unnamed: searching it would be a guess."""
     if ASKS_TO_WRITE.search(message) or SAY_AGAIN.search(message):
         return False
-    unnamed = content_stems(asked) <= content_stems(message) and bool(POINTS.search(asked))
     short = message.rstrip().endswith("?") and len(message.split()) <= SHORT_WORDS
-    return bool(WHICH_ONE.search(asked)) or (unnamed and short)
+    return bool(WHICH_ONE.search(asked)) or (short and bool(POINTS.search(asked)))

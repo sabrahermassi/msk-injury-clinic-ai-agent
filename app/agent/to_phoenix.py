@@ -94,12 +94,13 @@ def send_answers(outcomes: list[dict[str, Any]], name: str, exporter: SpanExport
     provider = project(name, exporter)
     tracer = provider.get_tracer(__name__)
     for outcome in outcomes:
-        steps = outcome["trace"]
+        steps = outcome.get("trace", [])  # older result files have no steps, or steps with no start time
         wrong = [] if outcome["true_ok"] else [f"wrong answer, expected: {outcome['true']}"]
         wrong += ["source not cited"] if outcome["source_ok"] is False else []
         wrong += [outcome["error"]] if outcome["error"] else []
-        start = int(steps[0]["start"] * SECOND) if steps else time.time_ns()
-        ended = max((int((s["start"] + s.get("seconds", 0)) * SECOND) for s in steps), default=start)
+        start = int(steps[0]["start"] * SECOND) if steps and "start" in steps[0] else time.time_ns()
+        untimed = start + int(sum(s.get("seconds", 0) for s in steps if s["depth"] == 0) * SECOND)
+        ended = max((int((s["start"] + s.get("seconds", 0)) * SECOND) for s in steps if "start" in s), default=untimed)
         title = f"#{outcome['number']} run {outcome['run']} {outcome['type']}"
         root = tracer.start_span(f"{'FAIL' if wrong else 'ok'} {title}", start_time=start)
         root.set_attribute("openinference.span.kind", "CHAIN")

@@ -119,6 +119,18 @@ def test_a_wrong_truth_answer_is_marked_with_what_was_expected() -> None:
     assert "ok #6 run 2 time" in spans
 
 
+def test_an_older_truth_file_is_still_sent() -> None:
+    exporter = InMemorySpanExporter()
+    untimed = {"step": "run_hybrid", "depth": 0, "in": [], "seconds": 2.0}
+    no_trace = outcome(run=2)
+    del no_trace["trace"]
+    to_phoenix.send_answers([outcome(trace=[untimed]), no_trace], "truth-1", exporter)
+    spans = {span.name: span for span in exporter.get_finished_spans()}
+    root = spans["FAIL #6 run 1 time"]
+    assert root.start_time and root.end_time == root.start_time + 2 * to_phoenix.SECOND
+    assert "FAIL #6 run 2 time" in spans
+
+
 @pytest.mark.usefixtures("any_folder")
 def test_follow_sends_each_new_answer_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     results = tmp_path / "truth-1.json"

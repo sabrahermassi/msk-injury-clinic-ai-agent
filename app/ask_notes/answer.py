@@ -196,25 +196,32 @@ LOOSE_MARKS = re.compile(r'[.,;:](?!\d)|[()\[\]"\u201c\u201d]')
 
 
 # Dropping one of these would change what is said: "Pain: no, swelling: yes" is not "no swelling"
-KEPT_MARKS = re.compile(r"(?:[.;:]|\b(?:no|not|none|yes),)$", re.IGNORECASE)
-
-
+ANSWER_WORDS = r"\b(?:no|not|none|yes|absent|present|negative|positive)"
+KEPT_MARKS = re.compile(rf"(?:[.;:]|{ANSWER_WORDS},)$", re.IGNORECASE)
 # Adding one after these changes it too: "No swelling present" is not "No, swelling present"
-ANSWER_MARKS = re.compile(r"\b(?:no|not|none|yes)[.;:,]$", re.IGNORECASE)
+ANSWER_MARKS = re.compile(rf"{ANSWER_WORDS}[.;:,]$", re.IGNORECASE)
+# "Tenderness: no (swelling present)": the bracket is all that keeps "no" off the swelling
+FENCED = re.compile(rf'{ANSWER_WORDS}[^\w]*?[()\[\]"\u201c\u201d]', re.IGNORECASE)
 WRAPPERS = re.compile(r'[()\[\]"\u201c\u201d\s]')
 
 
 def gaps(text: str, words: list[tuple[str, int, int]]) -> list[str]:
-    """Each word but the last with the marks after it, also a mark that stands alone, without brackets and spaces."""
-    return [WRAPPERS.sub("", text[start:following]) for (_, start, _), (_, following, _) in zip(words, words[1:])]
+    """Each word but the last up to the next one, with a mark that stands alone and the next word's opening bracket."""
+    return [text[start:following] + text[following:end].partition(word[:1])[0]
+            for (_, start, _), (word, following, end) in zip(words, words[1:])]
 
 
 def changes_a_break(said: list[str], kept: list[str]) -> bool:
     """True when the quote leaves out a mark that ends a statement or an answer in the passage, or adds one after yes or no."""
-    return any(
-        (KEPT_MARKS.search(theirs) and theirs[-1] != ours[-1]) or (ANSWER_MARKS.search(ours) and not ANSWER_MARKS.search(theirs))
-        for ours, theirs in zip(said, kept)
-    )
+    for ours, theirs in zip(said, kept):
+        if FENCED.search(theirs) and not FENCED.search(ours):
+            return True
+        ours, theirs = WRAPPERS.sub("", ours), WRAPPERS.sub("", theirs)
+        if KEPT_MARKS.search(theirs) and not ours.endswith(theirs[-1]):
+            return True
+        if ANSWER_MARKS.search(ours) and not ANSWER_MARKS.search(theirs):
+            return True
+    return False
 
 
 def plain_words(text: str) -> list[tuple[str, int, int]]:

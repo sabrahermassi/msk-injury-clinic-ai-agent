@@ -92,6 +92,7 @@ def test_a_failed_model_call_keeps_the_message(monkeypatch: pytest.MonkeyPatch) 
     ("Thanks, that was it", "Thanks, that was it", False),
     ("Save it as a note?", "Save it as a note?", False),
     ("Did it work?", "Did it work ?", True),
+    ("Did it work?", "Did it work properly?", True),
     ("Did they scan my right wrist?", "Did they scan my right wrist?", False),
     ("Can you say it again?", "Can you say it again?", False),
     ("When was my last one-hour physio session?", "When was my last one-hour physio session?", False),
