@@ -79,10 +79,11 @@ flowchart TB
   notes, or about your referral, discharge or clinic letter, code runs askNotes with the question at once; otherwise the model is asked once more, and a second
   empty reply stops the run. The steps say "empty reply, ran askNotes", "empty reply, asked again" or
   "empty reply again, stopped", and the log keeps how many tokens the model wrote (no text), to find why.
-- **Which one?**: the first message of a chat that names no injury, scan or visit ("Did it help?", "What did
-  the doctor say?") is asked back by code, with no model call and before the hybrid router. It must be a
-  question of 3 to 6 words, all from a fixed list (`UNNAMED_WORDS`), so a wording with any other word goes on
-  as before. Saved facts don't count as earlier messages. Later messages can lean on the chat, and your reply
+- **Which one?**: the first message of a chat that only points at something ("Did it help?", "When was
+  the injection?") is asked back by code, with no model call and before the hybrid router. It must be a question of
+  3 to 6 words, all from a fixed list (`UNNAMED_WORDS`), with "it", "that", "this" or "the" among them and
+  no MRI, X-ray or ultrasound. Any other question goes on as before ("What did the MRI show?", "What medication
+  do I take?"). Saved facts don't count as earlier messages. Later messages can lean on the chat, and your reply
   to "which one?" is always searched.
 - **Nothing listed**: searchNotes reads typed notes only. When it finds nothing and nothing else was looked
   up, code runs askNotes, which reads the PDFs too. A request for the list ("Show me my wrist notes") keeps

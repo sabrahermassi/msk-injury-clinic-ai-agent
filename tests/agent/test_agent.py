@@ -2144,7 +2144,8 @@ def test_an_empty_list_of_notes_is_the_answer_to_a_request_for_the_list(question
     assert asked == [] and result.answer == "I found no notes."
 
 
-@pytest.mark.parametrize("question", ["Did it help?", "When was the injection?", "What did the doctor say?", "How bad is it?"])
+@pytest.mark.parametrize("question", ["Did it help?", "When was the injection?", "What did the scan show?", "How bad is it?",
+                                      "What did the doctor say?"])
 def test_a_question_that_names_nothing_gets_our_question(question: str) -> None:
     result = which_one(question)
     assert result is not None and (result.answer, result.stop_reason) == (WHICH_ONE, "needs_clarification")
@@ -2152,7 +2153,8 @@ def test_a_question_that_names_nothing_gets_our_question(question: str) -> None:
 
 
 @pytest.mark.parametrize("question", ["When was the knee injection?", "What did Dr. Moreau say?", "What happened in 2021?",
-                                      "What did I say?", "Did my back hurt?"])
+                                      "What did I say?", "Did my back hurt?",
+                                      "What did the MRI show?", "What did the X-ray show?", "What medication do I take?", "When was my last appointment?"])
 def test_a_question_that_names_something_is_not_asked_back(question: str) -> None:
     assert which_one(question) is None
 

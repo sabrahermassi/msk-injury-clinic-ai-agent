@@ -936,6 +936,9 @@ UNNAMED_WORDS = frozenset(
     "find found take took any better worse".split()
 )
 UNNAMED_QUESTION_WORDS = range(3, 7)  # "How bad?" is too short to judge
+# "it" or "the scan" points at one of several. "my last appointment" and "the MRI" can be searched as they are
+POINTING_WORDS = frozenset({"it", "that", "this", "the"})
+NAMED_TESTS = frozenset({"mri", "xray", "ray", "ultrasound"})
 
 
 @logged
@@ -944,7 +947,8 @@ def which_one(question: str) -> AgentResult | None:
     where nothing earlier can say which. None: the question names something."""
     found = re.findall(r"[a-z0-9']+", question.translate(CURLY).lower())
     if (ABOUT_THIS_CHAT.search(question) or not question.rstrip().endswith("?") or len(found) not in UNNAMED_QUESTION_WORDS
-            or not UNNAMED_WORDS.issuperset(found)):
+            or not UNNAMED_WORDS.issuperset(found) or POINTING_WORDS.isdisjoint(found)
+            or not NAMED_TESTS.isdisjoint(found)):
         return None
     messages = [{"role": "system", "content": system_prompt()}, {"role": "user", "content": question},
                 {"role": "assistant", "content": WHICH_ONE}]
