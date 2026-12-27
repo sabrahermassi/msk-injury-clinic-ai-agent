@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from app.ask_notes.pdf_check import check_pdf
 from app.ask_notes.pdf_layout import Line, Table, column_gap
 
@@ -264,3 +266,26 @@ def test_a_table_without_borders_keeps_its_rows_when_its_cells_wrap() -> None:
     rows[0] = (rows[0][0], "Stopped after stomach upset in May")
     stream = title + "".join(text_at(57, 700 - 15 * n, a) + text_at(320, 700 - 15 * n, b) for n, (a, b) in enumerate(rows))
     assert order_of(check_pdf(pdf_with(stream)).layout)[1:] == [f"{a} {b}" for a, b in rows]
+
+
+@pytest.mark.parametrize(("gap_at", "right_heading"), [(320, True), (320, False), (250, True)])
+def test_column_headings_at_different_heights_are_not_read_as_a_page_header(gap_at: int, right_heading: bool) -> None:
+    left = ["Flexion: 130 degrees here", "Swelling: none at all now", "Warmth: none felt today", "Strength: full once again", "Gait: normal once again"]
+    right = ["Pain: three of ten today", "Bruising: fading slowly now", "Stairs: only with a rail", "Squat: to half depth only", "Sleep: no longer broken"]
+    stream = text_at(57, 730, "Left knee", "F2", size=9) + (text_at(gap_at, 718, "Right knee", "F2", size=9) if right_heading else "")
+    stream += "".join(text_at(57, 700 - 20 * n, a, size=9) + text_at(gap_at, 700 - 20 * n, b, size=9)
+                      for n, (a, b) in enumerate(zip(left, right, strict=True)))
+    headed = ["Right knee"] if right_heading else []
+    assert order_of(check_pdf(pdf_with(stream)).layout) == ["Left knee", *left, *headed, *right]
+
+
+def test_header_fields_above_a_left_aligned_title_stay_one_row() -> None:
+    fields = text_at(57, 750, "Patient: Alex Sample") + text_at(365, 750, "Date of birth: 14 May 1990")
+    title = text_at(57, 725, "Knee report", "F2")
+    assert columns_between(fields + title, "")[0] == "Patient: Alex Sample Date of birth: 14 May 1990"
+
+
+def test_header_fields_under_a_letterhead_stay_one_row() -> None:
+    letterhead = text_at(57, 770, "Meridian Physiotherapy", "F2") + text_at(57, 755, "5 Mill Lane", size=9)
+    fields = text_at(57, 735, "Patient: Alex Sample") + text_at(365, 735, "Date of birth: 14 May 1990")
+    assert "Patient: Alex Sample Date of birth: 14 May 1990" in columns_between(letterhead + fields, "")

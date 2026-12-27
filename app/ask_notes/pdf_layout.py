@@ -9,6 +9,8 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Any
 
+from app.ask_notes.sides import sides_written
+
 MARGIN = 0.07  # the top and bottom 7% of a page hold running headers, footers and page numbers
 MIN_GAP = 8.0  # points of empty space between two columns of text
 WORD_GAP = 0.15  # a space between two words is wider than this share of the font size
@@ -113,7 +115,8 @@ def crosses_middle(row: list[dict[str, Any]], width: float) -> bool:
 
 def header_fields(rows: list[list[dict[str, Any]]], width: float) -> list[list[dict[str, Any]]]:
     """The rows of two or more labelled fields above the column text, like a page header: they are read across. The column
-    text starts at the first other row with something on both sides. None when a row holds one label twice (left, right knee)."""
+    text starts at the first other row on one side of the middle that has two parts, follows a field row or names a side
+    (a column's heading, "Left knee"). A letterhead above the fields is neither. None when a row holds one label twice."""
     found = []
     for row in rows:
         labels = [label_of(run) for run in runs_of(row)]
@@ -121,7 +124,9 @@ def header_fields(rows: list[list[dict[str, Any]]], width: float) -> list[list[d
             if len(set(labels)) < len(labels):
                 return []
             found.append(row)
-        elif len(labels) > 1 and not crosses_middle(row, width):
+        elif None in labels and not crosses_middle(row, width) and (
+            len(labels) > 1 or found or sides_written(" ".join(text_of(run) for run in runs_of(row)))
+        ):
             break
     return found
 

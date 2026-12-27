@@ -526,3 +526,13 @@ def test_a_sentence_copied_from_under_a_joined_heading_is_not_advice() -> None:
     chunks = [small(0, 1, "Findings", "Mild swelling of the left knee."), small(1, 1, "Plan", "Avoid running for two weeks.")]
     [joined] = join_small_chunks(chunks)
     assert not gives_advice("Avoid running for two weeks.", joined.text)
+
+
+def test_a_left_and_a_right_section_are_not_joined() -> None:
+    chunks = [small(0, 1, "Left knee", "Mild swelling was seen."), small(1, 1, "Right knee", "Flexion was 85 degrees.")]
+    assert join_small_chunks(chunks) == chunks
+
+
+def test_a_section_naming_no_side_is_joined_to_one_that_does() -> None:
+    [joined] = join_small_chunks([small(0, 1, "L knee", "Mild swelling."), small(1, 1, "Plan", "Ice it.")])
+    assert joined.text == "Mild swelling.\n\nPlan\n\nIce it."

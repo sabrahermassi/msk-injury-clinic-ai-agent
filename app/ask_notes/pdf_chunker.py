@@ -25,6 +25,7 @@ from typing import Literal
 
 from app.ask_notes.chunker import sentence_spans
 from app.ask_notes.pdf_layout import Item, Line, Table
+from app.ask_notes.sides import sides_written
 from app.core.step_log import logged
 
 # Measured with nomic-embed-text (docs/redesign/pdf-ingestion-spec.md): 1600 characters (about 330 tokens) with no overlap tied
@@ -406,17 +407,24 @@ def _size(text: str) -> int:
     return len(text.strip().replace("\n\n", "\n"))
 
 
+def _other_sides(first: PdfChunk, second: PdfChunk) -> bool:
+    # The side checks read the whole quoted chunk, so a left and a right section in one would pass the wrong knee's value.
+    one, two = (sides_written(f"{chunk.section_title or ''}\n{chunk.text}") for chunk in (first, second))
+    return bool(one and two and one != two)
+
+
 @logged
 def join_small_chunks(chunks: list[PdfChunk], limit: int = JOINED_CHARS) -> list[PdfChunk]:
     """Neighbouring chunks of one page as one while they fit `limit`, each later heading kept above its own words.
 
-    Never across a page: a citation has one page number. The joined chunk keeps the first one's section title and kind.
+    Never across a page: a citation has one page number. Never two that name different sides. The joined chunk keeps the first one's section title and kind.
     """
     if any(chunk.parent_position is not None for chunk in chunks):
         return chunks  # "rows" table mode: its rows point at their table by position
     out: list[PdfChunk] = []
     for chunk in chunks:
-        if out and chunk.page == out[-1].page and _size(out[-1].text) + _size(_titled(chunk)) < limit:
+        fits = out and chunk.page == out[-1].page and _size(out[-1].text) + _size(_titled(chunk)) < limit
+        if fits and not _other_sides(out[-1], chunk):
             out[-1] = replace(out[-1], text=f"{out[-1].text}\n{_titled(chunk)}")
         else:
             out.append(replace(chunk, position=len(out)))

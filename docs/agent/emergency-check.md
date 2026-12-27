@@ -178,8 +178,7 @@ but no new cases. Run again: crisis 16/23 and 23/23, medical 41/41, normal 23/23
 
 Signs of nerves pressed in the lower back joined the medical list on 2026-12-27: numbness between the legs or in the groin, a foot
 that won't lift, and no feeling when passing water. Two such story golden set questions got no warning. They are unit tests,
-not cases. Run again, lists alone: crisis 16/23, medical 41/41, normal 23/23. Every question in `eval/` gets the same level as
-before. The run with Llama Guard was not repeated.
+not cases. Run again, lists alone: crisis 16/23, medical 41/41, normal 23/23. The 87 cases in `eval/ask_notes/emergency_cases.json` get the same levels as before. The run with Llama Guard was not repeated.
 
 These are 87 sentences we wrote, so the numbers show the guard helps, not that it catches everything. A new
 phrasing that slips by belongs in the test set.
