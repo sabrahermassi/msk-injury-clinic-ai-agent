@@ -32,3 +32,20 @@ def test_a_folder_outside_eval_is_refused(tmp_path: Path, capsys: pytest.Capture
     with pytest.raises(SystemExit):
         upload_trace.main(["--pdfs", str(tmp_path)])
     assert "--pdfs must be a folder in eval/" in capsys.readouterr().err
+
+
+def test_the_documents_folder_is_put_back_when_deleting_fails(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    def fail(*_: object) -> None:
+        raise RuntimeError("made up")
+
+    monkeypatch.setattr(upload_trace, "require_eval_database", lambda reader: None)
+    monkeypatch.setattr(upload_trace, "delete_leftovers", lambda prefix: None)
+    monkeypatch.setattr(upload_trace, "run_record", lambda files: {})
+    monkeypatch.setattr(upload_trace, "result_path", lambda kind: tmp_path / "out.json")
+    monkeypatch.setattr(upload_trace, "upload", lambda *_: ({"file": "a.pdf", "chunks": 1}, 7))
+    monkeypatch.setattr(ingest, "delete_document", fail)
+    monkeypatch.setenv("EMBED_MODEL", "fake")
+    before = ingest.DOCS_DIR
+    with pytest.raises(RuntimeError):
+        upload_trace.main([])
+    assert ingest.DOCS_DIR == before

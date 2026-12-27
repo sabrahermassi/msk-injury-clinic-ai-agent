@@ -8,7 +8,6 @@ It runs only on an _eval database, as the account you name. It changes nothing t
 
 import argparse
 import json
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -20,8 +19,8 @@ from app.agent.truth_run import (
     Seen,
     ask_agent,
     load_questions,
+    result_path,
     run_question,
-    watching,
 )
 from app.ask_notes import answer as ask_notes
 from app.ask_notes.ingest_document import list_documents
@@ -94,20 +93,20 @@ def main(argv: list[str] | None = None) -> None:
     titles = {document.id: document.title for document in list_documents(user_id)}
     saved = saved_passages(user_id)
     failed = failed_numbers(results, args.questions)
-    path = RESULTS_DIR / f"trace-{datetime.now(UTC):%Y-%m-%dT%H-%M-%S}.json"
+    path = result_path("trace")
     traces: list[dict[str, Any]] = []
     for number, question in enumerate(load_questions(args.questions), 1):
         if number not in failed:
             continue
-        seen, tools = Seen(), list[str]()
+        tools = list[str]()
 
         def ask(text: str, conversation: Any, who: str) -> Any:
             result, shown = ask_agent(text, conversation, who)
             tools.extend(step.tool for step in result.steps)
             return result, shown
 
-        with watching(seen):
-            outcome = run_question(number, 1, question, user_id, titles, ask)
+        outcome = run_question(number, 1, question, user_id, titles, ask)
+        seen = outcome.seen
         box = first_bad_box(question, tools, seen, saved, outcome.true_ok)
         traces.append({"number": number, "question": outcome.question, "true": question.true, "answer": outcome.answer,
                        "box": box, "tools": tools, **seen.model_dump()})

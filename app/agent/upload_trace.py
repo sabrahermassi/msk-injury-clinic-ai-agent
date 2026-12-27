@@ -9,15 +9,15 @@ import argparse
 import json
 import os
 import tempfile
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app.agent.truth_run import RESULTS_DIR
+from app.agent.truth_run import result_path
 from app.ask_notes import ingest_document as ingest
 from app.ask_notes.evaluation.pdf_search import delete_leftovers
 from app.core.database_guard import require_eval_database
 from app.core.env import require_env
+from app.core.eval_path import in_eval
 from app.core.run_record import run_record
 from app.core.step_trace import UPLOAD_STEPS, as_text, recording
 
@@ -48,25 +48,29 @@ def main(argv: list[str] | None = None) -> None:
     user_id = f"trace-upload-{os.getpid()}"  # synthetic, one per run: a run deletes only its own documents
     delete_leftovers("trace-upload")
     paths = sorted(args.pdfs.glob("*.pdf"))
+    for path in paths:
+        in_eval(path)  # a linked file can point outside eval/
     setup = run_record(paths)
-    out = RESULTS_DIR / f"upload-trace-{datetime.now(UTC):%Y-%m-%dT%H-%M-%S}.json"
+    out = result_path("upload-trace")
     uploads: list[dict[str, Any]] = []
     saved: list[int] = []
     original_dir = ingest.DOCS_DIR
     with tempfile.TemporaryDirectory() as folder:
         ingest.DOCS_DIR = Path(folder)  # never data/docs: deleting here could remove a file the journal also has
         try:
-            for path in paths:
-                record, document_id = upload(path, embed_model, user_id)
-                if document_id is not None:
-                    saved.append(document_id)
-                uploads.append(record)
-                out.write_text(json.dumps({"setup": setup, "uploads": uploads}, indent=2, ensure_ascii=False) + "\n",
-                               encoding="utf-8")
-                print(f"{path.name}: {record.get('error') or f'{record['chunks']} chunks'}", flush=True)
+            try:
+                for path in paths:
+                    record, document_id = upload(path, embed_model, user_id)
+                    if document_id is not None:
+                        saved.append(document_id)
+                    uploads.append(record)
+                    out.write_text(json.dumps({"setup": setup, "uploads": uploads}, indent=2, ensure_ascii=False) + "\n",
+                                   encoding="utf-8")
+                    print(f"{path.name}: {record.get('error') or f'{record['chunks']} chunks'}", flush=True)
+            finally:
+                for document_id in saved:
+                    ingest.delete_document(document_id, user_id)
         finally:
-            for document_id in saved:
-                ingest.delete_document(document_id, user_id)
             ingest.DOCS_DIR = original_dir
     failed = [u for u in uploads if "error" in u]
     for u in failed:

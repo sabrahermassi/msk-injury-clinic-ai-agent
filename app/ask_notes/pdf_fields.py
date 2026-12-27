@@ -114,7 +114,8 @@ def name_in(captured: str) -> str:
     """The captured words up to the first lower-case one. An alphabet without capitals keeps them all."""
     end = 0
     for word in re.finditer(WORD, captured):
-        if word[0][0].islower() or len(word[0]) < 2:
+        # a lone Latin letter is an initial; in an alphabet without capitals one character can be a whole name, as in "李 明"
+        if word[0][0].islower() or (len(word[0]) < 2 and word[0][0].isupper()):
             break
         end = word.end()
     return captured[:end]
@@ -185,10 +186,21 @@ def extract_fields(text: str, model: str | None = None) -> DocumentFields:
 SKIPPED = re.compile(r"(?<![0-9])[\W_]|[\W_](?![0-9])")
 
 
+def folded(text: str) -> str:
+    """Lower case, with each accented letter as one character where Unicode has one: the two ways of writing "é" are the same."""
+    return unicodedata.normalize("NFC", text).lower()
+
+
+def kept_places(lower: str) -> list[int]:
+    """Where the characters that squash keeps stand. An accent mark or vowel sign belongs to its word, so it stays."""
+    return [i for i, character in enumerate(lower) if in_a_word(character) or not SKIPPED.match(lower, i)]
+
+
 def squash(text: str) -> str:
-    """Lower case, with only letters and digits: "Dr. Nora  Halloway" and "dr nora halloway" are the same. A mark between two
-    digits stays, because it is part of the number: "2.5 mg" and "25 mg", or "6/10" and "610", are different."""
-    return SKIPPED.sub("", text.lower())
+    """Lower case, with only letters, their marks and digits: "Dr. Nora  Halloway" and "dr nora halloway" are the same. A mark
+    between two digits stays, because it is part of the number: "2.5 mg" and "25 mg", or "6/10" and "610", are different."""
+    lower = folded(text)
+    return "".join(lower[i] for i in kept_places(lower))
 
 
 def inside_a_word(line: str, place: int) -> bool:
@@ -204,9 +216,9 @@ def in_a_word(character: str) -> bool:
 def holds(line: str, wanted: str) -> bool:
     """The squashed value is in the line, and a number in it is not cut out of a longer one: "5 mg daily" is not in
     "Prednisolone 2.5 mg daily" or "Prednisolone 25 mg daily". Spaces are gone after squash, so only digits can be checked."""
-    lower = line.lower()
-    squashed = squash(line)
-    at = [i for i in range(len(lower)) if not SKIPPED.match(lower, i)]  # where each squashed character stands in the line
+    lower = folded(line)
+    at = kept_places(lower)  # where each squashed character stands in the line
+    squashed = "".join(lower[i] for i in at)
     start = squashed.find(wanted)
     while start != -1:
         end = start + len(wanted)

@@ -219,7 +219,7 @@ def run_question(number: int, run: int, question: Question, user_id: str, titles
         return result, shown
 
     try:
-        with watching(seen), recording(QUESTION_STEPS, steps):
+        with recording(QUESTION_STEPS, steps), watching(seen):  # this order, or check_question is left out of the trace
             result, shown = asking(question.q)
             if question.then:
                 first, first_shown = result, shown
@@ -259,9 +259,17 @@ def save(path: Path, setup: dict[str, Any], outcomes: list[Outcome]) -> None:
     partial.replace(path)
 
 
+def result_path(kind: str) -> Path:
+    """A new file in the results folder. Down to the microsecond, so runs started together do not share one."""
+    return RESULTS_DIR / f"{kind}-{datetime.now(UTC):%Y-%m-%dT%H-%M-%S-%f}.json"
+
+
 def pdfs_for(questions: Path) -> list[Path]:
     """The PDFs a question file is about: another set keeps its own next to it."""
-    return PDFS if questions == QUESTIONS else sorted(questions.parent.glob("*.pdf"))
+    paths = PDFS if questions == QUESTIONS else sorted(questions.parent.glob("*.pdf"))
+    for path in paths:
+        in_eval(path)  # a linked file can point outside eval/
+    return paths
 
 
 def missing_documents(questions: list[Question], titles: dict[int, str]) -> list[str]:
@@ -295,14 +303,13 @@ def main(argv: list[str] | None = None, ask: AskFn = ask_agent) -> None:
         return
     setup = run_record([args.questions])  # before the first question: what the run starts with
     titles = {d.id: d.title for d in list_documents(user_id)}
-    questions = load_questions(args.questions)
-    if missing := missing_documents(questions, titles):
+    questions = [(number, question) for number, question in enumerate(load_questions(args.questions), 1)
+                 if args.only in (None, question.type)]
+    if missing := missing_documents([question for _, question in questions], titles):
         parser.error(f"the account lacks {len(missing)} documents, such as {missing[0]}: run --load with the same --questions")
     outcomes: list[Outcome] = []
-    path = RESULTS_DIR / f"truth-{datetime.now(UTC):%Y-%m-%dT%H-%M-%S}.json"
-    for number, question in enumerate(questions, 1):
-        if args.only not in (None, question.type):
-            continue
+    path = result_path("truth")
+    for number, question in questions:
         for run in range(1, args.runs + 1):
             outcomes.append(run_question(number, run, question, user_id, titles, ask))
             save(path, setup, outcomes)  # after each answer: a stopped run keeps what it has
