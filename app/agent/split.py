@@ -5,7 +5,7 @@ import re
 
 from pydantic import BaseModel, Field
 
-from app.agent.follow_up import MAX_CHARS, keeps_to
+from app.agent.follow_up import LEANS, MAX_CHARS, POINTS, WHICH_ONE, keeps_to
 from app.core.llm import chat
 from app.core.step_log import logged
 
@@ -17,6 +17,12 @@ STARTS_ASKING = re.compile(rf"^\W*{ASKS}", re.IGNORECASE)
 SECOND = re.compile(rf",?\s+and\s+(?={ASKS})", re.IGNORECASE)
 MIN_WORDS = 4
 LATER = re.compile(r"\blater\b", re.IGNORECASE)
+# one question about two things: searched apart, the difference itself is never answered
+COMPARES = re.compile(r"\b(?:differ\w*|compar\w*|between|versus|vs)\b", re.IGNORECASE)
+LISTS = re.compile(r"^\W*(?:which|what)(?: of my)? (?:entry|entries|notes?|records?)\b", re.IGNORECASE)
+POINTS_BACK = re.compile(r"\b(?:later|after|afterwards|next|following|same)\b", re.IGNORECASE)
+DATES = re.compile(r"\d+|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b",
+                   re.IGNORECASE)
 SYSTEM = """You get one message that holds two questions. Write each as a question that makes sense on its own.
 Where the second one leans on the first ("it", "later", "the next month"), name what it means, using the words of the message.
 Keep every other word. Do not answer. Do not add facts.
@@ -36,7 +42,24 @@ def halves(question: str) -> list[str]:
     """The two questions as typed, or nothing when this is not clearly two."""
     pieces = SECOND.split(question.strip())
     two = len(pieces) == 2 and all(len(piece.split()) >= MIN_WORDS for piece in pieces)
-    return pieces if two and STARTS_ASKING.search(question) else []
+    clear = two and STARTS_ASKING.search(question) and not COMPARES.search(question)
+    return pieces if clear and not any(LISTS.search(piece) for piece in pieces) else []
+
+
+def dates(text: str) -> set[str]:
+    return set(DATES.findall(text.lower()))
+
+
+def borrows_a_date(full: list[str], typed: list[str]) -> bool:
+    """True when a part got the other half's date: the search would then look in the wrong month.
+    Only a second half that points back ("it", "later") may take one from the first."""
+    second_may = typed[0] if LEANS.search(typed[1]) or POINTS_BACK.search(typed[1]) else ""
+    return not (dates(full[0]) <= dates(typed[0]) and dates(full[1]) <= dates(f"{second_may} {typed[1]}"))
+
+
+def still_points(part: str) -> bool:
+    """An "it" left in a part is searched as it is, and can be answered about another treatment."""
+    return bool(POINTS.search(part) or WHICH_ONE.search(part))
 
 
 @logged
@@ -55,4 +78,4 @@ def split_question(question: str) -> list[str]:
     # "later" may become "after <the first thing>", which the follow-up check would otherwise read as a new limit
     kept = all(keeps_to(part, half, question) or keeps_to(part, LATER.sub("after", half), question)
                for part, half in zip(full, typed, strict=True))
-    return full if kept else []
+    return full if kept and not borrows_a_date(full, typed) and not any(map(still_points, full)) else []

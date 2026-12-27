@@ -1237,7 +1237,11 @@ def two_questions(monkeypatch: pytest.MonkeyPatch, replies: dict[str, str], note
 
     def hybrid(question: str, router: object, registry: object, **options: object) -> HybridResult:
         asked.append(question)
-        result = AgentResult(answer=replies.get(question, "Whole answer."), stop_reason="answered", model_calls=0)
+        text = replies.get(question, "Whole answer.")
+        refused = text in (NOT_FOUND, REFUSAL, ADVICE_IN_ANSWER, OUT_OF_SCOPE)
+        raw = f"{tools.NOT_ANSWERED}{text}" if refused else f"Answer: {text}"
+        step = ToolStep("askNotes", {"question": question}, raw, "ran", 0.0)
+        result = AgentResult(answer=text, stop_reason="answered", model_calls=0, steps=[step])
         return HybridResult(result, Decision("askNotes", "test"), notes=notes or [])
 
     monkeypatch.setenv("AGENT_ROUTER", "hybrid")
@@ -1251,11 +1255,19 @@ WHOLE = "What did the study show, and what did the epidural do?"
 STUDY, EPIDURAL = "What did the study show?", "What did the epidural do?"
 
 
-@pytest.mark.parametrize("missed", [REFUSAL, NOT_FOUND])
+@pytest.mark.parametrize("missed", [REFUSAL, NOT_FOUND, ADVICE_IN_ANSWER, OUT_OF_SCOPE])
 def test_two_questions_in_one_are_answered_apart_and_joined(monkeypatch: pytest.MonkeyPatch, missed: str) -> None:
     asked, answer = two_questions(monkeypatch, {STUDY: "It was normal.", EPIDURAL: missed})
     assert asked == [STUDY, EPIDURAL]
     assert answer == f'It was normal.\n\nAbout "what did the epidural do": {missed}'
+
+
+def test_a_joined_answer_counts_the_model_calls_of_its_parts(monkeypatch: pytest.MonkeyPatch) -> None:
+    result = AgentResult(answer="Yes.", stop_reason="answered", model_calls=2,
+                         steps=[ToolStep("askNotes", {}, "Answer: Yes.", "ran", 0.0)])
+    monkeypatch.setattr(agent_router, "run_hybrid", lambda *args, **options: HybridResult(result, Decision("askNotes", "test")))
+    joined = agent_router.answer_parts([STUDY, EPIDURAL], [STUDY, EPIDURAL], cast(Any, None), [], lambda event: None)
+    assert joined is not None and joined[0].model_calls == 4
 
 
 def test_when_neither_part_is_answered_the_whole_question_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:

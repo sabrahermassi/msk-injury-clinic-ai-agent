@@ -60,3 +60,30 @@ def test_after_is_not_added_without_later(monkeypatch: pytest.MonkeyPatch) -> No
     question = "What did the nerve study show, and what did the epidural do?"
     model_says(monkeypatch, "What did the nerve study show?", "What did the epidural do after the nerve study?")
     assert split_question(question) == []
+
+
+@pytest.mark.parametrize("question", [
+    "Which entries talk about my wrist, and which entries talk about my knee?",
+    "What is the difference between what the physio said and what the doctor said?",
+])
+def test_lists_and_comparisons_are_not_split(question: str) -> None:
+    assert halves(question) == []
+
+
+def test_a_date_is_not_copied_to_the_other_part(monkeypatch: pytest.MonkeyPatch) -> None:
+    question = "What did the MRI show, and what did the epidural in March 2024 do?"
+    model_says(monkeypatch, "What did the MRI in March 2024 show?", "What did the epidural in March 2024 do?")
+    assert split_question(question) == []
+
+
+def test_a_part_that_points_back_may_take_the_first_parts_date(monkeypatch: pytest.MonkeyPatch) -> None:
+    question = "What did the March 2024 scan show, and what did the epidural later do?"
+    parts = ["What did the March 2024 scan show?", "What did the epidural do after the March 2024 scan?"]
+    model_says(monkeypatch, *parts)
+    assert split_question(question) == parts
+
+
+def test_a_part_that_still_says_it_keeps_the_question_whole(monkeypatch: pytest.MonkeyPatch) -> None:
+    question = "What did the knee injection do, and how long did it help?"
+    model_says(monkeypatch, "What did the knee injection do?", "How long did it help?")
+    assert split_question(question) == []

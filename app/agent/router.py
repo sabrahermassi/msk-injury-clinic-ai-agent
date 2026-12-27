@@ -60,7 +60,7 @@ from app.agent.hybrid import goes_to_notes, run_hybrid
 from app.agent.split import halves, split_question
 from app.agent.memory import CANCELLED, NOTES_UNSEARCHED, for_memory
 from app.agent.proposals import Card
-from app.agent.tools import ToolRegistry, collecting_citations, default_registry, keep_citations, reporting_reads
+from app.agent.tools import NOT_ANSWERED, ToolRegistry, collecting_citations, default_registry, keep_citations, reporting_reads
 from app.agent.writes import confirm_write
 from app.ask_notes.answer import NOT_FOUND, REFUSAL, Citation
 from app.ask_notes.input_check import (
@@ -285,7 +285,7 @@ def answer_parts(parts: list[str], typed: list[str], registry: ToolRegistry, his
     None when a part needs the agent or none is answered: the whole question then runs as usual."""
     if not all(goes_to_notes(part) for part in parts):
         return None
-    answers, memories, steps, cited, answered = [], [], [], [], False
+    answers, memories, steps, cited, answered, model_calls = [], [], [], [], False, 0
     for part, half in zip(parts, typed, strict=True):
         with collecting_citations() as found:
             routed = run_hybrid(part, None, registry, history=history, on_event=emit, stream=llm.chat_with_tools_stream,
@@ -294,7 +294,7 @@ def answer_parts(parts: list[str], typed: list[str], registry: ToolRegistry, his
         if not routed.direct:  # askNotes failed and the agent took over: its card or question can't be joined
             return None
         text = routed.result.answer
-        if text in (NOT_FOUND, REFUSAL):
+        if routed.result.steps[0].result.startswith(NOT_ANSWERED):  # every refusal, not only "not found"
             text = f'About "{half.rstrip("?")}": {text}'
         else:
             text, answered = with_note_dates(part, text, found), True
@@ -302,10 +302,12 @@ def answer_parts(parts: list[str], typed: list[str], registry: ToolRegistry, his
         memories.append(routed.remembered())
         steps += routed.result.steps
         cited += found
+        model_calls += routed.result.model_calls
     if not answered:
         return None
     keep_citations(cited)
-    joined = AgentResult(answer="\n\n".join(answers), stop_reason="answered", model_calls=1, steps=steps, as_shown=True)
+    joined = AgentResult(answer="\n\n".join(answers), stop_reason="answered", model_calls=model_calls, steps=steps,
+                         as_shown=True)
     return joined, "\n\n".join(memories)
 
 

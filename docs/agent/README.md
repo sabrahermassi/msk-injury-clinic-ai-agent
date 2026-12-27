@@ -75,8 +75,9 @@ flowchart TB
 - **Two questions in one** (only with `AGENT_ROUTER=hybrid`): when "and" is followed by a question word ("What did X say,
   and what did Y show?"), the model writes each part as a full question and each is searched and checked on its own. Code
   joins the two answers and names a part it found nothing for. A "later" may be rewritten as "after" the first thing. The
-  whole question runs as usual if a rewrite drops a word or adds a number or a link, if a part needs the agent (a count, a
-  sum, a write), if askNotes fails, or if neither part is answered. Lists are not split.
+  whole question runs as usual if a rewrite drops a word or adds a number or a link, moves a date to the other part or
+  leaves an "it" in one, if a part needs the agent (a count, a sum, a write), if askNotes fails, or if neither part is
+  answered. Lists and comparisons ("difference", "between") are not split.
 - **Router** (only with `AGENT_ROUTER=hybrid`; the default sends every question to the model): code rules first (a write, arithmetic, counting, several requests, a follow-up go to the
   model), then the question's embedding is compared with labeled examples. Only a clear search or ask
   question skips the model (**Search or ask**: searchNotes or askNotes, run directly). Anything unsure goes to the model.
