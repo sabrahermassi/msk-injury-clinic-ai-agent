@@ -22,3 +22,8 @@ def test_a_name_that_matches_two_uploads_is_refused() -> None:
     assert show_trace.chosen(data, "2022", 1) == {"file": "2022-mri.pdf"}
     with pytest.raises(ValueError):
         show_trace.chosen(data, "mri", 1)
+
+
+def test_a_golden_run_question_is_found_by_its_id() -> None:
+    data = {"cases": [{"id": "lookup-1", "trace": [STEP]}, {"id": "lookup-10", "trace": []}]}
+    assert show_trace.chosen(data, "lookup-1", 1)["trace"] == [STEP]

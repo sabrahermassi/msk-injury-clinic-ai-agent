@@ -347,13 +347,14 @@ def run_hybrid(
     question: str,
     router: Router | None,
     registry: ToolRegistry,
-    agent: Callable[..., AgentResult] = run_agent,
+    agent: Callable[..., AgentResult] | None = None,
     *,
     on_event: EventFn | None = None,
     tool_timeout: float = TOOL_TIMEOUT_SECONDS,
     **agent_options: Any,
 ) -> HybridResult:
     """Answer directly when the router is sure, otherwise run the agent exactly as before. No router: the default one."""
+    agent = agent or run_agent  # looked up here, not in the signature, so the step recorder sees it
     emit = on_event or (lambda event: None)
     replied = code_reply(question)  # about the agent itself, or a statement: code answers, before the router
     if replied is not None:

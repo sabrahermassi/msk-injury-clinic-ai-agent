@@ -118,7 +118,7 @@ def recording(targets: tuple[str, ...], into: list[dict[str, Any]]) -> Iterator[
         def call(*args: Any, **kwargs: Any) -> Any:
             nonlocal depth
             given = [safely(short, a) for a in args] + [f"{k}={safely(short, v)!r}" for k, v in kwargs.items() if not callable(v)]
-            record: dict[str, Any] = {"step": name, "depth": depth, "in": given}
+            record: dict[str, Any] = {"step": name, "depth": depth, "in": given, "start": time.time()}
             into.append(record)
             started = time.perf_counter()
 
