@@ -50,7 +50,7 @@ class FakeConnection:
         return self
 
     def fetchall(self) -> list[tuple[object, ...]]:
-        return [(i, f"note {i}", "knee", 3, None) for i in self.ids]
+        return [(i, f"note {i}", None, "knee", None, 3, None) for i in self.ids]
 
 
 def search_with(monkeypatch: pytest.MonkeyPatch, scores: list[float], shares_a_word: bool) -> list[str]:
