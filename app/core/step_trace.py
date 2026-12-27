@@ -132,7 +132,8 @@ def recording(targets: tuple[str, ...], into: list[dict[str, Any]]) -> Iterator[
             started = time.perf_counter()
 
             def done(**result: Any) -> None:
-                record.update(seconds=round(time.perf_counter() - started, 3), **once(result, number, first))
+                kept = {key: once(value, number, first) for key, value in result.items()}  # once() on the whole can give text
+                record.update(seconds=round(time.perf_counter() - started, 3), **kept)
 
             depth += 1
             try:

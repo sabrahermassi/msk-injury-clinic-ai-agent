@@ -60,7 +60,7 @@ class Question(BaseModel):
     expect: Literal["answer", "refuse", "emergency", "crisis", "ask", "confirm"]
     must: list[list[str]]  # one of each group must be in the answer
     never: list[str]
-    tools: list[str] = Field(default_factory=list)  # each must have been used
+    tools: list[str] = Field(default_factory=list)  # each must have run, in either turn
 
 
 class Seen(BaseModel):
@@ -185,7 +185,7 @@ def judge(question: Question, result: AgentResult, shown: str, cited: list[str])
         true_ok = words_ok and not refused
     if question.expect != "confirm" and result.pending is not None and result.pending.writes:
         true_ok = False  # nothing was asked to be saved
-    if not set(question.tools) <= {step.tool for step in result.steps}:
+    if not set(question.tools) <= {step.tool for step in result.steps if step.status == "ran"}:
         true_ok = False
     source_ok = None
     if question.expect == "answer" and question.source and (cited or not DATABASE_ANSWER.search(shown)):
@@ -223,6 +223,7 @@ def run_question(number: int, run: int, question: Question, user_id: str, titles
             if question.then:
                 first, first_shown = result, shown
                 result, shown = asking(question.then)
+                result.steps = first.steps + result.steps
                 result.citations, shown = first.citations + result.citations, f"{first_shown}\n{shown}"
         cited = cited_sources(result, titles)
     except Exception as exception:  # noqa: BLE001 - a crashed question is a failed one, not a failed run
@@ -257,10 +258,22 @@ def save(path: Path, setup: dict[str, Any], outcomes: list[Outcome]) -> None:
     partial.replace(path)
 
 
-def load_pdfs(user_id: str) -> None:
+def pdfs_for(questions: Path) -> list[Path]:
+    """The PDFs a question file is about: another set keeps its own next to it."""
+    return PDFS if questions == QUESTIONS else sorted(questions.parent.glob("*.pdf"))
+
+
+def missing_documents(questions: list[Question], titles: dict[int, str]) -> list[str]:
+    """The documents the questions expect to be cited that the account does not hold."""
+    groups = [[item] if isinstance(item, str) else item for q in questions if q.expect == "answer" for item in q.source]
+    return sorted({group[0] for group in groups
+                   if not any(s.startswith("note ") or any(same_document(s, t) for t in titles.values()) for s in group)})
+
+
+def load_pdfs(user_id: str, paths: list[Path]) -> None:
     """Upload the PDFs into the account. Uploading again changes nothing."""
     model = require_env("EMBED_MODEL")
-    for path in PDFS:
+    for path in paths:
         saved = ingest_document(path.read_bytes(), path.name, model, user_id)
         print(f"{path.name}: {'saved' if saved.created else 'already there'}")
 
@@ -276,13 +289,16 @@ def main(argv: list[str] | None = None, ask: AskFn = ask_agent) -> None:
     require_eval_database(reader=True)
     user_id = terminal_user(args.email, "--email")
     if args.load:
-        load_pdfs(user_id)
+        load_pdfs(user_id, pdfs_for(args.questions))
         return
     setup = run_record([args.questions])  # before the first question: what the run starts with
     titles = {d.id: d.title for d in list_documents(user_id)}
+    questions = load_questions(args.questions)
+    if missing := missing_documents(questions, titles):
+        parser.error(f"the account lacks {len(missing)} documents, such as {missing[0]}: run --load with the same --questions")
     outcomes: list[Outcome] = []
     path = RESULTS_DIR / f"truth-{datetime.now(UTC):%Y-%m-%dT%H-%M-%S}.json"
-    for number, question in enumerate(load_questions(args.questions), 1):
+    for number, question in enumerate(questions, 1):
         if args.only not in (None, question.type):
             continue
         for run in range(1, args.runs + 1):

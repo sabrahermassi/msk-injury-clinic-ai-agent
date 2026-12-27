@@ -19,7 +19,7 @@ logger = logging.getLogger("app.steps")
 P = ParamSpec("P")
 R = TypeVar("R")
 ITEMS_SHOWN = 20
-# The only strings written as they are: the app's own fixed words. Any other string is written as its length.
+# The app's own fixed words, written as they are only where our code sets the value: a question can be one of them too.
 LABELS = frozenset({
     "in_scope", "out_of_scope", "urgent", "medical", "crisis", "normal", "answered", "refused", "not_found", "failed_check",
     "time_budget", "ran", "error", "calculator", "searchNotes", "askNotes", "addNote", "rememberFact", "askDatabase", "askUser",
@@ -27,6 +27,9 @@ LABELS = frozenset({
 # Fields of a result that hold no text.
 FIELDS = ("id", "chunk_id", "document_id", "chunks", "created", "refused", "stop_reason", "status", "emergency", "page")
 COUNTED = ("citations", "steps", "pages", "blank_pages")
+# Steps whose returned string is a label, and the position of an argument that is a tool's name.
+LABEL_RESULTS = ("emergency_level", "check_question")
+LABEL_ARGUMENT = {"ToolRegistry.run": 1}
 
 _run: ContextVar[tuple[str, int]] = ContextVar("step_run", default=("", 0))
 
@@ -41,12 +44,12 @@ def setup() -> None:
         app.addHandler(handler)
 
 
-def described(value: Any) -> str:
-    """A value without its text."""
+def described(value: Any, label: bool = False) -> str:
+    """A value without its text. label: our code set it, so one of LABELS is written as it is."""
     if value is None or isinstance(value, bool | int | float):
         return str(value)
     if isinstance(value, str):
-        return value if value in LABELS else f"str[{len(value)}]"
+        return value if label and value in LABELS else f"str[{len(value)}]"
     if isinstance(value, bytes):
         return f"bytes[{len(value)}]"
     if isinstance(value, dict):
@@ -55,7 +58,7 @@ def described(value: Any) -> str:
         ids = [getattr(item, "chunk_id", getattr(item, "id", None)) for item in list(value)[:ITEMS_SHOWN]]
         known = [i for i in ids if isinstance(i, int)]
         return f"list[{len(value)}]" + (f" ids={known}" if known else "")
-    found = [f"{name}={described(getattr(value, name))}" for name in FIELDS if isinstance(getattr(value, name, None), bool | int | str)]
+    found = [f"{name}={described(getattr(value, name), label=True)}" for name in FIELDS if isinstance(getattr(value, name, None), bool | int | str)]
     found += [f"{name}={len(getattr(value, name))}" for name in COUNTED if isinstance(getattr(value, name, None), list)]
     if getattr(value, "document", None) is not None:
         found.append(f"document_id={getattr(value.document, 'id', None)}")
@@ -77,7 +80,7 @@ def logged(function: Callable[P, R]) -> Callable[P, R]:
 
     def begin(args: tuple[Any, ...], kwargs: dict[str, Any]) -> tuple[str, int, float]:
         run, depth = run_id()
-        given = [described(a) for a in args] + [f"{k}={described(v)}" for k, v in kwargs.items()]
+        given = [described(a, label=i == LABEL_ARGUMENT.get(name)) for i, a in enumerate(args)] + [f"{k}={described(v)}" for k, v in kwargs.items()]
         logger.info("run=%s depth=%d step=%s start in=%s", run, depth, name, ", ".join(given))
         return run, depth, time.perf_counter()
 
@@ -113,7 +116,7 @@ def logged(function: Callable[P, R]) -> Callable[P, R]:
             raise
         finally:
             _run.reset(token)
-        end(run, depth, started, described(result))
+        end(run, depth, started, described(result, label=name in LABEL_RESULTS))
         return result
 
     return call

@@ -430,3 +430,22 @@ def test_a_value_that_stops_inside_a_word_is_not_kept() -> None:
 @pytest.mark.parametrize(("text", "value"), [("Clinician: José Garcia, physio", "José"), ("Seen by Dr. Zoë today", "Dr. Zoë")])
 def test_a_name_with_an_accented_letter_is_kept(text: str, value: str) -> None:
     assert pdf_fields.held_in_a_line(text, value)
+
+
+@pytest.mark.parametrize("name", ["Иван Петров", "Ólafur Þórsson", "İpek Yılmaz", "محمد علي"])
+def test_a_patient_name_in_any_alphabet_is_taken_out(name: str) -> None:
+    text = pdf_fields.without_patient_name(f"Patient: {name}\nClinic: {name} was seen")
+    assert name not in text and "the patient was seen" in text
+
+
+def test_the_words_after_a_patient_name_stay() -> None:
+    assert "reports pain" in pdf_fields.without_patient_name("Patient: Zoë Ångström reports pain")
+
+
+def test_a_line_that_names_a_person_in_another_alphabet_is_seen() -> None:
+    assert pdf_fields.names_a_person("I will see Иван Петров again")
+
+
+def test_a_value_cut_before_an_accent_mark_is_not_held() -> None:
+    assert not pdf_fields.held_in_a_line("Clinician: Dr. İpek", "Dr. I")
+    assert pdf_fields.held_in_a_line("Clinician: Dr. İpek", "Dr. İpek")

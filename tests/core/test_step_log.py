@@ -31,7 +31,7 @@ def test_a_failure_logs_the_error_type_only(caplog: pytest.LogCaptureFixture) ->
 def test_steps_inside_a_step_share_its_run_id(caplog: pytest.LogCaptureFixture) -> None:
     @step_log.logged
     def inner() -> str:
-        return "crisis"
+        return "done"
 
     @step_log.logged
     def outer() -> str:
@@ -40,7 +40,7 @@ def test_steps_inside_a_step_share_its_run_id(caplog: pytest.LogCaptureFixture) 
     with caplog.at_level(logging.INFO, logger="app.steps"):
         outer()
     runs = {record.getMessage().split()[0] for record in caplog.records}
-    assert len(runs) == 1 and "depth=1" in caplog.text and "out=crisis" in caplog.text
+    assert len(runs) == 1 and "depth=1" in caplog.text
 
 
 def test_a_streamed_step_passes_every_piece_on() -> None:
@@ -63,3 +63,28 @@ def test_a_stream_stopped_early_still_ends_its_log(caplog: pytest.LogCaptureFixt
         next(stream)
         stream.close()  # type: ignore[attr-defined]
     assert "failed" in caplog.text and "error=GeneratorExit" in caplog.text
+
+
+def test_a_users_word_that_is_also_a_label_is_not_written(caplog: pytest.LogCaptureFixture) -> None:
+    @step_log.logged
+    def answer(question: str) -> str:
+        return question
+
+    with caplog.at_level(logging.INFO, logger="app.steps"):
+        answer("crisis")
+    assert "crisis" not in caplog.text and "in=str[6]" in caplog.text and "out=str[6]" in caplog.text
+
+
+def test_the_apps_own_labels_and_tool_names_are_written(caplog: pytest.LogCaptureFixture) -> None:
+    def check_question(question: str) -> str:
+        return "in_scope"
+
+    def run(registry: None, name: str) -> str:
+        return "text"
+
+    run.__qualname__ = "ToolRegistry.run"
+    check_question.__qualname__ = "check_question"
+    with caplog.at_level(logging.INFO, logger="app.steps"):
+        step_log.logged(check_question)("When?")
+        step_log.logged(run)(None, "askNotes")
+    assert "out=in_scope" in caplog.text and "in=None, askNotes" in caplog.text

@@ -28,6 +28,7 @@ def test_a_refused_upload_is_recorded_not_raised(tmp_path: Path, monkeypatch: py
     assert record["error"] == "ValueError: empty file" and document_id is None
 
 
-def test_a_folder_outside_eval_is_refused(tmp_path: Path) -> None:
+def test_a_folder_outside_eval_is_refused(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit):
         upload_trace.main(["--pdfs", str(tmp_path)])
+    assert "--pdfs must be a folder in eval/" in capsys.readouterr().err

@@ -71,3 +71,22 @@ def test_a_repeated_record_is_written_once() -> None:
     chunk = {"chunk_id": 1, "text": "p" * 100, "section": "s" * 40}
     assert step_trace.once(chunk, 1, first) == chunk
     assert step_trace.once([chunk], 3, first)[0].startswith("<same as in step 1: ")
+
+
+def test_a_step_that_returns_its_inner_steps_long_result_does_not_crash(monkeypatch: pytest.MonkeyPatch) -> None:
+    passages = ["a long passage " * 20]
+    monkeypatch.setattr(input_check, "emergency_level", lambda text: passages)
+    monkeypatch.setattr(input_check, "check_question", lambda question, model=None: input_check.emergency_level(question))
+    steps: list[dict[str, object]] = []
+    with step_trace.recording((VERDICT, "app.ask_notes.input_check:emergency_level"), steps):
+        assert getattr(input_check, "check_question")("When?") is passages  # noqa: B009
+    assert steps[1]["out"] == passages and "<same as in step 2:" in str(steps[0]["out"])
+
+
+def test_a_long_text_returned_twice_is_written_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(input_check, "check_question", lambda question, model=None: "x" * 200)
+    steps: list[dict[str, object]] = []
+    with step_trace.recording((VERDICT,), steps):
+        input_check.check_question("When?")
+        input_check.check_question("When?")
+    assert str(steps[1]["out"]).startswith("<same as in step 1:")

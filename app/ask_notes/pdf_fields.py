@@ -13,6 +13,7 @@ The rules are in docs/redesign/pdf-ingestion-spec.md, "What is extracted". In sh
 """
 
 import re
+import unicodedata
 from datetime import date
 from typing import Annotated, Any, Literal
 
@@ -103,9 +104,20 @@ class DocumentFields(BaseModel):
         return value
 
 
-# A name after "Patient:", "Patient name:" or "PATIENT:" and the same name anywhere else in the text. The label ignores case; the
-# name is a first name and one or two more capitalised words, and a word followed by a colon ("Date:") is the next label.
-PATIENT_LABEL = re.compile(r"\b(?i:Patient(?: name)?):[ \t]*([A-Z][A-Za-z'-]+(?:[ \t]+[A-Z][A-Za-z'-]+(?![\w:])){0,2})")
+# A word in any alphabet. A name after "Patient:", "Patient name:" or "PATIENT:" is up to three of them, and a word followed
+# by a colon ("Date:") is the next label.
+WORD = r"[^\W\d_](?:[^\W\d_]|['-])*"
+PATIENT_LABEL = re.compile(rf"\b(?i:Patient(?: name)?):[ \t]*({WORD}(?:[ \t]+{WORD}(?![\w:])){{0,2}})")
+
+
+def name_in(captured: str) -> str:
+    """The captured words up to the first lower-case one. An alphabet without capitals keeps them all."""
+    end = 0
+    for word in re.finditer(WORD, captured):
+        if word[0][0].islower() or len(word[0]) < 2:
+            break
+        end = word.end()
+    return captured[:end]
 
 
 def looks_like_a_name(captured: str) -> bool:
@@ -119,8 +131,14 @@ def without_patient_name(text: str) -> str:
     place the same name is written, as whole words in any case ("ALEX SAMPLE", but not "Market" for "Mark"). A name that no
     label points at (a letter that says "thank you for seeing Alex Sample") stays: the model is told not to extract it, and the
     evaluation counts any field that holds it."""
-    found = {match[1] for match in PATIENT_LABEL.finditer(text) if looks_like_a_name(match[1])}
-    text = PATIENT_LABEL.sub(lambda match: "" if match[1] in found else match[0], text)
+    names = (name_in(match[1]) for match in PATIENT_LABEL.finditer(text))
+    found = {name for name in names if name and looks_like_a_name(name)}
+
+    def unlabelled(match: re.Match[str]) -> str:
+        name = name_in(match[1])
+        return match[1][len(name):] if name in found else match[0]
+
+    text = PATIENT_LABEL.sub(unlabelled, text)
     for name in sorted(found, key=len, reverse=True):  # the longest first: "Alex Sample" before "Alex"
         text = re.sub(rf"\b{re.escape(name)}\b", "the patient", text, flags=re.IGNORECASE)
     return text
@@ -170,7 +188,12 @@ def squash(text: str) -> str:
 
 def inside_a_word(line: str, place: int) -> bool:
     """A letter on each side: a value cut here would keep half a word, as in "Dr. Marta Kowals"."""
-    return 0 < place < len(line) and line[place - 1].isalpha() and line[place].isalpha()
+    return 0 < place < len(line) and in_a_word(line[place - 1]) and in_a_word(line[place])
+
+
+def in_a_word(character: str) -> bool:
+    """A letter or an accent mark: lower-casing "İ" gives an "i" and a separate mark."""
+    return character.isalpha() or unicodedata.category(character).startswith("M")
 
 
 def holds(line: str, wanted: str) -> bool:
@@ -215,7 +238,7 @@ def names_a_person(line: str) -> bool:
     A run of three or more ("Dr. Priya Venn", "St. Aldwin General Hospital", a Title Case diagnosis) is not a first and last
     name. A capitalised pair that is not a name ("Voltaren Emulgel", "Start Physiotherapy") is dropped too: a miss costs less
     than a leaked name. Medications are not checked for names."""
-    words = re.findall(r"[A-Za-z][A-Za-z'-]*\.?", line)
+    words = re.findall(rf"{WORD}\.?", line)
     run: list[str] = []
     for word in [*words, ""]:  # the empty word ends the last run
         bare = word.rstrip(".")
