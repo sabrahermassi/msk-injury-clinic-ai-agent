@@ -20,6 +20,7 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExporter, Sp
 from opentelemetry.trace import Span, Status, StatusCode, Tracer
 
 from app.agent.golden_run import Row, load_golden, with_steps
+from app.core.eval_path import in_eval
 
 PHOENIX = "http://127.0.0.1:6006/v1/traces"
 CHECKS = ("tool_ok", "refusal_ok", "keywords_ok", "emergency_ok", "confirm_ok")
@@ -108,7 +109,7 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit("Not a golden run result: only those are sent, because they hold made-up notes only.")
     if "case_file" not in run:
         raise SystemExit("This result file does not name its question file. Make a new golden run and send that one.")
-    questions = {case.id: case.question for case in load_golden(Path(run["case_file"])).cases}
+    questions = {case.id: case.question for case in load_golden(in_eval(Path(run["case_file"]))).cases}
     if not running(PHOENIX):
         raise SystemExit("Phoenix is not running. Start it first (docs/agent/README.md), then run this again.")
     exporter = Checked(endpoint=PHOENIX, timeout=5)

@@ -48,6 +48,7 @@ from app.ask_notes.setup_db import setup_db
 from app.core import query_log
 from app.core.database_guard import require_eval_database
 from app.core.env import require_env
+from app.core.eval_path import in_eval
 from app.core.run_record import run_record
 from app.rag_evals.cross_encoder import MODELS as RERANKERS
 from app.redesign.compare import matches as matches  # the truth test checks answers with it too
@@ -336,6 +337,7 @@ def traces_path(results: Path) -> Path:
 
 def with_steps(results: Path) -> dict[str, Any]:
     """The run with its steps, when the file in traces_path() is from this same run; else the results alone."""
+    results = in_eval(results)
     run: dict[str, Any] = json.loads(results.read_text(encoding="utf-8"))
     traced = traces_path(results)
     if traced.exists():

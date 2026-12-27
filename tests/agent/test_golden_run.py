@@ -364,8 +364,12 @@ def test_the_steps_are_saved_apart_from_the_results(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(("traced_run", "steps_read"), [("new", True), ("old", False)])
-def test_steps_are_read_only_from_the_same_run(tmp_path: Path, traced_run: str, steps_read: bool) -> None:
-    results = tmp_path / "golden-1.json"
+def test_steps_are_read_only_from_the_same_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, traced_run: str, steps_read: bool
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    results = tmp_path / "eval" / "golden-1.json"
+    results.parent.mkdir()
     results.write_text(json.dumps({"run_id": "new", "cases": []}), encoding="utf-8")
     golden_run.traces_path(results).parent.mkdir()
     golden_run.traces_path(results).write_text(json.dumps({"run_id": traced_run, "cases": [], "steps": 1}), encoding="utf-8")

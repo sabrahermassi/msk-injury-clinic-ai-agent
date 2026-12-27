@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from app.agent import to_phoenix
+from app.agent import golden_run, to_phoenix
 from app.agent.golden_run import Row
 
 
@@ -39,6 +39,18 @@ def test_a_failed_question_is_marked_and_its_steps_are_nested() -> None:
     assert check.status.description == "ValueError: no"
 
 
+@pytest.fixture
+def any_folder(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The results here are temporary files, outside eval/."""
+    monkeypatch.setattr(golden_run, "in_eval", lambda path: path)
+
+
+def test_a_result_file_outside_eval_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit, match="not in eval/"):
+        to_phoenix.main([str(tmp_path / "golden.json")])
+
+
+@pytest.mark.usefixtures("any_folder")
 def test_only_a_golden_run_is_sent(tmp_path: Path) -> None:
     results = tmp_path / "other.json"
     results.write_text(json.dumps({"run_id": "truth-1"}), encoding="utf-8")
@@ -46,6 +58,7 @@ def test_only_a_golden_run_is_sent(tmp_path: Path) -> None:
         to_phoenix.main([str(results)])
 
 
+@pytest.mark.usefixtures("any_folder")
 def test_a_stopped_phoenix_is_said_before_anything_is_sent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     results = tmp_path / "golden.json"
     results.write_text(json.dumps({"run_id": "a-golden-1", "case_file": "eval/agent/golden.json", "cases": []}), encoding="utf-8")

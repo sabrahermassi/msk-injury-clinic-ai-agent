@@ -101,9 +101,11 @@ def used(module: str, code: ast.AST) -> set[Node]:
     for node in ast.walk(code):
         if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and imported.get(node.value.id, ("", "x"))[1] == "":
             found.add((imported[node.value.id][0], node.attr))
-        elif isinstance(node, ast.Name) and node.id in defined:
+        elif not isinstance(node, ast.Name) or isinstance(node.ctx, ast.Store):
+            continue  # a field named "answer" is not a use of an imported answer()
+        elif node.id in defined:
             found.add((module, node.id))
-        elif isinstance(node, ast.Name) and imported.get(node.id, ("", ""))[1]:
+        elif imported.get(node.id, ("", ""))[1]:
             found.add(imported[node.id])
     return found
 
