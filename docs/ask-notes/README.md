@@ -123,8 +123,11 @@ the emergency lists first, before its router and the agent.
    search. The agent and the MCP server run the same list before any tool. A medical emergency skips this list. Past tense stays in scope ("Which painkiller did I take?"), and so do "Can I take a look at my note?", "What do I have scheduled?", "How far could I ...?" and any question that says "according to". Measured, with its
    limits, in the [PDF spec](../redesign/pdf-ingestion-spec.md#advice-questions-measured); a model label for it was tried and removed.
 3. **Your own medicines, results and scans are in scope, in plain code** (`MY_HEALTH`): "I", "my" or a phrase such as "gave me",
-   with a word such as dose, blood, scan or surgery ("me" alone is not enough: "tell me a joke about surgery"). The small model called these off-topic. The agent uses the same words: if its model still gives the off-topic reply
-   to such a question, code runs askNotes. A question that names someone else ("my dad") is left to the model.
+   with a word such as dose, blood, scan or surgery ("me" alone is not enough: "tell me a joke about surgery"). The small model called these off-topic. So is "my" or "the" referral, discharge or clinic letter, note or summary
+   (`ABOUT_MY_RECORDS`). The agent doesn't take its own model's "off-topic" either: except for a question about this chat,
+   a short follow-up, or a request to save or change something, code runs askNotes first. For a question that names
+   someone else ("my dad"), the model's "off-topic" stands, unless the question is about your notes or names a
+   referral, discharge or clinic letter, note or summary: that one is still searched.
 4. **The model sorts the rest** into in scope or out of scope. It can't call a question urgent: the small
    model had little safety training and is easy to talk around, so it is never trusted to catch an
    emergency ([what isn't relied on](../agent/emergency-check.md#what-isnt-relied-on)). Out of scope gets "I can only answer questions about your

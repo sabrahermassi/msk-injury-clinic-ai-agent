@@ -244,7 +244,13 @@ def test_a_question_about_my_own_medicine_or_result_is_in_scope_without_the_mode
     assert asked == []
 
 
-@pytest.mark.parametrize("question", ["What is a normal dose of codeine?", "Tell me a joke.", "Tell me a joke about surgery.", "Fix my Python code."])
+def test_a_question_about_my_referral_letter_is_in_scope_without_the_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked = model_says(monkeypatch, '{"scope": "out_of_scope"}')
+    assert check_question("What did the April 2026 referral letter say?") == "in_scope"
+    assert asked == []
+
+
+@pytest.mark.parametrize("question", ["What is a normal dose of codeine?", "What is a discharge summary?", "Tell me a joke.", "Tell me a joke about surgery.", "Fix my Python code."])
 def test_other_questions_are_still_sorted_by_the_model(monkeypatch: pytest.MonkeyPatch, question: str) -> None:
     asked = model_says(monkeypatch, '{"scope": "out_of_scope"}')
     assert check_question(question) == "out_of_scope"

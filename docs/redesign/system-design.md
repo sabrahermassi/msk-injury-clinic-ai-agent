@@ -192,6 +192,8 @@ flowchart TB
      - A crisis stops here and gets only the crisis message.
      - A medical match skips the model and lets the question through with a warning on top.
      - If no list matches and `GUARD_MODEL` is set, Llama Guard checks the wording and can raise a crisis.
+   - **Which one?** A chat's first message that names no injury, scan or visit ("Did it help?") is asked back by code,
+     with no model call. It catches only wordings built from a fixed word list.
    - **Agent loop on qwen2.5:3b.** With `AGENT_ROUTER=hybrid`, an embedding router in front sends a clear
      search straight to its tool.
    - **Tools the agent can call:**

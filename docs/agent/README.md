@@ -76,9 +76,18 @@ flowchart TB
   tool call that already succeeded is not run again, and a tool error becomes a result the model can read
   instead of a crash.
 - **Empty replies**: qwen2.5:3b sometimes sends back no text and no tool call. For a question about your
-  notes, code runs askNotes with the question at once; otherwise the model is asked once more, and a second
+  notes, or about your referral, discharge or clinic letter, code runs askNotes with the question at once; otherwise the model is asked once more, and a second
   empty reply stops the run. The steps say "empty reply, ran askNotes", "empty reply, asked again" or
   "empty reply again, stopped", and the log keeps how many tokens the model wrote (no text), to find why.
+- **Which one?**: the first message of a chat that only points at something ("Did it help?", "When was
+  the injection?") is asked back by code, with no model call and before the hybrid router. It must be a question of
+  3 to 6 words, all from a fixed list (`UNNAMED_WORDS`), with "it", "that", "this" or "the" among them and
+  no MRI, X-ray or ultrasound. Any other question goes on as before ("What did the MRI show?", "What medication
+  do I take?"). Saved facts don't count as earlier messages. Later messages can lean on the chat, and your reply
+  to "which one?" is always searched.
+- **Nothing listed**: searchNotes reads typed notes only. When it finds nothing and nothing else was looked
+  up, code runs askNotes, which reads the PDFs too. A request for the list ("Show me my wrist notes") keeps
+  the empty list.
 - **When code steps in**: askNotes gets your own words when the model's rewording drops a body part you
   named. A count or ranking made up without a tool, in a chat with earlier messages, is asked again without
   them (saved facts are kept). A refused query on a question that counts nothing is answered by askNotes. A
@@ -107,9 +116,11 @@ flowchart TB
   More code checks on the answer: the off-topic reply to a question about this chat ("What was my first
   question?"), your health ("my knee"), a short follow-up with no topic ("How bad was it?"), or any message
   that shows the medical warning is sent back,
-  so the model answers, uses a tool or asks. "my" alone doesn't count: "Help me debug my Python code" keeps
-  the off-topic reply. A question about your body ("How many heel raises could I do?") that is called off-topic again
-  is searched in your notes by code. A count that no
+  so the model answers, uses a tool or asks. Any other off-topic reply is first checked by askNotes, which
+  reads your notes and PDFs and has its own off-topic check: when both say off-topic, you get that reply at
+  once. A question about someone else ("my dad's scan") skips both: the off-topic reply stands, unless the message
+  shows the medical warning or is about your notes. The same check runs when a chat's first message asks the agent to make something ("give me a
+  recipe") and no tool ran. A question about your notes is not dropped just because it has no "my" ("What did the scan show?"). A count that no
   askDatabase run gave is told to call askDatabase. A question about your notes answered with no tool gets
   askNotes run by code with your question, then the model answers from it (a counting question gets the
   askDatabase reminder instead: code can't write the query). A recalled fact that has every content word of
@@ -194,6 +205,9 @@ Two queries are sent back before they run: one that filters on a word you didn't
 - `askUser` never runs code: the run stops with `needs_clarification`, the question is shown, and the run
   is kept (`PausedRun`). Your next message is the answer and the run goes on with the same messages.
 - At most 2 questions per run; askUser must be the only tool call in its reply.
+- An askUser call with no question gets one written by code: "Which one do you mean?", or what to save when you
+  asked to save. After a failed search it says your notes couldn't be searched instead.
+- Your reply to "Which one do you mean?" is searched in your notes, even if the model tries to answer without it.
 - A reply that ends with "?" or starts with "never mind", "cancel", "stop" or "skip" is not an answer:
   the question is dropped and the reply starts a fresh run. An unanswered question expires after 10
   minutes.
@@ -359,6 +373,29 @@ run on 2026-12-26 (`truth-2026-12-26T22-42-48.json`, not committed because of it
   and filler, measured").
 - The largest group of failures was answers refused although the PDFs hold them.
 - The run was made before the field check learned accented letters; no name in the story PDFs has one.
+- On 2026-12-27, after an off-topic reply was checked by askNotes first and an empty note list fell back to it
+  (`truth-2026-12-27T06-19-38.json`, not committed), **151 of 300 passed** (139 before). Five questions went from 0 of 3
+  runs to 3 and one from 3 to 0. Two of the five are routing fixes (a question wrongly called off-topic, and a note list
+  that found nothing). The other changes are in questions that already reached askNotes; fixes to the PDF details were
+  made between the two runs.
+- Version 2 (`golden-v2.json`) accepts two right answers that v1 failed (questions 5 and 67). The same saved answers score
+  **157 of 300** on it. Compare it only with other v2 scores.
+
+On 2026-12-27 four routing fixes were run on the questions they touch, 3 times each, not on all 100. "Before" is
+the run above, graded by v1. The words in `UNNAMED_WORDS` come from these questions, so their passing shows the
+rule works, not that it will catch other wordings.
+
+| Fix                                                              | Questions        | Before (of 3) | After (of 3) |
+| ---------------------------------------------------------------- | ---------------- | ------------- | ------------ |
+| Code asks "which one?"                                           | 68, 69, 70, 72   | 0             | 3            |
+| Code asks "which one?"                                           | 71               | 1             | 3            |
+| An empty reply about a referral letter runs askNotes, in scope   | 91               | 0             | 3            |
+| A no-tool answer to an unrelated question is checked by askNotes | 66               | 0             | 3            |
+| askUser with no question gets ours                               | 88 (still fails) | 0             | 0            |
+
+The other refusal questions and the 20 passing questions rechecked still passed. Dropped: sending your own words
+to askNotes (broke question 92), redirecting a database query that says "it" (broke 73 before the "which one?"
+check existed), and treating "when did I" as in scope (question 16 then gave a wrong year).
 
 #### Search on its own
 
@@ -462,7 +499,7 @@ answer or saved anything; each one fails safely:
 | `uv run --env-file .env.eval python -m app.agent.golden_run --cases everyday`                     | The everyday questions ([results](slo-performance.md#change-everyday-questions-2026-12-25)) |
 | `uv run --env-file .env python -m app.agent.mcp_server`                                           | MCP server (Claude Desktop starts it for you)    |
 | `uv run --env-file .env.test pytest -q -rs tests/agent`                                           | This project's tests                             |
-| `uv run --env-file .env.eval python -m app.agent.truth_run --email <account>`                       | Questions with known answers (`eval/truth/questions.json`) over made-up notes and PDFs; `--load` uploads the question file's PDFs first, and a run stops if one it expects is missing; `--questions eval/truth/story/golden-v1.json` asks the story set ([results](#truth-test)) |
+| `uv run --env-file .env.eval python -m app.agent.truth_run --email <account>`                       | Questions with known answers (`eval/truth/questions.json`) over made-up notes and PDFs; `--load` uploads the question file's PDFs first, and a run stops if one it expects is missing; `--questions eval/truth/story/golden-v2.json` asks the story set ([results](#truth-test)) |
 | `uv run --env-file .env.eval python -m app.agent.search_run --email <account>`                      | How often search brings the passages those questions need ([results](#search-on-its-own)) |
 
 The web page is the Agent page on http://localhost:5173 (start the whole app, root README).
