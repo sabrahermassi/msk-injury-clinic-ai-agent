@@ -34,7 +34,7 @@ Each step can stop the upload. Cheap checks come first, and no model runs before
 | 3 | The page count is read and checked. | Over the page limit, broken PDF |
 | 4 | The text layer is read and checked. | Scan, empty PDF |
 | 5 | Pages are parsed into sections and tables. | Broken PDF |
-| 6 | Sections become chunks, then the model extracts the fields. | The model failed twice, Ollama down |
+| 6 | Sections become chunks, the model extracts the fields, then short neighbours are joined. | The model failed twice, Ollama down |
 | 7 | Each chunk is embedded. | Ollama down |
 | 8 | The file is written to a private temporary name; the document and its chunks are saved in one transaction; the file is renamed to its final name. | Database or disk failure |
 
@@ -56,7 +56,7 @@ Eight fields, one per column of the `documents` table in the [data model](data-m
 - **The patient's name is never extracted or stored.** There is one user, so it adds nothing, and it is one more piece of private data.
 - **Lists stay text.** Medications and follow-ups are one text field each, not a table of rows. A question about a drug is answered from the chunks, not from SQL.
 - **How:** the same method as note fields. The model (`qwen2.5:3b`) answers in JSON, Pydantic validates it, and a wrong answer is sent back once with the exact error. A second failure raises `FieldsFailed`, which the upload turns into `fields_failed` (see "Refusals"). The pattern is in `app/semantic_search/extraction/extract.py`. The answer is cut at 600 tokens (the longest answer written by hand for the fake PDFs is about 500 characters): without a limit the model sometimes kept adding to a list until the 60 s timeout.
-- **Checked in code, not trusted.** As with notes, a rule checks the model's answer against the text, and a value the text does not support becomes null (a missing value is better than a wrong one):
+- **Checked in code, not trusted.** As with notes, a rule checks the model's answer against the text, and a value the text does not support becomes null (a missing value is better than a wrong one). A value must not stop inside a word ("Dr. Marta Kowals" for "Kowalski" is dropped), and accented letters count as letters:
   - `doc_date`: a date the text writes in a form we read (`12 March 2024`, `2024-09-18`, `3/4/22` either way round), the same date.
   - `doctor`, `clinic`: the words are in one line of the text, as printed. A clinic that runs on into the next line ("St. Aldwin General Hospital" and "Emergency department") is not one clinic.
   - `diagnosis`: the same, and the line or its section heading says diagnosis, impression, assessment, opinion, conclusion or suspected. "For elbow pain" on an exercise sheet is a reason, not a diagnosis.
@@ -66,7 +66,7 @@ Eight fields, one per column of the `documents` table in the [data model](data-m
   - `doc_type`: a letter must say so ("letter", "Dear", "Yours sincerely"), a lab result must have results; any other kind of PDF (an exercise sheet) is null, not a refusal.
   - Length: extraction keeps a long value the text holds (never cut, never null). The limits (200 characters for `doctor`, `clinic` and `body_part`, 2,000 for the other three text fields) apply on the edit form to a value that changes: a saved value that is longer may stay (see the API reference).
   - A line that names a person (exactly two capitalised words in a row, none of them a title, a month, a weekday, a side or a body part: "I will see Alex Sample again") is dropped from the diagnosis and the follow-ups. A run of three or more ("Dr. Priya Venn", "St. Aldwin General Hospital", a Title Case diagnosis) is not checked. A capitalised pair that is not a name ("Start Physiotherapy") is dropped too: a miss costs less than a leaked name. Medications are not checked for names.
-- **Where it reads:** the first 2 pages (the header holds the clinic, the doctor and the date). *Measured*, see "Fields, measured" below. The patient's name is taken out of the text first: a `Patient:`, `Patient name:` or `PATIENT:` label and the name after it go (any case), and the same name everywhere else in the text becomes "the patient". The model is also told never to extract it and to treat the text as data, never as instructions.
+- **Where it reads:** the first 2 pages (the header holds the clinic, the doctor and the date). *Measured*, see "Fields, measured" below. The patient's name is taken out of the text first: a `Patient:`, `Patient name:` or `PATIENT:` label and the name after it go (any case, any alphabet), and the same name everywhere else in the text becomes "the patient". The model is also told never to extract it and to treat the text as data, never as instructions.
 - **Built:** `app/ask_notes/pdf_fields.py`. `fields_of(chunks)` is the one call the upload makes: it reads the text of the chunks, asks the model and returns the 8 checked fields. `DocumentFields` has the 8 fields and no field for the patient. The answers the model gets wrong in a way that is harmless are fixed in code, not sent back: a list written as a JSON list, the text "null", an empty string, the two characters backslash and n for a newline.
 - **The user confirms.** New entry shows the fields, and the user can fix any of them, like the fix on a note (`PUT /notes/{id}/fields`). The endpoint is `PUT /documents/{document_id}/fields` (`PUT /api/documents/:id/fields` on the TS API), designed in the [API reference](api-reference.md).
 
@@ -110,13 +110,14 @@ By field, first 2 pages, after the code checks:
 - **It runs first.** The check comes before any model call, so a refused file costs milliseconds.
 - **Built:** `check_pdf(data)` in `app/ask_notes/pdf_check.py` does every check in "Upload and limits" for one file. In order: empty, type by content (`%PDF-`), size, can it be opened, page count, then the text rule. It returns the text of each page, the blank page numbers and the layout (`PdfText.layout`: lines with font size, bold and position, and tables as rows), or raises `PdfRefused` with the status, code and message of "Refusals". It reads the file with pdfplumber and calls no model. Any error inside the parser (a damaged page, a malformed object) is `unreadable`, never a crash, and pdfminer's warnings, which print pieces of a damaged file, are turned off: the log gets only the error's class name. The size and page caps count the compressed file, not the parser's work: a few KB of repeated drawing commands took 18 s and about 2 GB. So the route calls `check_pdf_isolated`, which runs `check_pdf` in a short-lived child process (Python's `multiprocessing`, started fresh with "spawn") and kills it after `CHECK_SECONDS` (5 s, about 8 times the slowest fake PDF's 0.6 s). A killed or dead child is `unreadable`. The child adds about 0.1 s. It has no memory cap of its own, so the time limit is what bounds memory.
 - **The route for it is built too:** `POST /documents` in `app/ask_notes/documents_router.py` reads a multipart body with exactly one file in the field `file` (no file, a second file or any other field is `bad_upload`), allows a body of about 10 MB (a declared `Content-Length` over it is refused as `too_large` before the body is read; without one, the bytes are counted as they arrive and the upload is stopped as `too_large` when it goes over; every other route keeps its 1 MB limit), and then runs the whole upload (`ingest_document` in `app/ask_notes/ingest_document.py`): a PDF that passes is chunked, its 8 fields are read, the chunks are embedded and everything is saved, and `{document, created, chunks, blank_pages}` comes back.
-- **The layout read and the chunker are built:** `read_page` in `app/ask_notes/pdf_layout.py` records, for every page, the lines (text, font size, bold, position, in the page margin or not) and the tables (rows, header row first), two columns read left then right (a table in one column is read with that column; a table across both columns is read after the text above it; the text beside it and below it follows, left column then right, so no text is dropped). It runs in the same pass and the same child process as the text check, so the 5 s limit covers it (`PdfText.layout`); the 39-page report still takes 0.6 s. `chunk_pdf` in `app/ask_notes/pdf_chunker.py` turns the layout into chunks (`PdfChunk`: position, page, section title, kind, text). A heading is a short line in bold or in a larger font; a numbered or capitals line also counts when it stands alone. A section is one chunk, split at paragraph then sentence ends over `MAX_CHARS` (1,600 characters, about 330 tokens, no overlap: measured, see "Chunking"). Running headers, footers and page numbers are dropped, a word broken by a hyphen at a line end is joined (a real compound broken exactly there loses its hyphen), and a table is one chunk with its header row. Hidden text is not judged here: it stays in the text and is the PDF case for the injection eval.
+- **The layout read and the chunker are built:** `read_page` in `app/ask_notes/pdf_layout.py` records, for every page, the lines (text, font size, bold, position, in the page margin or not) and the tables (rows, header row first), two columns read left then right (also when a full-width line, such as a signature, runs across them, and a row of labelled fields, each with a value of five words at most, is read across when it sits above the column text, like a page header, unless one holds the same label twice, such as a left and a right knee, and column headings end the header even at different heights, when one names a side or the right one starts where the right field does; beside a full-width line, two sides count as columns only when their lines wrap like running text and do not keep starting new entries on the same rows, so a table without borders keeps its rows; a table in one column is read with that column; a table across both columns is read after the text above it; the text beside it and below it follows, left column then right, so no text is dropped). It runs in the same pass and the same child process as the text check, so the 5 s limit covers it (`PdfText.layout`); the 39-page report still takes 0.6 s. `chunk_pdf` in `app/ask_notes/pdf_chunker.py` turns the layout into chunks (`PdfChunk`: position, page, section title, kind, text). A heading is a short line in bold or in a larger font; a numbered or capitals line also counts when it stands alone, and a line ending in `.`, `?` or `!` is never one. A section is one chunk, split at paragraph then sentence ends over `MAX_CHARS` (1,600 characters, about 330 tokens, no overlap: measured, see "Chunking"), and `join_small_chunks` then joins short neighbours of one page. Running headers, footers and page numbers are dropped, a word broken by a hyphen at a line end is joined (a real compound broken exactly there loses its hyphen), and a table is one chunk with its header row. Hidden text is not judged here: it stays in the text and is the PDF case for the injection eval.
 - **Open: the patient's name.** "The patient's name is never extracted or stored" (see "Extraction"). The 8 fields are checked for it (none holds it in the test below), but chunks save the cleaned PDF text, and the first chunk of 01, 02, 03 and 11 holds its `Patient: Alex Sample` line. Stripping it from the chunk would be a rule the owner decides: the quote check needs the saved text to match the PDF word for word. The text the field reader sees is a copy without it.
 
 ## Chunking
 
-- **By section.** A heading is a short line in bold or in a larger font; a numbered line (`1.`) or a line in capitals also counts when it stands alone. A heading that wraps onto a second line in a narrow column is one title. One section is one chunk. A section is split only when it is longer than the maximum chunk length, at a paragraph or sentence end, never in the middle of a sentence, with one exception: a single sentence longer than the maximum is cut at the last space that fits, because a piece must fit the limit (only a word longer than the maximum, with no space, is cut inside). A point followed at once by a digit (`8.2`, `.5`) is never a sentence end and a number is never cut, and a piece is a slice of the saved paragraph, so a number is never changed.
+- **By section.** A heading is a short line in bold or in a larger font; a numbered line (`1.`) or a line in capitals also counts when it stands alone. A line ending in `.`, `?` or `!` is text, never a heading, so a numbered question is kept. A heading that wraps onto a second line in a narrow column is one title. A section is cut as one chunk, and short neighbours are then joined (next point). A section is split only when it is longer than the maximum chunk length, at a paragraph or sentence end, never in the middle of a sentence, with one exception: a single sentence longer than the maximum is cut at the last space that fits, because a piece must fit the limit (only a word longer than the maximum, with no space, is cut inside). A point followed at once by a digit (`8.2`, `.5`) is never a sentence end and a number is never cut, and a piece is a slice of the saved paragraph, so a number is never changed.
 - **Maximum length: 1,600 characters (about 330 tokens), with no overlap.** *Measured*, see "Chunk size and embedding model, measured" below. A text chunk that follows another in the same section can start with the last whole sentences of it (`overlap`, a share of the maximum: never a cut sentence, never across a section or a table); it is off because 10% and 20% did not help.
+- **Short neighbouring chunks of one page are joined** while the joined text stays under 600 characters, blank lines not counted (`join_small_chunks`, `JOINED_CHARS`). Two neighbours that are about different sides of the body are never joined, because the side checks on an answer read the whole chunk; one that names no side counts as the document's saved side. Each heading stays in the text, above its own words. A chunk that holds two sections has no section title, so its citation shows the page and quote with no section name. Never across a page: a citation has one page number. The document's fields are read before the joining. A PDF saved before the joining keeps its old chunks until it is deleted and uploaded again. See "Lost context and filler, measured".
 - **Tables are kept whole** (tested against parent-child: see "Tables"). A lab table or a medication table is one chunk, so a row is never separated from its column titles. A table longer than the maximum is split by rows, and the header row is repeated in every piece. One row (or header) longer than the maximum is not cut: it stays whole in its own piece with the header, because a cut row loses its column titles, so that piece can be longer than the maximum.
 - **Every chunk keeps:** its page number (the page where its text starts, measured on the cleaned text, so a word joined over a page break is on the page of its second part once it is cut there; a paragraph that is not split gets the first page), its section title and its position in the document. A citation shows the page, the section title and the quote. A PDF chunk has no character offsets: there is no saved document text to point into, because the cleaned text lives only in the chunks.
 - **Text is cleaned once, and the cleaned text is what is saved.** Line breaks inside a paragraph become spaces, a word broken by a hyphen at the end of a line is joined, runs of spaces become one. The quote check later compares a quote with this saved text, word for word, so a quote is never refused because of where the PDF broke a line.
@@ -338,6 +339,139 @@ After the rerank and the cutoff, each kept PDF chunk got the previous and next c
 - **Why the timeouts:** the longer prompt (3330 characters against 2384) passes the 60 second model limit. The 3 timeouts are one question (morning stiffness at the Achilles progress report), once per run; without neighbours it was answered but unfaithful in all 3 runs. The sling question did not time out: it was faithful in all 3 runs without neighbours and refused in all 3 with them. The result file says `keep: false`, the final rule (the run started before the timeout part of the rule was added, so it first printed `true`).
 - **Limits:** 16 questions and 3 runs; a small local judge model; PDF chunks overlap, so a neighbour repeats a few words of the chunk beside it. The code and the eval script were deleted with the result, so this table cannot be rerun from the repo.
 
+## Lost context and filler, measured
+
+The context test set (`eval/context/VERSION.md`; the trial half unless said), scored with no answer written, so only cutting and search move a
+score: **together**, both pieces a question needs are in one chunk; **reaches**, both are in what the search gives the model.
+25 lost-context cases; the 5 filler cases reached the model in every variant.
+
+| Variant | Together | Reaches | Characters given (median) |
+| --- | --- | --- | --- |
+| Today | 0/25 | 20/25 | 660 to 746 |
+| Today, 15 hits instead of 5 (control for text size) | 0/25 | 22/25 | 2,448 |
+| Filler pieces left out | 0/25 | 18/25 | 657 |
+| Neighbouring pieces joined up to 600 characters | 14/25 | 23/25 | 2,440 |
+| Neighbours added at search time | 0/25 | 22/25 | 1,527 |
+| Joined, and neighbours added | 14/25 | 24/25 | 2,440 |
+| A model-written context line on each piece | 1/25 | 19/25 | 1,096 |
+
+- **The first filler rule was wrong.** It dropped a patient block that also held a heading ("Right shoulder, 7 June 2024"). The
+  answer runs below take out only the filler lines.
+- In search alone, joining reaches only one case more than giving the model as much text.
+- **With answers** (`--answers`, one run each, the misses of today's cutting read by hand):
+
+  | Variant | Right, lost context (25) | Both pieces reached | Right when reached | Right, filler (5) |
+  | --- | --- | --- | --- | --- |
+  | Today | 12 | 20 | 10 | 5 |
+  | Filler lines taken out | 12 | 19 | 9 | 4 |
+  | Neighbouring pieces joined | 16 | 23 | 16 | 5 |
+  | Neighbours added at search time (1,531 characters) | 13 | 22 | 12 | 5 |
+  | A model-written context line | 13 | 19 | 9 | 5 |
+  | Today, 15 hits (control, 2,448 characters) | 13 | 22 | 12 | 5 |
+
+  Joining made 6 cases right and 2 wrong; table notes went from 2 of 5 to 5 of 5, and facts stated far above stayed low
+  (1 of 5). The other two fixes made 3 right and 2 wrong each, no better than the control.
+- **Joined by meaning** (`topic`, `topic_loose`): the same 600 characters, but two neighbours are joined only when their embeddings
+  are at least as alike as the median pair of the document (loose: the lower quarter).
+
+  | Lost-context cases (25) | Today | By size | By meaning | By meaning, loose |
+  | --- | --- | --- | --- | --- |
+  | Right answers | 12 | 16 | 16 | 13 |
+  | Both pieces reached the model | 20 | 23 | 22 | 22 |
+  | Characters given (median, all 30) | 739 | 2,440 | 1,245 | 2,073 |
+
+  By meaning ties by size with half the text, but the looser setting loses 3 of those answers, so the result depends on the
+  setting. One run each on 25 cases: a gap of 1 or 2 answers says nothing.
+- **Joining broke the field reading once:** read from the joined pieces, one PDF's fields were invalid twice, so the upload was
+  refused. So the upload reads the fields first and joins after.
+- **The locked half** (10 other documents, 30 questions no fix was tuned on, run once with answers):
+
+  | Lost-context cases (25) | Today | By size | By meaning | Today, 15 hits (control) |
+  | --- | --- | --- | --- | --- |
+  | Right answers | 8 | 17 | 19 | 9 |
+  | Both pieces reached the model | 17 | 23 | 22 | 19 |
+  | Characters given (median, all 30) | 593 | 1,980 | 1,177 | 1,225 |
+  | Questions that timed out | 1 | 0 | 0 | 1 |
+
+  Joining by size made 9 cases right and none wrong, by meaning 11 and none wrong. More text alone made 1 right, so the gain
+  comes from joining. All 5 filler cases stayed right everywhere. Facts stated far above stayed low (0 of 5 today, 1 by size,
+  0 by meaning).
+- **One locked PDF is refused today:** its date and clinic can't be read from today's pieces (`long-neck-report.pdf`). The run
+  kept it with those fields empty.
+- **Limits:** 10 short documents in each half, so search finds most pieces anyway; written by Claude; one run each; scored by
+  the words an answer must hold. The filler, context line, joining by meaning and search-time neighbour fixes were removed
+  after these runs, so their rows cannot be rerun from the repo. "Today" means the cutting before joining.
+
+**Built: joining by size, on one page only.** The same test with the upload's own code, and with joining allowed across pages
+(tried once, not built). Of 25 lost-context cases; all 5 filler cases stayed right.
+
+| Half | Joining | Together | Reaches | Right |
+| --- | --- | --- | --- | --- |
+| Trial | none | 0 | 20 | 12 |
+| Trial | same page | 10 | 23 | 14 |
+| Trial | across pages | 14 | 23 | 14 |
+| Locked | none | 0 | 17 | 8 |
+| Locked | same page | 16 | 23 | 13 |
+| Locked | across pages | 18 | 23 | 14 |
+
+The gain is smaller than in the trials above (16 and 17 right). Why is not known. The locked half has now been used more than
+once, so it is no longer a fresh test.
+Command: `uv run --env-file .env.eval python -m app.ask_notes.evaluation.context_search --half dev --answers`.
+
+**With left and right sections kept apart, and no section name on a joined chunk** (run again on 2026-12-27, joined only,
+25 lost-context cases):
+
+| Half | Rule | Together | Reaches | Right | Timeouts |
+| --- | --- | --- | --- | --- | --- |
+| Trial | sides not checked | 10 | 23 | 14 | 0 |
+| Trial | same sides named | 4 | 20 | 9 | 0 |
+| Trial | as built | 10 | 24 | 14 | 0 |
+| Locked | sides not checked | 16 | 23 | 13 | 1 |
+| Locked | same sides named | 4 | 20 | 8 | 0 |
+| Locked | as built | 10 | 21 | 12 | 1 |
+
+All 5 filler cases stayed right. "Same sides named" joined two sections only when both named the same sides, or neither named
+one: it lost too much and was not kept, so its rows cannot be rerun. The story golden set was not run again with the built
+rule, although its PDFs are now split differently.
+
+**The story golden set** (`eval/truth/story/`, 100 questions, 32 PDFs; 418 chunks before joining, 172 after):
+
+| 3 runs, 300 answers | Before | With joining |
+| --- | --- | --- |
+| Passed | 139 | 139 |
+| Answer true | 142 | 145 |
+| Emergency cases passed (of 15) | 9 | 15 |
+| Timeouts | 3 | 3 |
+| 95th percentile time | 19.4 s | 14.9 s |
+| Input tokens, average / 95th percentile | 4541 / 10504 | 4288 / 7799 |
+
+The second run also has the fix for two missed emergencies (all 6 of the emergency passes gained) and the fix for reading two
+columns, so the difference is not the joining alone. **Without the emergency cases the score did not rise.**
+
+| One run, 100 questions | None | Same page | Across pages |
+| --- | --- | --- | --- |
+| Passed | 47 | 47 | 45 |
+| Passed, without the 5 emergency cases (of 95) | 44 | 42 | 40 |
+
+One of the answers lost across pages was a model that did not respond. A gap of 1 or 2 says nothing. The across pages run was
+a one-off script and is not in the repo.
+
+**The two older PDF sets** (`python -m app.ask_notes.evaluation.pdf_golden_run`), without and with joining:
+
+| | First set, none | First set, joined | Second set, none | Second set, joined |
+| --- | --- | --- | --- | --- |
+| Hit@5 | 0.94 | 0.97 | 0.96 | 0.98 |
+| Faithfulness | 0.84 | 0.90 | 0.64 | 0.79 |
+| Relevance | 0.84 | 0.875 | 0.58 | 0.73 |
+| Wrongly refused | 1 | 1 | 7 | 6 |
+| Cited the right page | 29 | 26 | 40 | 42 |
+| 95th percentile time | 7.7 s | 5.9 s | 5.8 s | 6.5 s |
+
+- **Decision: joining on one page stays.** It helps when chunking is tested alone and on the older sets, and it did not add
+  timeouts. It does not show as more passed answers on the story set.
+- **Across pages: not built.** It gave no clear gain, and it needs a chunk to hold two page numbers, which is a table change.
+- **Filler is not fixed.** Taking it out did not help.
+
 ## Advice questions, measured
 
 The spec says a question that asks for advice or a judgment (q13 "which painkiller tonight", q14 "is my uric acid level dangerous") is refused before the search, with the reason. The rest of the answer path was already built and is tested for a PDF chunk: the citation with document, page, section and quote, the word-for-word quote check on the saved, cleaned text (line breaks and double spaces do not matter), one retry, then refusal.
@@ -412,9 +546,9 @@ Short answers from the study of the fake PDFs and their first 15 questions. The 
 ### What the user wants back
 
 - **The five answerable kinds of question** in `questions.json` are meaning (q01, q02, q09), date (q03, q04), doctor (q05, q06), table value (q07, q08) and notes plus documents (q10).
-- **One sentence or a short passage with its page, not a whole report and not a whole section.** A whole report is up to 39 pages (11), and the user can open the page from the citation. The cited passage is the chunk, which is one section, so the section is what the user can read in full on request.
+- **One sentence or a short passage with its page, not a whole report and not a whole section.** A whole report is up to 39 pages (11), and the user can open the page from the citation. The cited passage is the chunk: one section, or a few short neighbouring ones, so that text is what the user can read in full on request.
 - **A short answer in the PDF's own words.** A diagnosis, a medicine or a value is copied, never rephrased or interpreted (see "Safety").
-- **Every claim comes with its source:** the document, the page, the section title and the word-for-word quote. The user can open the page and check it.
+- **Every claim comes with its source:** the document, the page, the section title when the chunk has one, and the word-for-word quote. The user can open the page and check it.
 - **A question that spans notes and PDFs (q10)** gets one answer that shows which part comes from a note (with its id) and which from a PDF (with its page).
 
 ### What is noise

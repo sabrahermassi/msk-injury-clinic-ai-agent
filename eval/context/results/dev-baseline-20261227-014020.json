@@ -1,0 +1,50 @@
+{
+ "variant": "baseline",
+ "summary": {
+  "right": 1,
+  "given": 2,
+  "of": 3,
+  "errors": 0,
+  "median_chars": 1679,
+  "median_seconds": 6.5,
+  "kinds": {
+   "later_entry": {
+    "right": 1,
+    "given": 2,
+    "of": 3
+   }
+  }
+ },
+ "rows": [
+  {
+   "kind": "later_entry",
+   "question": "How long did the injection into my right knee joint help?",
+   "answer": "I couldn't find a reliable answer in your notes.",
+   "right": false,
+   "error": null,
+   "given": true,
+   "chars": 1201,
+   "seconds": 12.0
+  },
+  {
+   "kind": "later_entry",
+   "question": "How did the shockwave on my left patellar tendon go?",
+   "answer": "I couldn't find a reliable answer in your notes.",
+   "right": false,
+   "error": null,
+   "given": false,
+   "chars": 1679,
+   "seconds": 6.5
+  },
+  {
+   "kind": "later_entry",
+   "question": "Why was taping of my right kneecap not repeated?",
+   "answer": "The taping of the right kneecap was not repeated because it irritated the skin.",
+   "right": true,
+   "error": null,
+   "given": true,
+   "chars": 4051,
+   "seconds": 4.2
+  }
+ ]
+}

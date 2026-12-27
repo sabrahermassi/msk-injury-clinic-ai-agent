@@ -18,6 +18,7 @@ from app.rag_evals.cross_encoder import MODELS, load_scorer
 from app.rag_evals.retriever import Retriever
 from app.rag_evals.retrievers import make_retriever
 from app.core.search_filters import SearchFilters
+from app.core.step_log import logged
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +45,7 @@ def retriever(embed_model: str, user_id: str, documents: bool = True) -> Retriev
     return make_retriever(BEST_MODE, embed_model, user_id, documents=documents)
 
 
+@logged
 def best_search(
     question: str, embed_model: str, filters: SearchFilters | None, top_k: int, user_id: str, documents: bool = True
 ) -> list[RetrievedChunk]:

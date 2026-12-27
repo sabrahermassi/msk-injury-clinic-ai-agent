@@ -1,0 +1,1460 @@
+[
+  {
+    "number": 1,
+    "q": "What did my March 2019 lumbar MRI show?",
+    "facts": [
+      [
+        {
+          "source": "2019-03-12-mri-lumbar",
+          "text": "touches the left S1 nerve root"
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "touched the nerve root"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "mild L5/S1 disc bulge touching the left S1 root"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 2,
+    "q": "What did the X-ray of my pelvis and hips show in 2018?",
+    "facts": [
+      [
+        {
+          "source": "2018-10-16-xray-pelvis-hips",
+          "text": "cam"
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "Mild cam shape"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "mild cam shape"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 3,
+    "q": "How much shorter is my left leg?",
+    "facts": [
+      [
+        {
+          "source": "2023-02-14-xray-whole-spine-pelvis",
+          "text": "7 mm shorter"
+        },
+        {
+          "source": "2023-10-10-weekly-treatment-log",
+          "text": "7 mm shorter"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "7 mm leg length"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "7 mm shorter"
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "7 mm shorter"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 4,
+    "q": "What was the Cobb angle of the curve in my spine?",
+    "facts": [
+      [
+        {
+          "source": "2023-02-14-xray-whole-spine-pelvis",
+          "text": "Cobb angle 8 degrees"
+        },
+        {
+          "source": "2023-10-10-weekly-treatment-log",
+          "text": "8 degree curve"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "8 degrees"
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "8 degrees"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 5,
+    "q": "At what angle did raising my straight left leg bring on leg pain in November 2026?",
+    "facts": [
+      [
+        {
+          "source": "2026-11-17-sports-review",
+          "text": "at 60 degrees"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 6,
+    "q": "When is my next review with the sports doctor?",
+    "facts": [
+      [
+        {
+          "source": "2026-11-17-sports-review",
+          "text": "18 May 2027"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "18 May 2027"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 7,
+    "q": "Who reported my MRI scans?",
+    "facts": [
+      [
+        {
+          "source": "2019-03-12-mri-lumbar",
+          "text": ""
+        },
+        {
+          "source": "2019-04-03-mri-pelvis-hips",
+          "text": ""
+        },
+        {
+          "source": "2022-10-11-mri-lumbar",
+          "text": ""
+        },
+        {
+          "source": "2025-01-14-mri-lumbar-pelvis",
+          "text": ""
+        }
+      ]
+    ]
+  },
+  {
+    "number": 8,
+    "q": "What solution was used for my first prolotherapy?",
+    "facts": [
+      [
+        {
+          "source": "2020-11-30-prolotherapy-course-1",
+          "text": "Dextrose 15%"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 9,
+    "q": "Which medicine was put into my epidural?",
+    "facts": [
+      [
+        {
+          "source": "2025-06-17-injection-epidural",
+          "text": "dexamethasone 10 mg"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 10,
+    "q": "How long did the flare-up after my first attempt at sprinting take to settle?",
+    "facts": [
+      [
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "First attempt at sprinting"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 11,
+    "q": "Did the trigger point injection into my left quadratus lumborum help?",
+    "facts": [
+      [
+        {
+          "source": "2020-11-24-weekly-treatment-log",
+          "text": "Trigger point injection with lidocaine into the left quadratus lumborum"
+        }
+      ],
+      [
+        {
+          "source": "2020-11-24-weekly-treatment-log",
+          "text": "helped for one day only"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 12,
+    "q": "How long did the lidocaine injection into my gluteus medius help in autumn 2020?",
+    "facts": [
+      [
+        {
+          "source": "2020-11-24-weekly-treatment-log",
+          "text": "Trigger point injection with lidocaine into the left gluteus medius"
+        }
+      ],
+      [
+        {
+          "source": "2020-11-24-weekly-treatment-log",
+          "text": "helped for two weeks"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 13,
+    "q": "What was fitted after my standing X-ray?",
+    "facts": [
+      [
+        {
+          "source": "2023-10-10-weekly-treatment-log",
+          "text": "Heel lift of 5 mm"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 14,
+    "q": "How long did the trigger point injection into my left piriformis help in 2023?",
+    "facts": [
+      [
+        {
+          "source": "2023-10-10-weekly-treatment-log",
+          "text": "two days of relief"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 15,
+    "q": "When did I first run 5 km without pain?",
+    "facts": [
+      [
+        {
+          "source": "2021-06-13-home-exercise-diary",
+          "text": "First run of 5 km"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 16,
+    "q": "When did I play my first full football match again?",
+    "facts": [
+      [
+        {
+          "source": "2021-06-13-home-exercise-diary",
+          "text": "Played a full football match"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 17,
+    "q": "What happened to my left calf in March 2021?",
+    "facts": [
+      [
+        {
+          "source": "2021-06-13-home-exercise-diary",
+          "text": "calf cramped"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 18,
+    "q": "How strong was my left hip abduction compared with the right in March 2026?",
+    "facts": [
+      [
+        {
+          "source": "2026-03-03-physio-reassessment",
+          "text": "Abduction (kg)"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 19,
+    "q": "What was my left hip internal rotation at the reassessment?",
+    "facts": [
+      [
+        {
+          "source": "2026-03-03-physio-reassessment",
+          "text": "Hip internal rotation"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 20,
+    "q": "How far do I need to hop before hopping is added to my exercises?",
+    "facts": [
+      [
+        {
+          "source": "2026-03-03-physio-reassessment",
+          "text": "115 cm"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 21,
+    "q": "What exercises were added in March 2026?",
+    "facts": [
+      [
+        {
+          "source": "2026-03-03-physio-reassessment",
+          "text": "side lying abduction"
+        }
+      ],
+      [
+        {
+          "source": "2026-03-03-physio-reassessment",
+          "text": "Stationary bike"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 22,
+    "q": "How many single leg bridges could I do at the start of my first physiotherapy course?",
+    "facts": [
+      [
+        {
+          "source": "2019-02-20-physio-discharge",
+          "text": "Single leg bridges"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 23,
+    "q": "How long did the flare-up from moving house take to settle?",
+    "facts": [
+      [
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "Moving house"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 24,
+    "q": "When did I take amitriptyline from?",
+    "facts": [
+      [
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "Amitriptyline"
+        },
+        {
+          "source": "2022-09-21-sports-consultation",
+          "text": "Amitriptyline"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 25,
+    "q": "How did my sitting tolerance change during the third course of physiotherapy?",
+    "facts": [
+      [
+        {
+          "source": "2025-10-28-physio-progress",
+          "text": "Sitting tolerance"
+        },
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "sits for 45 minutes"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 26,
+    "q": "Which cortisone injections have I had?",
+    "facts": [
+      [
+        {
+          "source": "2019-05-14-injection-trochanteric",
+          "text": "triamcinolone 40 mg"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "14 May 2019"
+        }
+      ],
+      [
+        {
+          "source": "2019-09-24-injection-trochanteric",
+          "text": "triamcinolone 40 mg"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "24 September 2019"
+        }
+      ],
+      [
+        {
+          "source": "2022-12-06-injection-trochanteric",
+          "text": "methylprednisolone"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "6 December 2022"
+        }
+      ],
+      [
+        {
+          "source": "2020-02-18-injection-iliopsoas",
+          "text": "iliopsoas bursa"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "Left iliopsoas bursa"
+        }
+      ],
+      [
+        {
+          "source": "2023-05-16-injection-ischial",
+          "text": "left ischial bursa"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "Left ischial bursa"
+        },
+        {
+          "source": "2023-10-10-weekly-treatment-log",
+          "text": "left ischial bursa with triamcinolone"
+        }
+      ],
+      [
+        {
+          "source": "2025-06-17-injection-epidural",
+          "text": "epidural"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "epidural"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 27,
+    "q": "How many courses of prolotherapy have I had?",
+    "facts": [
+      [
+        {
+          "source": "2020-11-30-prolotherapy-course-1",
+          "text": ""
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "First course"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "Prolotherapy in 2020"
+        }
+      ],
+      [
+        {
+          "source": "2023-10-24-prolotherapy-course-2",
+          "text": ""
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "Second course"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "second course of prolotherapy"
+        }
+      ],
+      [
+        {
+          "source": "2026-05-19-prolotherapy-course-3",
+          "text": ""
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "third course of prolotherapy"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 28,
+    "q": "How has my L5/S1 disc changed over time?",
+    "facts": [
+      [
+        {
+          "source": "2019-03-12-mri-lumbar",
+          "text": "disc bulge"
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "bulged mildly"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "mild L5/S1 disc bulge"
+        }
+      ],
+      [
+        {
+          "source": "2022-10-11-mri-lumbar",
+          "text": "protrusion"
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "formed a protrusion"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "larger L5/S1 protrusion"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "largest in October 2022"
+        }
+      ],
+      [
+        {
+          "source": "2025-01-14-mri-lumbar-pelvis",
+          "text": "smaller"
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "protrusion was smaller"
+        },
+        {
+          "source": "2025-01-14-mri-lumbar-pelvis",
+          "text": "Smaller L5/S1 protrusion"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "had become smaller"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "smaller in January 2025"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 29,
+    "q": "Which doctors have given me injections?",
+    "facts": [
+      [
+        {
+          "source": "2019-05-14-injection-trochanteric",
+          "text": "Kowalski"
+        },
+        {
+          "source": "2019-09-24-injection-trochanteric",
+          "text": "Kowalski"
+        },
+        {
+          "source": "2020-02-18-injection-iliopsoas",
+          "text": "Kowalski"
+        },
+        {
+          "source": "2022-12-06-injection-trochanteric",
+          "text": "Kowalski"
+        },
+        {
+          "source": "2023-05-16-injection-ischial",
+          "text": "Kowalski"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "Kowalski"
+        },
+        {
+          "source": "2020-11-24-weekly-treatment-log",
+          "text": "Kowalski"
+        },
+        {
+          "source": "2023-10-10-weekly-treatment-log",
+          "text": "Kowalski"
+        },
+        {
+          "source": "2020-11-30-prolotherapy-course-1",
+          "text": "Kowalski"
+        },
+        {
+          "source": "2023-10-24-prolotherapy-course-2",
+          "text": "Kowalski"
+        },
+        {
+          "source": "2026-05-19-prolotherapy-course-3",
+          "text": "Kowalski"
+        }
+      ],
+      [
+        {
+          "source": "2025-06-17-injection-epidural",
+          "text": "Ferreira"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 30,
+    "q": "How did my longest run change from the end of my first physiotherapy course to the end of the second?",
+    "facts": [
+      [
+        {
+          "source": "2019-02-20-physio-discharge",
+          "text": "Longest run"
+        },
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "limited to 4 km"
+        }
+      ],
+      [
+        {
+          "source": "2021-06-15-physio-discharge",
+          "text": "Longest run"
+        },
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "ran 10 km"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 31,
+    "q": "What did the nerve study show, and what did the epidural a few months later do?",
+    "facts": [
+      [
+        {
+          "source": "2025-03-11-nerve-conduction-emg",
+          "text": "No evidence of nerve root damage"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "nerve study of March 2025 was normal"
+        }
+      ],
+      [
+        {
+          "source": "2025-06-17-injection-epidural",
+          "text": "eight weeks"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "about eight weeks"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "about 8 weeks"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 32,
+    "q": "How many physiotherapy sessions have I had across all three courses?",
+    "facts": [
+      [
+        {
+          "source": "2019-02-20-physio-discharge",
+          "text": "Ten sessions"
+        },
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "Ten sessions"
+        }
+      ],
+      [
+        {
+          "source": "2021-06-15-physio-discharge",
+          "text": "Fourteen sessions"
+        },
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "Fourteen sessions"
+        }
+      ],
+      [
+        {
+          "source": "2025-10-28-physio-progress",
+          "text": "Sixteen sessions"
+        },
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "Sixteen sessions"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 33,
+    "q": "Which of my MRI scans came first, the one of my back or the one of my pelvis?",
+    "facts": [
+      [
+        {
+          "source": "2019-03-12-mri-lumbar",
+          "text": ""
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "12 March 2019"
+        }
+      ],
+      [
+        {
+          "source": "2019-04-03-mri-pelvis-hips",
+          "text": ""
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "3 April 2019"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 34,
+    "q": "Which cortisone injection did I have between the two 2019 injections and my first prolotherapy?",
+    "facts": [
+      [
+        {
+          "source": "2020-02-18-injection-iliopsoas",
+          "text": ""
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "Left iliopsoas bursa"
+        },
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "iliopsoas bursa"
+        },
+        {
+          "source": "2020-11-30-prolotherapy-course-1",
+          "text": "iliopsoas bursa injection"
+        },
+        {
+          "source": "2020-11-24-weekly-treatment-log",
+          "text": "iliopsoas"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 35,
+    "q": "How many sessions did my first course of prolotherapy have?",
+    "facts": [
+      [
+        {
+          "source": "2020-11-30-prolotherapy-course-1",
+          "text": "3 November"
+        },
+        {
+          "source": "2020-11-24-weekly-treatment-log",
+          "text": "Prolotherapy session 4"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 36,
+    "q": "What nerve pain medicine am I on now?",
+    "facts": [
+      [
+        {
+          "source": "2026-11-17-sports-review",
+          "text": "Pregabalin 75 mg"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "Pregabalin 75 mg"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 37,
+    "q": "Is my L5/S1 disc still pushing on the left nerve root?",
+    "facts": [
+      [
+        {
+          "source": "2025-01-14-mri-lumbar-pelvis",
+          "text": "no longer"
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "not compressed"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "no longer"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 38,
+    "q": "Is there still fluid in my left trochanteric bursa?",
+    "facts": [
+      [
+        {
+          "source": "2025-01-14-mri-lumbar-pelvis",
+          "text": "bursa is now dry"
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "had gone by 2025"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 39,
+    "q": "How long could I sit at the end of 2025?",
+    "facts": [
+      [
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "sits for 45 minutes"
+        },
+        {
+          "source": "2025-10-28-physio-progress",
+          "text": "Sitting tolerance"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 40,
+    "q": "How bad does my leg pain get now when I sit, and after how long?",
+    "facts": [
+      [
+        {
+          "source": "2026-11-17-sports-review",
+          "text": "reaches 5/10"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 41,
+    "q": "When was my second trochanteric injection?",
+    "facts": [
+      [
+        {
+          "source": "2019-09-24-injection-trochanteric",
+          "text": ""
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "24 September 2019"
+        }
+      ],
+      [
+        {
+          "source": "2019-09-24-injection-trochanteric",
+          "text": "six weeks"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "about 6 weeks"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 42,
+    "q": "What did the January 2025 scan show at L4/L5?",
+    "facts": [
+      [
+        {
+          "source": "2025-01-14-mri-lumbar-pelvis",
+          "text": "annular fissure"
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "annular fissure"
+        }
+      ],
+      [
+        {
+          "source": "2025-01-14-mri-lumbar-pelvis",
+          "text": "No nerve contact"
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "No nerve has been in contact at this level"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 43,
+    "q": "When did I have the iliopsoas injection?",
+    "facts": [
+      [
+        {
+          "source": "2020-02-18-injection-iliopsoas",
+          "text": ""
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "18 February 2020"
+        }
+      ],
+      [
+        {
+          "source": "2020-02-18-injection-iliopsoas",
+          "text": "no benefit"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "No benefit"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 44,
+    "q": "What was injected into my left ischial bursa?",
+    "facts": [
+      [
+        {
+          "source": "2023-05-16-injection-ischial",
+          "text": "triamcinolone"
+        },
+        {
+          "source": "2023-10-10-weekly-treatment-log",
+          "text": "triamcinolone 20 mg"
+        }
+      ],
+      [
+        {
+          "source": "2023-05-16-injection-ischial",
+          "text": "two months"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "about 2 months"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 45,
+    "q": "Who did my epidural injection?",
+    "facts": [
+      [
+        {
+          "source": "2025-06-17-injection-epidural",
+          "text": "Castlegate Pain Clinic"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 46,
+    "q": "What did the GP prescribe in December 2024?",
+    "facts": [
+      [
+        {
+          "source": "2024-12-17-gp-consultation",
+          "text": "Gabapentin"
+        }
+      ],
+      [
+        {
+          "source": "2025-06-17-injection-epidural",
+          "text": "drowsiness"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "drowsiness"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 47,
+    "q": "What is causing the pain around my iliolumbar ligament?",
+    "facts": [
+      [
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "no clear cause"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "no proven source"
+        },
+        {
+          "source": "2026-11-17-sports-review",
+          "text": "remains unknown"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 48,
+    "q": "What did the scans of my backside tendons show?",
+    "facts": [
+      [
+        {
+          "source": "2025-01-14-mri-lumbar-pelvis",
+          "text": "hamstring"
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "hamstring"
+        },
+        {
+          "source": "2019-04-03-mri-pelvis-hips",
+          "text": "gluteus medius"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 49,
+    "q": "Has there ever been inflammation in my sacroiliac joints?",
+    "facts": [
+      [
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "never"
+        },
+        {
+          "source": "2025-01-14-mri-lumbar-pelvis",
+          "text": "No sacroiliitis"
+        },
+        {
+          "source": "2019-04-03-mri-pelvis-hips",
+          "text": "no inflammation"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 50,
+    "q": "wat did the 2019 mri say bout my hips",
+    "facts": [
+      [
+        {
+          "source": "2019-04-03-mri-pelvis-hips",
+          "text": "bursitis"
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "trochanteric bursitis"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "trochanteric bursitis"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 51,
+    "q": "that needle in my butt bone, did it do anything",
+    "facts": [
+      [
+        {
+          "source": "2023-05-16-injection-ischial",
+          "text": "partial relief"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "Partial relief"
+        },
+        {
+          "source": "2023-10-10-weekly-treatment-log",
+          "text": "partial relief"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 52,
+    "q": "prolotherapy 2023, worth it or not??",
+    "facts": [
+      [
+        {
+          "source": "2023-10-24-prolotherapy-course-2",
+          "text": "hamstring origin has gone"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "hamstring origin pain"
+        },
+        {
+          "source": "2023-10-10-weekly-treatment-log",
+          "text": "Sit bone pain gone"
+        }
+      ],
+      [
+        {
+          "source": "2023-10-24-prolotherapy-course-2",
+          "text": "unchanged"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "no help for the gluteal"
+        },
+        {
+          "source": "2023-10-10-weekly-treatment-log",
+          "text": "Outer hip unchanged"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 53,
+    "q": "Did any scan ever show a torn tendon or labrum?",
+    "facts": [
+      [
+        {
+          "source": "2019-04-03-mri-pelvis-hips",
+          "text": "without a tear"
+        },
+        {
+          "source": "2025-01-14-mri-lumbar-pelvis",
+          "text": "No labral tear"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 54,
+    "q": "When did my pain come back, both times?",
+    "facts": [
+      [
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "September 2022"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "in September 2022"
+        },
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "early September 2022"
+        },
+        {
+          "source": "2022-09-21-sports-consultation",
+          "text": "early September 2022"
+        }
+      ],
+      [
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "December 2024"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "in December 2024"
+        },
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "December 2024"
+        },
+        {
+          "source": "2024-12-17-gp-consultation",
+          "text": "early December 2024"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 55,
+    "q": "What did the GP tell me to do in October 2018?",
+    "facts": [
+      [
+        {
+          "source": "2018-10-09-gp-consultation",
+          "text": "Stop sprinting"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 56,
+    "q": "What caused the relapse in September 2022?",
+    "facts": [
+      [
+        {
+          "source": "2022-09-21-sports-consultation",
+          "text": "hill sprints"
+        },
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "sprint intervals"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 57,
+    "q": "What injections did I have in 2019?",
+    "facts": [
+      [
+        {
+          "source": "2019-05-14-injection-trochanteric",
+          "text": ""
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "14 May 2019"
+        },
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "injections into the trochanteric bursa"
+        }
+      ],
+      [
+        {
+          "source": "2019-09-24-injection-trochanteric",
+          "text": ""
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "24 September 2019"
+        },
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "injections into the trochanteric bursa"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 58,
+    "q": "What happened to my back in 2021?",
+    "facts": [
+      [
+        {
+          "source": "2021-06-15-physio-discharge",
+          "text": "considered resolved"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "Resolved"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "full recovery"
+        },
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "back in full football"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 59,
+    "q": "Which treatment helped me the most in 2020?",
+    "facts": [
+      [
+        {
+          "source": "2020-11-30-prolotherapy-course-1",
+          "text": "Clear improvement"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "clearly helpful"
+        },
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "turning point"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 91,
+    "q": "What did the April 2026 referral letter say?",
+    "facts": [
+      [
+        {
+          "source": "2026-04-14-referral-letter",
+          "text": "Referral back"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 93,
+    "q": "How many more kilograms can my right leg push out to the side than my left?",
+    "facts": [
+      [
+        {
+          "source": "2026-03-03-physio-reassessment.pdf",
+          "text": "Abduction (kg)"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 94,
+    "q": "How many MRI scans of my lower back have I had?",
+    "facts": [
+      [
+        {
+          "source": "2019-03-12-mri-lumbar",
+          "text": ""
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "12 March 2019"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "spring 2019"
+        }
+      ],
+      [
+        {
+          "source": "2022-10-11-mri-lumbar",
+          "text": ""
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "11 October 2022"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "MRI of October 2022"
+        }
+      ],
+      [
+        {
+          "source": "2025-01-14-mri-lumbar-pelvis",
+          "text": ""
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "14 January 2025"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "MRI of January 2025"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 95,
+    "q": "How many days were there between my two cortisone injections in 2019?",
+    "facts": [
+      [
+        {
+          "source": "2019-05-14-injection-trochanteric.pdf",
+          "text": ""
+        },
+        {
+          "source": "2025-12-09-treatment-summary.pdf",
+          "text": "14 May 2019"
+        }
+      ],
+      [
+        {
+          "source": "2019-09-24-injection-trochanteric.pdf",
+          "text": ""
+        },
+        {
+          "source": "2025-12-09-treatment-summary.pdf",
+          "text": "24 September 2019"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 96,
+    "q": "What did my GP prescribe after my second relapse, and what did the MRI the next month show?",
+    "facts": [
+      [
+        {
+          "source": "2024-12-17-gp-consultation.pdf",
+          "text": "Gabapentin"
+        }
+      ],
+      [
+        {
+          "source": "2025-01-14-mri-lumbar-pelvis",
+          "text": "smaller"
+        },
+        {
+          "source": "2025-01-14-mri-lumbar-pelvis",
+          "text": "Smaller L5/S1"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "had become smaller"
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "protrusion was smaller"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "smaller in January 2025"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 97,
+    "q": "How long did the epidural help my leg, and how much did the prolotherapy the year after help my back?",
+    "facts": [
+      [
+        {
+          "source": "2025-06-17-injection-epidural.pdf",
+          "text": "eight weeks"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "about 8 weeks"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "about eight weeks"
+        }
+      ],
+      [
+        {
+          "source": "2026-05-19-prolotherapy-course-3.pdf",
+          "text": "from 6/10 to 4/10"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "from 6/10 to 4/10"
+        }
+      ]
+    ]
+  }
+]

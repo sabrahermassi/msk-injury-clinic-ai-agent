@@ -18,7 +18,7 @@ from app.ask_notes.documents_router import router as documents_router
 from app.ask_notes.ingest_document import remove_leftover_temporary_files
 from app.ask_notes.router import router as ask_notes_router
 from app.core.allowed_callers import AllowedCallersOnly
-from app.core import audit, embed, llm
+from app.core import audit, embed, llm, step_log
 from app.core.auth_router import router as auth_router
 from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelUnavailableError
@@ -45,6 +45,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     Then the chat and embedding models, so the first question doesn't wait for Ollama to load them.
     Tests use TestClient(app) without `with`, so this doesn't run in tests."""
     install_log_redaction()  # names, emails and phone numbers never reach a log line, whoever wrote it
+    step_log.setup()
     remove_leftover_temporary_files()  # a .tmp file in data/docs/ is an upload that died before its rename
     settle_leftovers()
     remove_old_rows()

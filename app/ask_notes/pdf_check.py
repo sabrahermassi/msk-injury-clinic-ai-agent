@@ -15,6 +15,7 @@ from multiprocessing.connection import Connection
 import pdfplumber
 
 from app.ask_notes.pdf_layout import Item, read_page
+from app.core.step_log import logged
 
 logger = logging.getLogger(__name__)
 # On a damaged file, pdfminer logs warnings that print pieces of the file's content. Notes and PDFs are health
@@ -73,6 +74,7 @@ def looks_like_scan(pages: list[str]) -> bool:
     return total < MIN_TOTAL_CHARS or total / len(pages) < MIN_CHARS_PER_PAGE
 
 
+@logged
 def check_bytes(data: bytes) -> None:
     """The checks that need no parser: empty, type by content, size. Raises PdfRefused."""
     if not data:
@@ -116,6 +118,7 @@ def run_check_in_child(connection: Connection, data: bytes) -> None:
         connection.close()
 
 
+@logged
 def check_pdf_isolated(data: bytes, seconds: float = CHECK_SECONDS) -> PdfText:
     """check_pdf in a short-lived child process that is killed when it runs over `seconds`.
 

@@ -1,0 +1,406 @@
+{
+ "variant": "baseline",
+ "summary": {
+  "together": 5,
+  "reaches": 25,
+  "of": 30,
+  "median_chars": 739,
+  "filler_share": 0.29,
+  "kinds": {
+   "later_entry": {
+    "together": 0,
+    "reaches": 4,
+    "of": 5
+   },
+   "back_reference": {
+    "together": 0,
+    "reaches": 2,
+    "of": 5
+   },
+   "far_above": {
+    "together": 0,
+    "reaches": 5,
+    "of": 5
+   },
+   "outside_table": {
+    "together": 0,
+    "reaches": 4,
+    "of": 5
+   },
+   "page_break": {
+    "together": 0,
+    "reaches": 5,
+    "of": 5
+   },
+   "filler": {
+    "together": 5,
+    "reaches": 5,
+    "of": 5
+   }
+  },
+  "right_when_reached": 15,
+  "right_when_not_reached": 2
+ },
+ "rows": [
+  {
+   "kind": "later_entry",
+   "question": "How long did the injection into my right knee joint help?",
+   "reaches": true,
+   "together": false,
+   "chars": 1133,
+   "passages": 5,
+   "filler": 0,
+   "right": false,
+   "refused": true,
+   "answer": "I couldn't find a reliable answer in your notes."
+  },
+  {
+   "kind": "later_entry",
+   "question": "How did the shockwave on my left patellar tendon go?",
+   "reaches": false,
+   "together": false,
+   "chars": 1652,
+   "passages": 2,
+   "filler": 0,
+   "right": false,
+   "refused": true,
+   "answer": "I couldn't find a reliable answer in your notes."
+  },
+  {
+   "kind": "later_entry",
+   "question": "Why was taping of my right kneecap not repeated?",
+   "reaches": true,
+   "together": false,
+   "chars": 3991,
+   "passages": 5,
+   "filler": 0,
+   "right": true,
+   "refused": false,
+   "answer": "The taping of the right kneecap was not repeated because it irritated the skin."
+  },
+  {
+   "kind": "later_entry",
+   "question": "Did the hyaluronic acid injection into my left knee help?",
+   "reaches": true,
+   "together": false,
+   "chars": 1966,
+   "passages": 5,
+   "filler": 0,
+   "right": true,
+   "refused": false,
+   "answer": "The hyaluronic acid injection into your left knee did not help with shoulder clicking."
+  },
+  {
+   "kind": "later_entry",
+   "question": "Why did I stop wearing the soft brace on my left knee?",
+   "reaches": true,
+   "together": false,
+   "chars": 1958,
+   "passages": 5,
+   "filler": 0,
+   "right": true,
+   "refused": false,
+   "answer": "You stopped wearing the soft brace on your left knee after three days because it would slip down when walking."
+  },
+  {
+   "kind": "back_reference",
+   "question": "How much of the supraspinatus tendon in my right shoulder is torn?",
+   "reaches": true,
+   "together": false,
+   "chars": 460,
+   "passages": 5,
+   "filler": 0,
+   "right": true,
+   "refused": false,
+   "answer": "About a third of the supraspinatus tendon in your right shoulder is torn."
+  },
+  {
+   "kind": "back_reference",
+   "question": "Is surgery advised for my right shoulder?",
+   "reaches": true,
+   "together": false,
+   "chars": 372,
+   "passages": 5,
+   "filler": 1,
+   "right": true,
+   "refused": false,
+   "answer": "Surgery is not advised for your right shoulder at this stage."
+  },
+  {
+   "kind": "back_reference",
+   "question": "Does my left shoulder need treatment?",
+   "reaches": false,
+   "together": false,
+   "chars": 499,
+   "passages": 5,
+   "filler": 0,
+   "right": true,
+   "refused": false,
+   "answer": "Your left shoulder does not need treatment."
+  },
+  {
+   "kind": "back_reference",
+   "question": "Which arm should I not lift above head height?",
+   "reaches": false,
+   "together": false,
+   "chars": 192,
+   "passages": 3,
+   "filler": 0,
+   "right": true,
+   "refused": false,
+   "answer": "The surgeon said you should not lift your right arm above head height."
+  },
+  {
+   "kind": "back_reference",
+   "question": "When can an injection be offered for my right shoulder?",
+   "reaches": false,
+   "together": false,
+   "chars": 717,
+   "passages": 5,
+   "filler": 1,
+   "right": false,
+   "refused": true,
+   "answer": "I could not find that in your notes."
+  },
+  {
+   "kind": "far_above",
+   "question": "What was the flexion of my right shoulder on 7 June 2024?",
+   "reaches": true,
+   "together": false,
+   "chars": 465,
+   "passages": 5,
+   "filler": 1,
+   "right": false,
+   "refused": true,
+   "answer": "I couldn't find a reliable answer in your notes."
+  },
+  {
+   "kind": "far_above",
+   "question": "How strong was abduction in my left shoulder on 7 June 2024?",
+   "reaches": true,
+   "together": false,
+   "chars": 308,
+   "passages": 5,
+   "filler": 1,
+   "right": false,
+   "refused": false,
+   "answer": "Abduction strength in your left shoulder on 7 June 2024 was not strong enough to be measured."
+  },
+  {
+   "kind": "far_above",
+   "question": "What was the external rotation of my right shoulder on 30 August 2024?",
+   "reaches": true,
+   "together": false,
+   "chars": 379,
+   "passages": 5,
+   "filler": 0,
+   "right": false,
+   "refused": false,
+   "answer": "The external rotation of your right shoulder on 30 August 2024 was 75 degrees."
+  },
+  {
+   "kind": "far_above",
+   "question": "What was abduction strength in my right shoulder on 30 August 2024?",
+   "reaches": true,
+   "together": false,
+   "chars": 290,
+   "passages": 5,
+   "filler": 1,
+   "right": false,
+   "refused": false,
+   "answer": "Abduction strength in your right shoulder on 30 August 2024 was 11 kg."
+  },
+  {
+   "kind": "far_above",
+   "question": "Was the painful arc positive in my right shoulder at the August exam?",
+   "reaches": true,
+   "together": false,
+   "chars": 342,
+   "passages": 5,
+   "filler": 1,
+   "right": false,
+   "refused": false,
+   "answer": "The painful arc was positive in your right shoulder at the August exam."
+  },
+  {
+   "kind": "outside_table",
+   "question": "Why did I stop taking ibuprofen?",
+   "reaches": true,
+   "together": false,
+   "chars": 604,
+   "passages": 4,
+   "filler": 1,
+   "right": false,
+   "refused": true,
+   "answer": "I couldn't find a reliable answer in your notes."
+  },
+  {
+   "kind": "outside_table",
+   "question": "What side effect did codeine give me?",
+   "reaches": true,
+   "together": false,
+   "chars": 486,
+   "passages": 4,
+   "filler": 1,
+   "right": true,
+   "refused": false,
+   "answer": "Codeine caused constipation."
+  },
+  {
+   "kind": "outside_table",
+   "question": "Why was I given omeprazole?",
+   "reaches": false,
+   "together": false,
+   "chars": 159,
+   "passages": 1,
+   "filler": 1,
+   "right": false,
+   "refused": false,
+   "answer": "You were given omeprazole to be taken in the morning starting on 14 April 2024."
+  },
+  {
+   "kind": "outside_table",
+   "question": "Why did I stop amitriptyline?",
+   "reaches": true,
+   "together": false,
+   "chars": 481,
+   "passages": 3,
+   "filler": 1,
+   "right": false,
+   "refused": false,
+   "answer": "You stopped amitriptyline to protect your stomach while on anti-inflammatory tablets."
+  },
+  {
+   "kind": "outside_table",
+   "question": "Where was I to use the diclofenac gel?",
+   "reaches": true,
+   "together": false,
+   "chars": 125,
+   "passages": 2,
+   "filler": 1,
+   "right": true,
+   "refused": false,
+   "answer": "You were to use the diclofenac gel on the front of your right shoulder only."
+  },
+  {
+   "kind": "page_break",
+   "question": "How far did my right knee bend at the twelve week report?",
+   "reaches": true,
+   "together": false,
+   "chars": 4738,
+   "passages": 5,
+   "filler": 1,
+   "right": false,
+   "refused": true,
+   "answer": "I couldn't find a reliable answer in your notes."
+  },
+  {
+   "kind": "page_break",
+   "question": "What should I avoid because of my left knee tendon pain?",
+   "reaches": true,
+   "together": false,
+   "chars": 2729,
+   "passages": 5,
+   "filler": 0,
+   "right": true,
+   "refused": false,
+   "answer": "You were told by the doctor to avoid jumping because your single leg squat is currently bending to 125 degrees."
+  },
+  {
+   "kind": "page_break",
+   "question": "Which of my hips was weaker?",
+   "reaches": true,
+   "together": false,
+   "chars": 2375,
+   "passages": 2,
+   "filler": 0,
+   "right": true,
+   "refused": false,
+   "answer": "Your left hip was weaker."
+  },
+  {
+   "kind": "page_break",
+   "question": "When should I replace my running shoes?",
+   "reaches": true,
+   "together": false,
+   "chars": 2504,
+   "passages": 3,
+   "filler": 0,
+   "right": false,
+   "refused": true,
+   "answer": "I couldn't find a reliable answer in your notes."
+  },
+  {
+   "kind": "page_break",
+   "question": "What reduced my night waking?",
+   "reaches": true,
+   "together": false,
+   "chars": 2543,
+   "passages": 3,
+   "filler": 0,
+   "right": true,
+   "refused": false,
+   "answer": "A pillow under the arm helped reduce your night waking."
+  },
+  {
+   "kind": "filler",
+   "question": "What did the physiotherapy clinic say about swimming?",
+   "reaches": true,
+   "together": true,
+   "chars": 1561,
+   "passages": 12,
+   "filler": 8,
+   "right": true,
+   "refused": false,
+   "answer": "The physiotherapy clinic said you could swim breaststroke with your head up, but front crawl was not recommended yet."
+  },
+  {
+   "kind": "filler",
+   "question": "What did the physiotherapy clinic say about driving?",
+   "reaches": true,
+   "together": true,
+   "chars": 1576,
+   "passages": 12,
+   "filler": 8,
+   "right": true,
+   "refused": false,
+   "answer": "The physiotherapy clinic said you can drive again as long as you can turn the wheel without pain."
+  },
+  {
+   "kind": "filler",
+   "question": "What leg press weight did the physiotherapy clinic allow?",
+   "reaches": true,
+   "together": true,
+   "chars": 2043,
+   "passages": 10,
+   "filler": 6,
+   "right": true,
+   "refused": false,
+   "answer": "The physiotherapy clinic allowed a leg press weight of 60 kg."
+  },
+  {
+   "kind": "filler",
+   "question": "How long did the clinic say I could cycle outdoors?",
+   "reaches": true,
+   "together": true,
+   "chars": 1435,
+   "passages": 11,
+   "filler": 6,
+   "right": true,
+   "refused": false,
+   "answer": "The clinic said you could cycle outdoors for 30 minutes."
+  },
+  {
+   "kind": "filler",
+   "question": "What advice did the clinic give me about kneeling in the garden?",
+   "reaches": true,
+   "together": true,
+   "chars": 761,
+   "passages": 6,
+   "filler": 4,
+   "right": true,
+   "refused": false,
+   "answer": "The clinic advised to kneel on a pad and get up after ten minutes."
+  }
+ ]
+}

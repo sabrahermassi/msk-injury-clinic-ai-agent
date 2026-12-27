@@ -169,6 +169,18 @@ def test_the_header_is_embedded_but_never_saved_in_the_chunk_text(models: Models
     assert [page for page, *_ in chunks] == sorted(page for page, *_ in chunks)  # in document order
 
 
+def test_the_fields_are_read_before_the_small_chunks_are_joined(models: Models, monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[int] = []
+
+    def fields_of(chunks: Any) -> DocumentFields:
+        seen.append(len(chunks))
+        return FIELDS
+
+    monkeypatch.setattr(ingest, "fields_of", fields_of)
+    saved = ingest.read_and_embed(pdf(), MODEL)[3]
+    assert len(saved) < seen[0] and len(models.embedded) == len(saved)
+
+
 def test_the_pages_with_no_text_are_returned_for_the_upload_result(models: Models) -> None:
     _, blank_pages, _, chunks = ingest.read_and_embed(pdf("13-partly-scanned.pdf"), MODEL)
     assert blank_pages == [2] and chunks

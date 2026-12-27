@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from app.ask_notes.pdf_check import check_pdf
 from app.ask_notes.pdf_layout import Line, Table, column_gap
 
@@ -186,3 +188,121 @@ def test_a_small_table_beside_a_table_that_crosses_the_middle_is_kept_too() -> N
     layout = wide_table_with_side_content(side)
     assert order_of(layout) == [LEFT, LEFT, RIGHT, RIGHT, "TABLE", "TABLE", BELOW_LEFT, BELOW_RIGHT]
     assert [item.rows for item in layout if isinstance(item, Table)][1] == [["Dose", "mg"], ["A", "5"]]
+
+
+# ---- two columns with lines that run across the page ----
+
+
+WRAP_LEFT = ["The left column holds the first part of the visit", "notes, written as running text that goes on to", "the next line the way a real report does it"]
+WRAP_RIGHT = ["The right column holds the second part of the visit", "notes, also written as running text that goes on", "to the next line in the same way as the left"]
+
+
+def columns_between(above: str, below: str) -> list[str]:
+    """Three rows in two columns, with one stream above them and one below."""
+    rows = "".join(text_at(57, y, a, size=9) + text_at(320, y, b, size=9) for y, a, b in zip((700, 680, 660), WRAP_LEFT, WRAP_RIGHT, strict=True))
+    return order_of(check_pdf(pdf_with(above + rows + below)).layout)
+
+
+def test_a_full_width_line_does_not_turn_two_columns_into_one() -> None:
+    signed = "Signed by the physiotherapist who saw the patient at the clinic on the day of this visit, for the records"
+    texts = columns_between("", text_at(57, 600, signed))
+    assert texts == [*WRAP_LEFT, *WRAP_RIGHT, signed]
+
+
+def test_a_row_of_labelled_fields_above_two_columns_stays_one_row() -> None:
+    fields = text_at(57, 740, "Patient: Alex Sample") + text_at(365, 740, "Date of birth: 14 May 1990")
+    signed = "Signed by the physiotherapist who saw the patient at the clinic on the day of this visit, for the records"
+    for below in ("", text_at(57, 600, signed)):
+        assert columns_between(fields, below)[0] == "Patient: Alex Sample Date of birth: 14 May 1990"
+
+
+def test_a_form_with_short_values_is_still_read_row_by_row() -> None:
+    long_line = "This sentence runs across the whole page, so no gap is found between the names and their values here"
+    rows = "".join(text_at(57, y, name) + text_at(320, y, "400 mg") for name, y in (("Ibuprofen", 700), ("Naproxen", 680)))
+    assert order_of(check_pdf(pdf_with(rows + text_at(57, 640, long_line) + text_at(57, 620, long_line))).layout)[:2] == ["Ibuprofen 400 mg", "Naproxen 400 mg"]
+
+
+def test_two_labelled_sentences_side_by_side_stay_in_their_columns() -> None:
+    left, right = "Knee: the left knee was examined again today", "Plan: rest the knee for two full weeks now"
+    rows = "".join(text_at(57, y, a, size=9) + text_at(320, y, b, size=9)
+                   for y, a, b in ((700, f"{LEFT} 0", f"{RIGHT} 0"), (680, left, right), (660, f"{LEFT} 2", f"{RIGHT} 2")))
+    assert order_of(check_pdf(pdf_with(rows)).layout) == [f"{LEFT} 0", left, f"{LEFT} 2", f"{RIGHT} 0", right, f"{RIGHT} 2"]
+
+
+def test_the_same_labels_on_both_sides_stay_in_their_columns() -> None:
+    rows = text_at(57, 720, "Left knee", "F2") + text_at(320, 720, "Right knee", "F2") + "".join(
+        text_at(57, y, f"{name}: 130 degrees") + text_at(320, y, f"{name}: 85 degrees") for name, y in (("Flexion", 700), ("Extension", 680), ("Rotation", 660), ("Abduction", 640), ("Adduction", 620)))
+    assert order_of(check_pdf(pdf_with(rows)).layout) == [
+        "Left knee", *(f"{name}: 130 degrees" for name in ("Flexion", "Extension", "Rotation", "Abduction", "Adduction")),
+        "Right knee", *(f"{name}: 85 degrees" for name in ("Flexion", "Extension", "Rotation", "Abduction", "Adduction")),
+    ]
+
+
+def test_a_table_without_borders_under_a_title_keeps_its_rows() -> None:
+    title = text_at(57, 740, "Medicines taken since the first visit and what was decided about each one of them at the clinic")
+    rows = [("Ibuprofen 400 mg three times a day", "stopped after stomach upset in May"),
+            ("Paracetamol 1 g up to four times a day", "still taken when the pain is bad"),
+            ("Naproxen 250 mg twice a day with food", "not started, advised against it")]
+    stream = title + "".join(text_at(57, 700 - 20 * n, name) + text_at(320, 700 - 20 * n, note) for n, (name, note) in enumerate(rows))
+    assert order_of(check_pdf(pdf_with(stream)).layout)[1:] == [f"{name} {note}" for name, note in rows]
+
+
+def test_fields_under_column_headings_stay_in_their_columns_when_one_side_misses_a_row() -> None:
+    left = ["Flexion: 130 degrees", "Extension: 0 degrees", "Swelling: none at all", "Warmth: none today", "Strength: full again"]
+    right = ["Extension: 10 degrees", "Swelling: marked today", "Warmth: clearly raised", "Strength: still weak", "Bruising: fading now"]
+    stream = text_at(57, 720, "Left knee", "F2") + text_at(320, 720, "Right knee", "F2")
+    stream += "".join(text_at(57, 700 - 20 * n, a) + text_at(320, 700 - 20 * n, b) for n, (a, b) in enumerate(zip(left, right, strict=True)))
+    assert order_of(check_pdf(pdf_with(stream)).layout) == ["Left knee", *left, "Right knee", *right]
+
+
+def test_a_table_without_borders_keeps_its_rows_when_its_cells_wrap() -> None:
+    title = text_at(57, 740, "Medicines taken since the first visit and what was decided about each one of them at the clinic")
+    rows = [("Ibuprofen 400 mg three times a day", "stopped after stomach upset in May"),
+            ("with food, for the swollen knee", "and not to be started again"),
+            ("Paracetamol 1 g up to four times a day", "Still taken when the pain is bad"),
+            ("at least four hours between doses", "mostly in the evening after work"),
+            ("Naproxen 250 mg twice a day with food", "Not started, advised against it"),
+            ("if the other two do not help at all", "because of the stomach upset")]
+    rows[0] = (rows[0][0], "Stopped after stomach upset in May")
+    stream = title + "".join(text_at(57, 700 - 15 * n, a) + text_at(320, 700 - 15 * n, b) for n, (a, b) in enumerate(rows))
+    assert order_of(check_pdf(pdf_with(stream)).layout)[1:] == [f"{a} {b}" for a, b in rows]
+
+
+@pytest.mark.parametrize(("gap_at", "right_heading"), [(320, True), (320, False), (250, True)])
+def test_column_headings_at_different_heights_are_not_read_as_a_page_header(gap_at: int, right_heading: bool) -> None:
+    left = ["Flexion: 130 degrees here", "Swelling: none at all now", "Warmth: none felt today", "Strength: full once again", "Gait: normal once again"]
+    right = ["Pain: three of ten today", "Bruising: fading slowly now", "Stairs: only with a rail", "Squat: to half depth only", "Sleep: no longer broken"]
+    stream = text_at(57, 730, "Left knee", "F2", size=9) + (text_at(gap_at, 718, "Right knee", "F2", size=9) if right_heading else "")
+    stream += "".join(text_at(57, 700 - 20 * n, a, size=9) + text_at(gap_at, 700 - 20 * n, b, size=9)
+                      for n, (a, b) in enumerate(zip(left, right, strict=True)))
+    headed = ["Right knee"] if right_heading else []
+    assert order_of(check_pdf(pdf_with(stream)).layout) == ["Left knee", *left, *headed, *right]
+
+
+def test_header_fields_above_a_left_aligned_title_stay_one_row() -> None:
+    fields = text_at(57, 750, "Patient: Alex Sample") + text_at(365, 750, "Date of birth: 14 May 1990")
+    title = text_at(57, 725, "Knee report", "F2")
+    assert columns_between(fields + title, "")[0] == "Patient: Alex Sample Date of birth: 14 May 1990"
+
+
+def test_header_fields_under_a_letterhead_stay_one_row() -> None:
+    letterhead = text_at(57, 770, "Meridian Physiotherapy", "F2") + text_at(57, 755, "5 Mill Lane", size=9)
+    fields = text_at(57, 735, "Patient: Alex Sample") + text_at(365, 735, "Date of birth: 14 May 1990")
+    assert "Patient: Alex Sample Date of birth: 14 May 1990" in columns_between(letterhead + fields, "")
+
+
+@pytest.mark.parametrize("gap_at", [320, 250])
+def test_column_headings_naming_no_side_are_not_read_as_a_page_header(gap_at: int) -> None:
+    left = ["Flexion: 130 degrees here", "Swelling: none at all now", "Warmth: none felt today", "Strength: full once again"]
+    right = ["Pain: three of ten today", "Bruising: fading slowly now", "Stairs: only with a rail", "Squat: to half depth only"]
+    stream = text_at(57, 730, "Before surgery", "F2", size=9) + text_at(gap_at, 718, "After surgery", "F2", size=9)
+    stream += "".join(text_at(57, 700 - 20 * n, a, size=9) + text_at(gap_at, 700 - 20 * n, b, size=9)
+                      for n, (a, b) in enumerate(zip(left, right, strict=True)))
+    assert order_of(check_pdf(pdf_with(stream)).layout) == ["Before surgery", *left, "After surgery", *right]
+
+
+@pytest.mark.parametrize(("left", "right"), [("Left knee:", "Right knee:"), ("Before surgery:", "After surgery:")])
+def test_column_headings_ending_in_a_colon_stay_on_their_columns(left: str, right: str) -> None:
+    stream = text_at(57, 720, left, "F2") + text_at(320, 720, right, "F2")
+    stream += "".join(text_at(57, y, a, size=9) + text_at(320, y, b, size=9) for y, a, b in zip((700, 680, 660), WRAP_LEFT, WRAP_RIGHT, strict=True))
+    assert order_of(check_pdf(pdf_with(stream)).layout) == [left, *WRAP_LEFT, right, *WRAP_RIGHT]

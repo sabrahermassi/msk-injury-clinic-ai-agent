@@ -31,6 +31,7 @@ from app.agent.facts import MAX_FACT_CHARS, save_fact
 from app.ask_notes.retrieve import RetrievedChunk, retrieve
 from app.core.env import require_env
 from app.core.search_filters import SearchFilters
+from app.core.step_log import logged
 
 logger = logging.getLogger(__name__)
 
@@ -106,6 +107,7 @@ class ToolRegistry:
         """
         return self.get(name).args_model.model_validate(raw_args)
 
+    @logged
     def run(self, name: str, raw_args: dict[str, Any]) -> str:
         """Check the arguments, then run a tool that only reads. A tool that writes is refused here:
         it runs only through run_confirmed, after the user said yes (app/agent/writes.py)."""
