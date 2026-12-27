@@ -353,7 +353,8 @@ Golden set: unchanged.
 run on 2026-12-26 (`truth-2026-12-26T22-42-48.json`, not committed because of its size):
 
 - **139 of 300 answers passed** (47, 46 and 46 of 100 per run).
-- Two of the five emergency questions got no emergency message in any run.
+- Two of the five emergency questions got no emergency message in any run. Their wordings are now on the emergency list,
+  checked by its tests (the golden set has not been run again).
 - The largest group of failures was answers refused although the PDFs hold them.
 - The run was made before the field check learned accented letters; no name in the story PDFs has one.
 
@@ -477,7 +478,7 @@ The web page is the Agent page on http://localhost:5173 (start the whole app, ro
 - **App logs:** every step of an upload and a question writes a line when it starts and when it ends or fails, with a run id,
   the time taken and the error's type. They hold ids and counts, never text (`app/core/step_log.py`).
 - **Traces:** eval runs on made-up data also keep what went into and came out of each step, text included
-  (`app/core/step_trace.py`). The truth test saves them with each answer. A long text that repeats in one
-  trace is written only the first time.
+  (`app/core/step_trace.py`). The truth test saves them with each answer.
+  A step that fails is recorded with its error; a mistake in recording only marks the value "not recorded", and the step runs on.
 - Upload trace: `uv run --env-file .env.eval python -m app.agent.upload_trace`
 - Read one trace: `uv run python -m app.agent.show_trace <result file> <question number or PDF name>`

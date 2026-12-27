@@ -58,16 +58,13 @@ def test_long_values_are_cut_and_vectors_only_counted() -> None:
     assert step_trace.short(list(range(40)))[-1] == "… 10 more"
 
 
-def test_a_repeated_long_text_is_written_once() -> None:
-    first: dict[str, int] = {}
-    text = "p" * 500
-    assert step_trace.once({"in": [text]}, 1, first) == {"in": [text]}
-    again = step_trace.once([text, "short"], 2, first)
-    assert again == [f"<same as in step 1: {'p' * step_trace.REPEAT_SHOWN}…>", "short"]
+def test_a_mistake_in_recording_never_fails_the_step(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(value: object) -> object:
+        raise TypeError("a mistake in the trace")
 
-
-def test_a_repeated_record_is_written_once() -> None:
-    first: dict[str, int] = {}
-    chunk = {"chunk_id": 1, "text": "p" * 100, "section": "s" * 40}
-    assert step_trace.once(chunk, 1, first) == chunk
-    assert step_trace.once([chunk], 3, first)[0].startswith("<same as in step 1: ")
+    monkeypatch.setattr(input_check, "emergency_level", lambda text: "medical")
+    monkeypatch.setattr(step_trace, "short", broken)
+    records: list[dict[str, object]] = []
+    with step_trace.recording(("app.ask_notes.input_check:emergency_level",), records):
+        assert input_check.emergency_level("one") == "medical"
+    assert records[0]["out"] == "<not recorded: TypeError>"

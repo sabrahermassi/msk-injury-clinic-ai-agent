@@ -63,3 +63,15 @@ def test_a_stream_stopped_early_still_ends_its_log(caplog: pytest.LogCaptureFixt
         next(stream)
         stream.close()  # type: ignore[attr-defined]
     assert "failed" in caplog.text and "error=GeneratorExit" in caplog.text
+
+
+def test_a_mistake_in_logging_never_fails_the_step(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(value: object) -> str:
+        raise TypeError("a mistake in the log")
+
+    @step_log.logged
+    def read(note: str) -> str:
+        return note
+
+    monkeypatch.setattr(step_log, "described", broken)
+    assert read("my knee hurts") == "my knee hurts"

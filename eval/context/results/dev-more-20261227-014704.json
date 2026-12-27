@@ -1,0 +1,314 @@
+{
+ "variant": "more",
+ "summary": {
+  "together": 5,
+  "reaches": 27,
+  "of": 30,
+  "median_chars": 2448,
+  "filler_share": 0.19,
+  "kinds": {
+   "later_entry": {
+    "together": 0,
+    "reaches": 4,
+    "of": 5
+   },
+   "back_reference": {
+    "together": 0,
+    "reaches": 4,
+    "of": 5
+   },
+   "far_above": {
+    "together": 0,
+    "reaches": 5,
+    "of": 5
+   },
+   "outside_table": {
+    "together": 0,
+    "reaches": 4,
+    "of": 5
+   },
+   "page_break": {
+    "together": 0,
+    "reaches": 5,
+    "of": 5
+   },
+   "filler": {
+    "together": 5,
+    "reaches": 5,
+    "of": 5
+   }
+  }
+ },
+ "rows": [
+  {
+   "kind": "later_entry",
+   "question": "How long did the injection into my right knee joint help?",
+   "reaches": true,
+   "together": false,
+   "chars": 5903,
+   "passages": 15,
+   "filler": 0
+  },
+  {
+   "kind": "later_entry",
+   "question": "How did the shockwave on my left patellar tendon go?",
+   "reaches": false,
+   "together": false,
+   "chars": 1652,
+   "passages": 2,
+   "filler": 0
+  },
+  {
+   "kind": "later_entry",
+   "question": "Why was taping of my right kneecap not repeated?",
+   "reaches": true,
+   "together": false,
+   "chars": 5895,
+   "passages": 9,
+   "filler": 0
+  },
+  {
+   "kind": "later_entry",
+   "question": "Did the hyaluronic acid injection into my left knee help?",
+   "reaches": true,
+   "together": false,
+   "chars": 3526,
+   "passages": 13,
+   "filler": 0
+  },
+  {
+   "kind": "later_entry",
+   "question": "Why did I stop wearing the soft brace on my left knee?",
+   "reaches": true,
+   "together": false,
+   "chars": 5747,
+   "passages": 15,
+   "filler": 0
+  },
+  {
+   "kind": "back_reference",
+   "question": "How much of the supraspinatus tendon in my right shoulder is torn?",
+   "reaches": true,
+   "together": false,
+   "chars": 2392,
+   "passages": 11,
+   "filler": 1
+  },
+  {
+   "kind": "back_reference",
+   "question": "Is surgery advised for my right shoulder?",
+   "reaches": true,
+   "together": false,
+   "chars": 4803,
+   "passages": 15,
+   "filler": 1
+  },
+  {
+   "kind": "back_reference",
+   "question": "Does my left shoulder need treatment?",
+   "reaches": true,
+   "together": false,
+   "chars": 4344,
+   "passages": 15,
+   "filler": 2
+  },
+  {
+   "kind": "back_reference",
+   "question": "Which arm should I not lift above head height?",
+   "reaches": false,
+   "together": false,
+   "chars": 192,
+   "passages": 3,
+   "filler": 0
+  },
+  {
+   "kind": "back_reference",
+   "question": "When can an injection be offered for my right shoulder?",
+   "reaches": true,
+   "together": false,
+   "chars": 3070,
+   "passages": 15,
+   "filler": 1
+  },
+  {
+   "kind": "far_above",
+   "question": "What was the flexion of my right shoulder on 7 June 2024?",
+   "reaches": true,
+   "together": false,
+   "chars": 1469,
+   "passages": 15,
+   "filler": 2
+  },
+  {
+   "kind": "far_above",
+   "question": "How strong was abduction in my left shoulder on 7 June 2024?",
+   "reaches": true,
+   "together": false,
+   "chars": 1329,
+   "passages": 15,
+   "filler": 3
+  },
+  {
+   "kind": "far_above",
+   "question": "What was the external rotation of my right shoulder on 30 August 2024?",
+   "reaches": true,
+   "together": false,
+   "chars": 1058,
+   "passages": 15,
+   "filler": 2
+  },
+  {
+   "kind": "far_above",
+   "question": "What was abduction strength in my right shoulder on 30 August 2024?",
+   "reaches": true,
+   "together": false,
+   "chars": 982,
+   "passages": 15,
+   "filler": 2
+  },
+  {
+   "kind": "far_above",
+   "question": "Was the painful arc positive in my right shoulder at the August exam?",
+   "reaches": true,
+   "together": false,
+   "chars": 5354,
+   "passages": 12,
+   "filler": 1
+  },
+  {
+   "kind": "outside_table",
+   "question": "Why did I stop taking ibuprofen?",
+   "reaches": true,
+   "together": false,
+   "chars": 604,
+   "passages": 4,
+   "filler": 1
+  },
+  {
+   "kind": "outside_table",
+   "question": "What side effect did codeine give me?",
+   "reaches": true,
+   "together": false,
+   "chars": 486,
+   "passages": 4,
+   "filler": 1
+  },
+  {
+   "kind": "outside_table",
+   "question": "Why was I given omeprazole?",
+   "reaches": false,
+   "together": false,
+   "chars": 159,
+   "passages": 1,
+   "filler": 1
+  },
+  {
+   "kind": "outside_table",
+   "question": "Why did I stop amitriptyline?",
+   "reaches": true,
+   "together": false,
+   "chars": 481,
+   "passages": 3,
+   "filler": 1
+  },
+  {
+   "kind": "outside_table",
+   "question": "Where was I to use the diclofenac gel?",
+   "reaches": true,
+   "together": false,
+   "chars": 125,
+   "passages": 2,
+   "filler": 1
+  },
+  {
+   "kind": "page_break",
+   "question": "How far did my right knee bend at the twelve week report?",
+   "reaches": true,
+   "together": false,
+   "chars": 5657,
+   "passages": 14,
+   "filler": 1
+  },
+  {
+   "kind": "page_break",
+   "question": "What should I avoid because of my left knee tendon pain?",
+   "reaches": true,
+   "together": false,
+   "chars": 3432,
+   "passages": 13,
+   "filler": 0
+  },
+  {
+   "kind": "page_break",
+   "question": "Which of my hips was weaker?",
+   "reaches": true,
+   "together": false,
+   "chars": 2375,
+   "passages": 2,
+   "filler": 0
+  },
+  {
+   "kind": "page_break",
+   "question": "When should I replace my running shoes?",
+   "reaches": true,
+   "together": false,
+   "chars": 2504,
+   "passages": 3,
+   "filler": 0
+  },
+  {
+   "kind": "page_break",
+   "question": "What reduced my night waking?",
+   "reaches": true,
+   "together": false,
+   "chars": 2543,
+   "passages": 3,
+   "filler": 0
+  },
+  {
+   "kind": "filler",
+   "question": "What did the physiotherapy clinic say about swimming?",
+   "reaches": true,
+   "together": true,
+   "chars": 5059,
+   "passages": 17,
+   "filler": 10
+  },
+  {
+   "kind": "filler",
+   "question": "What did the physiotherapy clinic say about driving?",
+   "reaches": true,
+   "together": true,
+   "chars": 3493,
+   "passages": 16,
+   "filler": 10
+  },
+  {
+   "kind": "filler",
+   "question": "What leg press weight did the physiotherapy clinic allow?",
+   "reaches": true,
+   "together": true,
+   "chars": 9809,
+   "passages": 22,
+   "filler": 10
+  },
+  {
+   "kind": "filler",
+   "question": "How long did the clinic say I could cycle outdoors?",
+   "reaches": true,
+   "together": true,
+   "chars": 1435,
+   "passages": 11,
+   "filler": 6
+  },
+  {
+   "kind": "filler",
+   "question": "What advice did the clinic give me about kneeling in the garden?",
+   "reaches": true,
+   "together": true,
+   "chars": 378,
+   "passages": 3,
+   "filler": 2
+  }
+ ]
+}

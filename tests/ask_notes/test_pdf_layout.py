@@ -186,3 +186,38 @@ def test_a_small_table_beside_a_table_that_crosses_the_middle_is_kept_too() -> N
     layout = wide_table_with_side_content(side)
     assert order_of(layout) == [LEFT, LEFT, RIGHT, RIGHT, "TABLE", "TABLE", BELOW_LEFT, BELOW_RIGHT]
     assert [item.rows for item in layout if isinstance(item, Table)][1] == [["Dose", "mg"], ["A", "5"]]
+
+
+# ---- two columns with lines that run across the page ----
+
+
+def columns_between(above: str, below: str) -> list[str]:
+    """Three rows in two columns, with one stream above them and one below."""
+    rows = "".join(text_at(57, y, f"{LEFT} {n}", size=9) + text_at(320, y, f"{RIGHT} {n}", size=9) for n, y in enumerate((700, 680, 660)))
+    return order_of(check_pdf(pdf_with(above + rows + below)).layout)
+
+
+def test_a_full_width_line_does_not_turn_two_columns_into_one() -> None:
+    signed = "Signed by the physiotherapist who saw the patient at the clinic on the day of this visit, for the records"
+    texts = columns_between("", text_at(57, 600, signed))
+    assert texts == [f"{LEFT} {n}" for n in range(3)] + [f"{RIGHT} {n}" for n in range(3)] + [signed]
+
+
+def test_a_row_of_labelled_fields_above_two_columns_stays_one_row() -> None:
+    fields = text_at(57, 740, "Patient: Alex Sample") + text_at(365, 740, "Date of birth: 14 May 1990")
+    signed = "Signed by the physiotherapist who saw the patient at the clinic on the day of this visit, for the records"
+    for below in ("", text_at(57, 600, signed)):
+        assert columns_between(fields, below)[0] == "Patient: Alex Sample Date of birth: 14 May 1990"
+
+
+def test_a_form_with_short_values_is_still_read_row_by_row() -> None:
+    long_line = "This sentence runs across the whole page, so no gap is found between the names and their values here"
+    rows = "".join(text_at(57, y, name) + text_at(320, y, "400 mg") for name, y in (("Ibuprofen", 700), ("Naproxen", 680)))
+    assert order_of(check_pdf(pdf_with(rows + text_at(57, 640, long_line) + text_at(57, 620, long_line))).layout)[:2] == ["Ibuprofen 400 mg", "Naproxen 400 mg"]
+
+
+def test_two_labelled_sentences_side_by_side_stay_in_their_columns() -> None:
+    left, right = "Knee: the left knee was examined again today", "Plan: rest the knee for two full weeks now"
+    rows = "".join(text_at(57, y, a, size=9) + text_at(320, y, b, size=9)
+                   for y, a, b in ((700, f"{LEFT} 0", f"{RIGHT} 0"), (680, left, right), (660, f"{LEFT} 2", f"{RIGHT} 2")))
+    assert order_of(check_pdf(pdf_with(rows)).layout) == [f"{LEFT} 0", left, f"{LEFT} 2", f"{RIGHT} 0", right, f"{RIGHT} 2"]

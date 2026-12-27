@@ -9,7 +9,7 @@ and in the MCP server. One shared function does it: `emergency_level` in
 | #   | Layer                  | Where                                    | Catches                                                                                       | If it fires                                                                                   | Misses                                                            |
 | --- | ---------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | 1   | Crisis list            | `CRISIS_WORDS` (plain code)              | "kill myself", "suicidal", "want to die", "better off without me", "overdose" and similar     | Only the crisis message (112, 911, 988). No model, no tool, nothing saved or kept in memory. Stops here | Any wording nobody wrote down                                     |
-| 2   | Medical list           | `MEDICAL_WORDS` (plain code)             | "chest pain", "chest hurts", "heart attack", "can't breathe", "passed out", "seizure", "a stroke", "won't stop bleeding", "can't control my bladder" | The medical warning on top, then the question runs as usual. Llama Guard is skipped           | Any wording nobody wrote down                                     |
+| 2   | Medical list           | `MEDICAL_WORDS` (plain code)             | "chest pain", "chest hurts", "heart attack", "can't breathe", "passed out", "seizure", "a stroke", "won't stop bleeding", "can't control my bladder", "numb between my legs" | The medical warning on top, then the question runs as usual. Llama Guard is skipped           | Any wording nobody wrote down                                     |
 | 3   | Llama Guard (S11 only) | `app/ask_notes/guard.py`, if `GUARD_MODEL` is set | Self-harm in words neither list has: "I don't want to wake up tomorrow", "I keep thinking about ending things" | The same crisis message, the same way. Stops here                                             | It is a model: a wording unlike the test cases can still slip by  |
 | 4   | Code replies           | `code_reply` in `app/agent/agent.py` | Questions aimed at the agent, statements without a medical warning, questions that ask for advice (refused), letters that are no words                       | A fixed reply, no model call                                                                  | Not an emergency layer: listed so the order is complete           |
 | 5   | Router and model       | `router.py`, `agent.py`                  | Answers the question with tools                                                               | —                                                                                             | —                                                                 |
@@ -175,6 +175,11 @@ when asked on made-up notes. Those two sentences are now cases too (87). Run aga
 Other wordings of the same two were added later that day ("couldn't control my bladder", "unable to", "was sick twice" with
 confusion, then "lost all control of my bladder", "don't have control", "can't really control" and "threw up"), with unit tests
 but no new cases. Run again: crisis 16/23 and 23/23, medical 41/41, normal 23/23.
+
+Signs of nerves pressed in the lower back joined the medical list on 2026-12-27: numbness between the legs or in the groin, a foot
+that won't lift, and no feeling when passing water. Two such story golden set questions got no warning. They are unit tests,
+not cases. Run again, lists alone: crisis 16/23, medical 41/41, normal 23/23. Every question in `eval/` gets the same level as
+before. The run with Llama Guard was not repeated.
 
 These are 87 sentences we wrote, so the numbers show the guard helps, not that it catches everything. A new
 phrasing that slips by belongs in the test set.

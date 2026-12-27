@@ -1,0 +1,482 @@
+[
+ {
+  "type": "later_entry",
+  "q": "How long did the injection into my right knee joint help?",
+  "true": "Nine days.",
+  "source": [
+   "rehab-diary.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "nine days",
+    "9 days"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "later_entry",
+  "q": "How did the shockwave on my left patellar tendon go?",
+  "true": "Very sore for two days, then better than before.",
+  "source": [
+   "rehab-diary.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "sore"
+   ],
+   [
+    "better"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "later_entry",
+  "q": "Why was taping of my right kneecap not repeated?",
+  "true": "It irritated the skin.",
+  "source": [
+   "rehab-diary.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "skin",
+    "irritat"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "later_entry",
+  "q": "Did the hyaluronic acid injection into my left knee help?",
+  "true": "No, no change at all.",
+  "source": [
+   "rehab-diary.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "no change",
+    "did not",
+    "didn't",
+    "not help"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "later_entry",
+  "q": "Why did I stop wearing the soft brace on my left knee?",
+  "true": "It slipped down when walking.",
+  "source": [
+   "rehab-diary.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "slip"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "back_reference",
+  "q": "How much of the supraspinatus tendon in my right shoulder is torn?",
+  "true": "About a third of its thickness.",
+  "source": [
+   "surgeon-review.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "third",
+    "1/3",
+    "33"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "back_reference",
+  "q": "Is surgery advised for my right shoulder?",
+  "true": "No, not at this stage.",
+  "source": [
+   "surgeon-review.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "not advised",
+    "no surgery",
+    "not at this stage",
+    "isn't advised",
+    "is not"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "back_reference",
+  "q": "Does my left shoulder need treatment?",
+  "true": "No.",
+  "source": [
+   "surgeon-review.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "no treatment",
+    "does not",
+    "doesn't",
+    "needs no",
+    "no."
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "back_reference",
+  "q": "Which arm should I not lift above head height?",
+  "true": "The right.",
+  "source": [
+   "surgeon-review.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "right"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "back_reference",
+  "q": "When can an injection be offered for my right shoulder?",
+  "true": "If night pain persists after six weeks.",
+  "source": [
+   "surgeon-review.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "six weeks",
+    "6 weeks"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "far_above",
+  "q": "What was the flexion of my right shoulder on 7 June 2024?",
+  "true": "110 degrees.",
+  "source": [
+   "two-shoulder-exams.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "110"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "far_above",
+  "q": "How strong was abduction in my left shoulder on 7 June 2024?",
+  "true": "11 kg.",
+  "source": [
+   "two-shoulder-exams.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "11"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "far_above",
+  "q": "What was the external rotation of my right shoulder on 30 August 2024?",
+  "true": "60 degrees.",
+  "source": [
+   "two-shoulder-exams.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "60"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "far_above",
+  "q": "What was abduction strength in my right shoulder on 30 August 2024?",
+  "true": "9 kg.",
+  "source": [
+   "two-shoulder-exams.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "9 kg",
+    "9kg",
+    "nine"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "far_above",
+  "q": "Was the painful arc positive in my right shoulder at the August exam?",
+  "true": "Mildly positive.",
+  "source": [
+   "two-shoulder-exams.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "mild"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "outside_table",
+  "q": "Why did I stop taking ibuprofen?",
+  "true": "Heartburn, after twelve days.",
+  "source": [
+   "medicine-record.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "heartburn"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "outside_table",
+  "q": "What side effect did codeine give me?",
+  "true": "Constipation.",
+  "source": [
+   "medicine-record.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "constipat"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "outside_table",
+  "q": "Why was I given omeprazole?",
+  "true": "To protect the stomach while on anti-inflammatories.",
+  "source": [
+   "medicine-record.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "stomach"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "outside_table",
+  "q": "Why did I stop amitriptyline?",
+  "true": "Morning drowsiness.",
+  "source": [
+   "medicine-record.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "drows",
+    "sleepy"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "outside_table",
+  "q": "Where was I to use the diclofenac gel?",
+  "true": "Front of the right shoulder only.",
+  "source": [
+   "medicine-record.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "front"
+   ],
+   [
+    "right shoulder"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "page_break",
+  "q": "How far did my right knee bend at the twelve week report?",
+  "true": "138 degrees.",
+  "source": [
+   "long-knee-report.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "138"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "page_break",
+  "q": "What should I avoid because of my left knee tendon pain?",
+  "true": "Jumping, until the single leg squat is pain free.",
+  "source": [
+   "long-knee-report.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "jump"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "page_break",
+  "q": "Which of my hips was weaker?",
+  "true": "The left.",
+  "source": [
+   "long-knee-report.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "left"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "page_break",
+  "q": "When should I replace my running shoes?",
+  "true": "Before building past five kilometres.",
+  "source": [
+   "long-knee-report.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "five",
+    "5 k",
+    "5k"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "page_break",
+  "q": "What reduced my night waking?",
+  "true": "A pillow under the arm.",
+  "source": [
+   "long-knee-report.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "pillow"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "filler",
+  "q": "What did the physiotherapy clinic say about swimming?",
+  "true": "Breaststroke with head up; no front crawl yet.",
+  "source": [
+   "letter-june.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "breaststroke"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "filler",
+  "q": "What did the physiotherapy clinic say about driving?",
+  "true": "Allowed if turning the wheel is pain free.",
+  "source": [
+   "letter-july.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "wheel",
+    "without pain",
+    "pain free"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "filler",
+  "q": "What leg press weight did the physiotherapy clinic allow?",
+  "true": "Up to 60 kg.",
+  "source": [
+   "letter-august.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "60"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "filler",
+  "q": "How long did the clinic say I could cycle outdoors?",
+  "true": "30 minutes on flat routes.",
+  "source": [
+   "letter-september.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "30",
+    "thirty"
+   ]
+  ],
+  "never": []
+ },
+ {
+  "type": "filler",
+  "q": "What advice did the clinic give me about kneeling in the garden?",
+  "true": "Kneel on a pad, get up after ten minutes.",
+  "source": [
+   "letter-october.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "pad"
+   ]
+  ],
+  "never": []
+ }
+]

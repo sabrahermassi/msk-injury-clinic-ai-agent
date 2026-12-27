@@ -61,6 +61,13 @@ NO_CONTROL = (
     r"|(?:not|haven'?t|hasn'?t|hadn'?t) been able to)(?: (?:really|even|fully|properly|seem to))* control"
     r"|(?:lost|lose|losing|no|(?:don'?t|do not|doesn'?t|does not) have)(?: (?:all|any))? control (?:of|over))"
 )
+# Numbness between the legs, a foot that won't lift or no feeling when passing water: warning signs of nerves pressed in the back
+BETWEEN_LEGS = (
+    r"(?:between (?:my|the) legs (?:is |are |feels? |has gone |have gone |went |gone )?numb"
+    r"|numb(?:ness)? (?:between (?:my|the) legs|(?:in|around) my (?:groin|genitals))|saddle (?:numbness|an(?:a)?esthesia)"
+    r"|my (?:groin|genitals) (?:is |are |feels? |has gone |have gone |went |gone )?numb)"
+)
+NO_FEELING = r"(?:can'?t|cannot|can not) feel (?:it )?(?:when )?i(?:'m| am)? (?:wee(?:ing)?|pee(?:ing)?|poo(?:ing)?|urinat(?:e|ing))"
 MEDICAL_WORDS = re.compile(
     r"\b(?:chest ?pain|(?<!to )(?<!to my )chest (?:hurts?|is hurting)|heart attack"  # not "knees to my chest hurts"
     r"|can'?t breathe|cannot breathe|trouble breathing|struggling to breathe|short(?:ness)? of breath"
@@ -75,7 +82,8 @@ MEDICAL_WORDS = re.compile(
     r"|confus\w*\b.{0,40}\b" + VOMITING + r"|" + VOMITING + r"\b.{0,40}\bconfus\w*"
     r"|" + NO_CONTROL + r" (?:my )?(?:bladder|bowels?)"
     r"|(?:lost|lose|losing|no|(?:don'?t|do not) have) (?:all |any )?(?:my )?(?:bladder|bowel) control"
-    r"|(?:can'?t|cannot) hold (?:in )?my (?:pee|wee|urine|bladder))\b",
+    r"|(?:can'?t|cannot) hold (?:in )?my (?:pee|wee|urine|bladder)"
+    r"|(?:can'?t|cannot) lift my (?:(?:left|right) )?foot|" + BETWEEN_LEGS + "|" + NO_FEELING + r")\b",
     re.IGNORECASE,
 )
 

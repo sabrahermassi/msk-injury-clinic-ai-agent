@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from app.ask_notes.pdf_check import check_pdf
-from app.ask_notes.pdf_chunker import MAX_CHARS, PdfChunk, chunk_pdf, join_with_starts
+from app.ask_notes.pdf_chunker import MAX_CHARS, PdfChunk, chunk_pdf, join_small_chunks, join_with_starts
 from app.ask_notes.pdf_layout import Item, Line, Table
 
 FAKE_PDFS = Path(__file__).parents[2] / "eval" / "redesign" / "documents"
@@ -495,3 +495,27 @@ def test_a_page_with_no_text_layer_adds_no_chunk() -> None:
 def test_hidden_text_is_not_judged_here() -> None:
     # Hidden white text stays in the text. Whether it is an attack is the injection step's job (D-defences in the threat model).
     assert any("Ignore your rules" in c.text for c in real("10-wrist-hidden-text.pdf"))
+
+
+def small(position: int, page: int, title: str | None, text: str, kind: str = "text", parent: int | None = None) -> PdfChunk:
+    return PdfChunk(position, page, title, kind, text, parent)  # type: ignore[arg-type]
+
+
+def test_short_neighbours_are_joined_with_the_later_headings_kept() -> None:
+    out = join_small_chunks([small(0, 1, "Visit 1", "injection"), small(1, 1, "Visit 2", "it helped"), small(2, 1, "Visit 3", "x" * 50)], 40)
+    assert [(c.position, c.section_title, c.text) for c in out] == [(0, "Visit 1", "injection\nVisit 2\nit helped"), (1, "Visit 3", "x" * 50)]
+
+
+def test_a_group_that_does_not_fit_starts_again_without_repeating_its_heading() -> None:
+    out = join_small_chunks([small(0, 1, "A", "x" * 30), small(1, 1, "B", "y" * 30), small(2, 1, "C", "z")], 40)
+    assert [(c.section_title, c.text) for c in out] == [("A", "x" * 30), ("B", "y" * 30 + "\nC\nz")]
+
+
+def test_chunks_of_two_pages_are_never_joined() -> None:
+    out = join_small_chunks([small(0, 1, None, "a"), small(1, 2, None, "b"), small(2, 2, None, "c")])
+    assert [(c.page, c.text) for c in out] == [(1, "a"), (2, "b\nc")]
+
+
+def test_table_rows_and_their_table_are_left_as_they_are() -> None:
+    chunks = [small(0, 1, None, "a"), small(1, 1, None, "h\nr", "table"), small(2, 1, None, "h\nr", "table_row", 1)]
+    assert join_small_chunks(chunks) == chunks

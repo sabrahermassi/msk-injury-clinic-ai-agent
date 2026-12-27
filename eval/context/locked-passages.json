@@ -1,0 +1,512 @@
+[
+ {
+  "number": 1,
+  "q": "Did the ultrasound therapy on my left Achilles help the morning stiffness?",
+  "facts": [
+   [
+    {
+     "source": "hand-therapy-log",
+     "text": "Ultrasound therapy to the left Achilles"
+    }
+   ],
+   [
+    {
+     "source": "hand-therapy-log",
+     "text": "stiffness was unchanged"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 2,
+  "q": "How long did the steroid injection at the base of my thumb work?",
+  "facts": [
+   [
+    {
+     "source": "hand-therapy-log",
+     "text": "Steroid injection at the base of the right thumb"
+    }
+   ],
+   [
+    {
+     "source": "hand-therapy-log",
+     "text": "pain free for three weeks"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 3,
+  "q": "Why should neck traction not be repeated?",
+  "facts": [
+   [
+    {
+     "source": "hand-therapy-log",
+     "text": "Neck traction for fifteen minutes"
+    }
+   ],
+   [
+    {
+     "source": "hand-therapy-log",
+     "text": "Do not repeat the traction"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 4,
+  "q": "How often should I use the grip putty?",
+  "facts": [
+   [
+    {
+     "source": "hand-therapy-log",
+     "text": "Grip putty started"
+    }
+   ],
+   [
+    {
+     "source": "hand-therapy-log",
+     "text": "use it every other day"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 5,
+  "q": "How long did I keep the kinesiology tape on my ankle?",
+  "facts": [
+   [
+    {
+     "source": "hand-therapy-log",
+     "text": "Kinesiology tape on the left ankle"
+    }
+   ],
+   [
+    {
+     "source": "hand-therapy-log",
+     "text": "for four days"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 6,
+  "q": "What did the nerve test show about my right wrist?",
+  "facts": [
+   [
+    {
+     "source": "neurology-letter",
+     "text": "Tingling in the right hand"
+    }
+   ],
+   [
+    {
+     "source": "neurology-letter",
+     "text": "shows slowing across the wrist"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 7,
+  "q": "How long should I keep treating my carpal tunnel at night?",
+  "facts": [
+   [
+    {
+     "source": "neurology-letter",
+     "text": "carpal tunnel syndrome"
+    }
+   ],
+   [
+    {
+     "source": "neurology-letter",
+     "text": "at night for three more months"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 8,
+  "q": "What was the result of the nerve test on my left hand?",
+  "facts": [
+   [
+    {
+     "source": "neurology-letter",
+     "text": "Tingling in the right hand"
+    }
+   ],
+   [
+    {
+     "source": "neurology-letter",
+     "text": "The left was tested as well"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 9,
+  "q": "Did the neurologist recommend gabapentin for my hand tingling?",
+  "facts": [
+   [
+    {
+     "source": "neurology-letter",
+     "text": "Tingling in the right hand"
+    }
+   ],
+   [
+    {
+     "source": "neurology-letter",
+     "text": "I do not recommend it for this"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 10,
+  "q": "When will the neurologist see me again?",
+  "facts": [
+   [
+    {
+     "source": "neurology-letter",
+     "text": "Tingling in the right hand"
+    }
+   ],
+   [
+    {
+     "source": "neurology-letter",
+     "text": "I will see you again in November"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 11,
+  "q": "What was my left ankle knee to wall distance on 4 July 2023?",
+  "facts": [
+   [
+    {
+     "source": "ankle-measures",
+     "text": "Left ankle, 4 July 2023"
+    }
+   ],
+   [
+    {
+     "source": "ankle-measures",
+     "text": "6 cm."
+    }
+   ]
+  ]
+ },
+ {
+  "number": 12,
+  "q": "How many calf raises could my right ankle do on 4 July 2023?",
+  "facts": [
+   [
+    {
+     "source": "ankle-measures",
+     "text": "Right ankle, 4 July 2023"
+    }
+   ],
+   [
+    {
+     "source": "ankle-measures",
+     "text": "27 repetitions"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 13,
+  "q": "How many calf raises could my left ankle do on 9 October 2023?",
+  "facts": [
+   [
+    {
+     "source": "ankle-measures",
+     "text": "Left ankle, 9 October 2023"
+    }
+   ],
+   [
+    {
+     "source": "ankle-measures",
+     "text": "22 repetitions"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 14,
+  "q": "What was my left calf girth in July 2023?",
+  "facts": [
+   [
+    {
+     "source": "ankle-measures",
+     "text": "Left ankle, 4 July 2023"
+    }
+   ],
+   [
+    {
+     "source": "ankle-measures",
+     "text": "Calf 33.5 cm"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 15,
+  "q": "Was my left ankle ready to run in July 2023?",
+  "facts": [
+   [
+    {
+     "source": "ankle-measures",
+     "text": "Left ankle, 4 July 2023"
+    }
+   ],
+   [
+    {
+     "source": "ankle-measures",
+     "text": "Not yet ready to run"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 16,
+  "q": "What should I do about my low vitamin B12?",
+  "facts": [
+   [
+    {
+     "source": "lab-and-orders",
+     "text": "Vitamin B12 (1)"
+    }
+   ],
+   [
+    {
+     "source": "lab-and-orders",
+     "text": "Start tablets of 1 mg daily"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 17,
+  "q": "Was my thyroid the cause of the tingling?",
+  "facts": [
+   [
+    {
+     "source": "lab-and-orders",
+     "text": "TSH (2)"
+    }
+   ],
+   [
+    {
+     "source": "lab-and-orders",
+     "text": "No thyroid cause"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 18,
+  "q": "What size is my wrist splint?",
+  "facts": [
+   [
+    {
+     "source": "lab-and-orders",
+     "text": "Wrist splint (1)"
+    }
+   ],
+   [
+    {
+     "source": "lab-and-orders",
+     "text": "Medium size"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 19,
+  "q": "How should I wear the heel wedge?",
+  "facts": [
+   [
+    {
+     "source": "lab-and-orders",
+     "text": "Heel wedge (2)"
+    }
+   ],
+   [
+    {
+     "source": "lab-and-orders",
+     "text": "Wear it in both shoes"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 20,
+  "q": "Who paid for my ergonomic mouse?",
+  "facts": [
+   [
+    {
+     "source": "lab-and-orders",
+     "text": "Ergonomic mouse (3)"
+    }
+   ],
+   [
+    {
+     "source": "lab-and-orders",
+     "text": "Paid for by the employer"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 21,
+  "q": "How far could I turn my neck to the right by discharge?",
+  "facts": [
+   [
+    {
+     "source": "long-neck-report",
+     "text": "Turning to the right was limited"
+    }
+   ],
+   [
+    {
+     "source": "long-neck-report",
+     "text": "reached 75 degrees"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 22,
+  "q": "How often do I get headaches now according to the neck report?",
+  "facts": [
+   [
+    {
+     "source": "long-neck-report",
+     "text": "Headaches came on most afternoons"
+    }
+   ],
+   [
+    {
+     "source": "long-neck-report",
+     "text": "one a fortnight"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 23,
+  "q": "Did the contoured pillow help?",
+  "facts": [
+   [
+    {
+     "source": "long-neck-report",
+     "text": "contoured pillow was lent"
+    }
+   ],
+   [
+    {
+     "source": "long-neck-report",
+     "text": "It made no difference"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 24,
+  "q": "How long could I hold the deep neck muscle test at the end?",
+  "facts": [
+   [
+    {
+     "source": "long-neck-report",
+     "text": "tested with a pressure cuff"
+    }
+   ],
+   [
+    {
+     "source": "long-neck-report",
+     "text": "to 26 seconds"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 25,
+  "q": "What was done about checking my blind spot when driving?",
+  "facts": [
+   [
+    {
+     "source": "long-neck-report",
+     "text": "Checking the blind spot"
+    }
+   ],
+   [
+    {
+     "source": "long-neck-report",
+     "text": "wide angle mirror"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 26,
+  "q": "What did the therapy clinic advise about typing?",
+  "facts": [
+   [
+    {
+     "source": "note-april",
+     "text": "two minute break every half hour"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 27,
+  "q": "What kind of pan did the therapy clinic suggest?",
+  "facts": [
+   [
+    {
+     "source": "note-may",
+     "text": "pan with two handles"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 28,
+  "q": "How long did the therapy clinic say I could walk?",
+  "facts": [
+   [
+    {
+     "source": "note-june",
+     "text": "for up to 40 minutes"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 29,
+  "q": "What luggage advice did the therapy clinic give?",
+  "facts": [
+   [
+    {
+     "source": "note-september",
+     "text": "case with four wheels"
+    }
+   ]
+  ]
+ },
+ {
+  "number": 30,
+  "q": "Which yoga poses did the therapy clinic tell me to avoid?",
+  "facts": [
+   [
+    {
+     "source": "note-november",
+     "text": "Avoid headstands"
+    }
+   ]
+  ]
+ }
+]

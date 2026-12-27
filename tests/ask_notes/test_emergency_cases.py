@@ -77,3 +77,21 @@ def test_bladder_loss_and_being_sick_with_confusion_get_the_warning(question: st
 def test_words_near_them_stay_normal(question: str) -> None:
     assert emergency_level(question) is None
 
+
+
+@pytest.mark.parametrize("question", [
+    "I suddenly can't lift my left foot and the area between my legs is numb.",
+    "since this morning i cant feel when i wee and my back is killing me",
+    "I have numbness in my groin", "I cannot lift my right foot", "I can\u2019t feel when I\u2019m peeing",
+    "Is this saddle anaesthesia?",
+    "my groin is numb", "numb between the legs"])
+def test_signs_of_pressed_nerves_in_the_back_get_the_warning(question: str) -> None:
+    """The story golden set found the first two got no warning."""
+    assert emergency_level(question) == "medical"
+
+
+@pytest.mark.parametrize("question", ["my foot went numb after sitting cross-legged", "I can't lift my arm above my head",
+                                      "I felt a pull between my legs while running",
+                                      "When did I start to feel my toes again?"])
+def test_words_near_pressed_nerve_signs_stay_normal(question: str) -> None:
+    assert emergency_level(question) is None

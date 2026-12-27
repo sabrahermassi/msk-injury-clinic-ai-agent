@@ -13,13 +13,14 @@ The rules are in docs/redesign/pdf-ingestion-spec.md, "Chunking". In short:
 - The text saved is cleaned: line breaks inside a paragraph become spaces, a word broken by a hyphen at the end of a
   line is joined, runs of spaces become one. The quote check later compares with this text.
 - Running headers, footers and page numbers are dropped.
+- Short neighbouring chunks on the same page are then saved as one (join_small_chunks), with the later headings in its text.
 
 This file reads no PDF and calls no model: it takes the layout and returns chunks, so every rule is a plain test.
 """
 
 import re
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from app.ask_notes.chunker import sentence_spans
@@ -30,6 +31,9 @@ from app.core.step_log import logged
 # for the best hit@5 and MRR@5, and shows less text than the 2400 settings it tied with.
 MAX_CHARS = 1600
 OVERLAP = 0.0  # a share of MAX_CHARS repeated at the start of the next chunk: 10% and 20% did not help
+
+# Measured on eval/context (docs/redesign/pdf-ingestion-spec.md): most sections are too short to make sense alone.
+JOINED_CHARS = 600
 
 PARAGRAPH_GAP = 0.8  # a gap between two lines of more than this many font sizes starts a new paragraph
 TITLE_FACTOR = 1.4  # a line this much larger than the body text is the document's title, not a section heading
@@ -390,3 +394,24 @@ def chunk_pdf(layout: list[Item], table_mode: TableMode = "whole", max_chars: in
                     add(page, section.title, "table_row", f"{header}\n{row}", parent)
         flush_text()
     return chunks
+
+
+def _titled(chunk: PdfChunk) -> str:
+    return f"{chunk.section_title}\n{chunk.text}" if chunk.section_title else chunk.text
+
+
+@logged
+def join_small_chunks(chunks: list[PdfChunk], limit: int = JOINED_CHARS) -> list[PdfChunk]:
+    """Neighbouring chunks of one page as one while they fit `limit`, each later heading kept above its own words.
+
+    Never across a page: a citation has one page number. The joined chunk keeps the first one's section title and kind.
+    """
+    if any(chunk.parent_position is not None for chunk in chunks):
+        return chunks  # "rows" table mode: its rows point at their table by position
+    out: list[PdfChunk] = []
+    for chunk in chunks:
+        if out and chunk.page == out[-1].page and len(out[-1].text) + len(_titled(chunk)) < limit:
+            out[-1] = replace(out[-1], text=f"{out[-1].text}\n{_titled(chunk)}")
+        else:
+            out.append(replace(chunk, position=len(out)))
+    return out

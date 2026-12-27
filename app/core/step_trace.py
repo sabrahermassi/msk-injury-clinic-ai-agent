@@ -6,7 +6,6 @@ It keeps text, so only eval runs on made-up data use it. It watches from outside
 import dataclasses
 import importlib
 import inspect
-import json
 import sys
 import time
 from collections.abc import Callable, Generator, Iterator
@@ -16,10 +15,10 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from app.core.step_log import safely
+
 TEXT_SHOWN = 2000
 ITEMS_SHOWN = 30
-REPEAT_CHARS = 120
-REPEAT_SHOWN = 60
 
 QUESTION_STEPS = (
     "app.ask_notes.input_check:emergency_level",
@@ -55,6 +54,7 @@ UPLOAD_STEPS = (
     "app.ask_notes.pdf_fields:fields_of",
     "app.ask_notes.pdf_fields:extract_fields",
     "app.core.llm:chat",
+    "app.ask_notes.pdf_chunker:join_small_chunks",
     "app.ask_notes.pdf_prefix:texts_to_embed",
     "app.core.embed:embed_documents",
 )
@@ -85,19 +85,13 @@ def short(value: Any) -> Any:
     return f"<{type(value).__name__}>"
 
 
-def once(value: Any, step: int, first: dict[str, int]) -> Any:
-    """The value with each long text or record written only where it first appears: one answer repeats its prompt and passages."""
-    if isinstance(value, str | dict):
-        whole = json.dumps(value, sort_keys=True, ensure_ascii=False, default=str)
-        if len(whole) > REPEAT_CHARS:
-            where = first.setdefault(whole, step)
-            if where != step:
-                return f"<same as in step {where}: {(value if isinstance(value, str) else whole)[:REPEAT_SHOWN]}…>"
-    if isinstance(value, dict):
-        return {k: once(v, step, first) for k, v in value.items()}
-    if isinstance(value, list):
-        return [once(v, step, first) for v in value]
-    return value
+def failure(error: BaseException) -> str:
+    return f"{type(error).__name__}: {short(str(error))}"
+
+
+def whole(parts: list[Any]) -> Any:
+    """A streamed reply as one value."""
+    return short("".join(parts) if all(isinstance(p, str) for p in parts) else parts)
 
 
 def places(target: str) -> list[tuple[Any, str]]:
@@ -119,41 +113,38 @@ def recording(targets: tuple[str, ...], into: list[dict[str, Any]]) -> Iterator[
     """Append one record per call to `into`, in the order the calls start. The functions are put back afterwards."""
     depth = 0
     changed: list[tuple[Any, str, Any]] = []
-    first: dict[str, int] = {}
 
     def watched(name: str, original: Callable[..., Any]) -> Callable[..., Any]:
         def call(*args: Any, **kwargs: Any) -> Any:
             nonlocal depth
-            given = [short(a) for a in args] + [f"{k}={short(v)!r}" for k, v in kwargs.items() if not callable(v)]
+            given = [safely(short, a) for a in args] + [f"{k}={safely(short, v)!r}" for k, v in kwargs.items() if not callable(v)]
             record: dict[str, Any] = {"step": name, "depth": depth, "in": given}
             into.append(record)
-            number = len(into)
-            record["in"] = once(given, number, first)
             started = time.perf_counter()
 
             def done(**result: Any) -> None:
-                record.update(seconds=round(time.perf_counter() - started, 3), **once(result, number, first))
+                record.update(seconds=round(time.perf_counter() - started, 3), **result)
 
             depth += 1
             try:
                 out = original(*args, **kwargs)
             except BaseException as error:
-                done(error=f"{type(error).__name__}: {short(str(error))}")
+                done(error=safely(failure, error))
                 raise
             finally:
                 depth -= 1
             if not inspect.isgenerator(out):
-                done(out=short(out))
+                done(out=safely(short, out))
                 return out
 
             def passed_on() -> Generator[Any, Any, Any]:
                 parts: list[Any] = []
                 try:
                     result: Any = yield from collected(out, parts)
-                    done(out=short("".join(parts) if all(isinstance(p, str) for p in parts) else parts))
+                    done(out=safely(whole, parts))
                     return result
                 except Exception as error:
-                    done(out=short(parts), error=f"{type(error).__name__}: {short(str(error))}")
+                    done(out=safely(short, parts), error=safely(failure, error))
                     raise
 
             return passed_on()

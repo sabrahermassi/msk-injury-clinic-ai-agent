@@ -24,7 +24,7 @@ import psycopg
 from pydantic import BaseModel
 
 from app.ask_notes.pdf_check import PdfRefused, check_bytes, check_pdf_isolated
-from app.ask_notes.pdf_chunker import chunk_pdf
+from app.ask_notes.pdf_chunker import chunk_pdf, join_small_chunks
 from app.ask_notes.pdf_fields import DocumentFields, FieldsFailed, fields_of
 from app.ask_notes.pdf_prefix import texts_to_embed
 from app.core import audit
@@ -197,7 +197,8 @@ def read_and_embed(data: bytes, embed_model: str) -> tuple[int, list[int], Docum
     if not chunks:
         raise PdfRefused("unreadable")  # text, but no passage Ask could ever use: saving it would be a success that does nothing
     try:
-        fields = fields_of(chunks)
+        fields = fields_of(chunks)  # from the sections as cut: joined, the model failed to read one test PDF's fields
+        chunks = join_small_chunks(chunks)
         vectors: list[list[float]] = []
         to_embed = texts_to_embed(fields, chunks)
         for start in range(0, len(to_embed), EMBED_BATCH):

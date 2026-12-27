@@ -62,6 +62,15 @@ def described(value: Any) -> str:
     return f"{type(value).__name__}({' '.join(found)})"
 
 
+def safely(describe: Callable[[Any], Any], value: Any) -> Any:
+    """What describe makes of the value. Recording only reports: a mistake here must never fail the step being recorded."""
+    try:
+        return describe(value)
+    except Exception as error:  # noqa: BLE001 - see the docstring; only the type is logged, the message can hold text
+        logger.warning("step value not recorded: %s", type(error).__name__)
+        return f"<not recorded: {type(error).__name__}>"
+
+
 def run_id() -> tuple[str, int]:
     """The id that joins one question's or upload's lines, and how deep this action is inside it."""
     run, depth = _run.get()
@@ -77,7 +86,7 @@ def logged(function: Callable[P, R]) -> Callable[P, R]:
 
     def begin(args: tuple[Any, ...], kwargs: dict[str, Any]) -> tuple[str, int, float]:
         run, depth = run_id()
-        given = [described(a) for a in args] + [f"{k}={described(v)}" for k, v in kwargs.items()]
+        given = [safely(described, a) for a in args] + [f"{k}={safely(described, v)}" for k, v in kwargs.items()]
         logger.info("run=%s depth=%d step=%s start in=%s", run, depth, name, ", ".join(given))
         return run, depth, time.perf_counter()
 
@@ -113,7 +122,7 @@ def logged(function: Callable[P, R]) -> Callable[P, R]:
             raise
         finally:
             _run.reset(token)
-        end(run, depth, started, described(result))
+        end(run, depth, started, safely(described, result))
         return result
 
     return call
