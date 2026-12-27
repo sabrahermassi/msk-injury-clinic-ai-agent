@@ -204,7 +204,7 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 | `severity` | number or null | A whole number from 1 to 10. |
 | `note_date` | string or null | A real date as `YYYY-MM-DD` (`2026-02-30` is refused). |
 
-**Success:** `200`, the corrected note, in the same shape as `GET /api/notes/:id`. The chats forget their memory, so the agent does not repeat an old value.
+**Success:** `200`, the corrected note, in the same shape as `GET /api/notes/:id`. Every open web chat of this user forgets its memory, and a waiting Confirm card loses the question it came from, so the agent does not repeat an old value.
 
 The length limits are checked in Python only: a longer value the model saved may stay while another field is corrected. Python refuses a new one with `422` and `{"detail": {"code": "too_long", "message": "..."}}`, and the TS API passes the message on as a `400`.
 
