@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import AgentPage from "./agent/AgentPage";
+import type { Note } from "./ask-notes/api";
 import JournalPage from "./journal/JournalPage";
 import NewEntryPage, { type EntryKind } from "./journal/NewEntryPage";
 import { useUploads } from "./documents/useUploads";
@@ -48,7 +49,11 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
   const [askFor, setAskFor] = useState<{ text: string } | null>(null); // a search handed to the agent
 
   const [edits, setEdits] = useState(0); // goes up with each corrected note: lists and counts reload
-  const noteEdited = () => setEdits((n) => n + 1);
+  const [corrected, setCorrected] = useState<Note | null>(null); // the last corrected note, for the rows Search keeps
+  const noteEdited = (note: Note) => {
+    setCorrected(note);
+    setEdits((n) => n + 1);
+  };
 
   const uploads = useUploads();
   const [entryKind, setEntryKind] = useState<EntryKind>("note");
@@ -167,7 +172,7 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
           </div>
         )}
         <div className="page" hidden={page !== "journal"}>
-          <JournalPage visit={journalVisit} searchFor={searchFor} deleted={deletedNotes} onDeleted={noteDeleted} edits={edits} onEdited={noteEdited} onAsk={(text) => {
+          <JournalPage visit={journalVisit} searchFor={searchFor} deleted={deletedNotes} onDeleted={noteDeleted} edits={edits} corrected={corrected} onEdited={noteEdited} onAsk={(text) => {
             setAskFor({ text });
             go("agent");
           }} />

@@ -34,7 +34,7 @@ test("a question gets an answer with its source, and the source opens the note",
     return route.fulfill({ contentType: "text/event-stream", body });
   });
   await page.route("**/api/notes/7", (route) =>
-    route.fulfill({ json: { id: 7, text: NOTE, note_date: "2024-03-11", body_part: "left calf", severity: null } }),
+    route.fulfill({ json: { id: 7, text: NOTE, injury: null, cause: null, note_date: "2024-03-11", body_part: "left calf", severity: null } }),
   );
 
   await openAsk(page);
@@ -69,7 +69,7 @@ test("each source opens its note, and an earlier answer's sources can be shown a
     return route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(answer)}\n\n` });
   });
   await page.route("**/api/notes/7", (route) =>
-    route.fulfill({ json: { id: 7, text: NOTE, note_date: "2024-03-11", body_part: "left calf", severity: null } }),
+    route.fulfill({ json: { id: 7, text: NOTE, injury: null, cause: null, note_date: "2024-03-11", body_part: "left calf", severity: null } }),
   );
 
   await openAsk(page);

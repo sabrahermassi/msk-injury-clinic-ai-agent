@@ -263,7 +263,7 @@ def test_a_change_waits_for_an_account_delete_with_no_row_locked(two: tuple[str,
     no_fields = dict.fromkeys(DocumentFieldValues.model_fields)
     changes: dict[str, Callable[[], object]] = {
         "note": lambda: ingest.delete_note(ids["notes"], a),
-        "note fields": lambda: ingest.fix_fields(ids["notes"], ingest.NoteFields(body_part=None, severity=1, note_date=None), a),
+        "note fields": lambda: ingest.fix_fields(ids["notes"], ingest.NoteFields(injury=None, cause=None, body_part=None, severity=1, note_date=None), a),
         "pdf": lambda: ingest_document.delete_document(ids["documents"], a),
         "pdf fields": lambda: ingest_document.fix_document_fields(ids["documents"], DocumentFieldValues.model_validate(no_fields), a),
         "fact": lambda: facts.forget_fact(ids["memory_facts"], a),

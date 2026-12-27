@@ -377,12 +377,11 @@
   },
   "NoteFieldsRequest": {
     "additionalProperties": false,
-    "description": "The corrected fields. All three are required (a missing one would clear it); null means unknown.",
+    "description": "The corrected fields. All five are required (a missing one would clear it); null means unknown.",
     "properties": {
       "body_part": {
         "anyOf": [
           {
-            "maxLength": 100,
             "type": "string"
           },
           {
@@ -390,6 +389,28 @@
           }
         ],
         "title": "Body Part"
+      },
+      "cause": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Cause"
+      },
+      "injury": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Injury"
       },
       "note_date": {
         "anyOf": [
@@ -418,7 +439,9 @@
       }
     },
     "required": [
+      "injury",
       "body_part",
+      "cause",
       "severity",
       "note_date"
     ],

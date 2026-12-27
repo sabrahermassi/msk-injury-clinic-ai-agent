@@ -7,6 +7,16 @@ import { refusedNoSession } from "./python.js";
 // Python's error body, like {"detail": "This card has expired or was already handled. Ask again."}
 export const PythonError = z.object({ detail: z.string() });
 
+// Python refused a new field value because it is longer than the limit. The route passes the message on (a 400).
+export class FieldTooLong extends Error {}
+
+// For a client that saves fields: Python's 422 with the code too_long becomes FieldTooLong.
+export async function refuseTooLong(response: Response): Promise<void> {
+  if (response.status !== 422) return;
+  const body = (await errorBody(response.clone())) as { detail?: { code?: unknown; message?: unknown } } | null;
+  if (body?.detail?.code === "too_long" && typeof body.detail.message === "string") throw new FieldTooLong(body.detail.message);
+}
+
 // Python answered 503: the database or a model is down. `message` is Python's text for the user, and it is safe to show.
 class PythonUnavailable extends Error {}
 

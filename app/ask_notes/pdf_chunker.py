@@ -13,7 +13,7 @@ The rules are in docs/redesign/pdf-ingestion-spec.md, "Chunking". In short:
 - The text saved is cleaned: line breaks inside a paragraph become spaces, a word broken by a hyphen at the end of a
   line is joined, runs of spaces become one. The quote check later compares with this text.
 - Running headers, footers and page numbers are dropped.
-- Short neighbouring chunks on the same page are then saved as one (join_small_chunks), with the later headings in its text.
+- Short neighbouring chunks on the same page are then saved as one (join_small_chunks), with the headings in its text.
 
 This file reads no PDF and calls no model: it takes the layout and returns chunks, so every rule is a plain test.
 """
@@ -25,6 +25,7 @@ from typing import Literal
 
 from app.ask_notes.chunker import sentence_spans
 from app.ask_notes.pdf_layout import Item, Line, Table
+from app.ask_notes.sides import sides_written
 from app.core.step_log import logged
 
 # Measured with nomic-embed-text (docs/redesign/pdf-ingestion-spec.md): 1600 characters (about 330 tokens) with no overlap tied
@@ -397,21 +398,50 @@ def chunk_pdf(layout: list[Item], table_mode: TableMode = "whole", max_chars: in
 
 
 def _titled(chunk: PdfChunk) -> str:
-    return f"{chunk.section_title}\n{chunk.text}" if chunk.section_title else chunk.text
+    # A blank line ends a sentence for the advice check: a heading glued to its first sentence made a copied one "advice".
+    if not chunk.section_title:
+        return chunk.text
+    from app.ask_notes.pdf_fields import without_patient_name  # here: pdf_fields imports this module
+
+    # In the text it is embedded and can be quoted, so the patient's name goes, as it does from the header
+    return f"\n{without_patient_name(chunk.section_title)}\n\n{chunk.text}"
+
+
+def _size(text: str) -> int:
+    """The length without the blank lines around headings, so they don't move where a chunk ends."""
+    return len(text.strip().replace("\n\n", "\n"))
+
+
+def _side_of(chunk: PdfChunk, saved: set[str]) -> set[str]:
+    # The side checks read the whole quoted chunk. One naming no side is about the document's saved side, so that is its side.
+    # Heading and body are read apart: in "Right" above "The knee ...", the two as one string read as "right the", no side.
+    return sides_written(chunk.section_title or "") | sides_written(chunk.text) or saved
 
 
 @logged
-def join_small_chunks(chunks: list[PdfChunk], limit: int = JOINED_CHARS) -> list[PdfChunk]:
-    """Neighbouring chunks of one page as one while they fit `limit`, each later heading kept above its own words.
+def join_small_chunks(chunks: list[PdfChunk], body_part: str | None = None, limit: int = JOINED_CHARS) -> list[PdfChunk]:
+    """Neighbouring chunks of one page as one while they fit `limit` and are about the same side. body_part: the document's.
 
-    Never across a page: a citation has one page number. The joined chunk keeps the first one's section title and kind.
+    Never across a page: a citation has one page number. A chunk holding two sections keeps each heading above its own words
+    and has no section title, so a citation can't name the wrong one. It keeps the first one's kind.
     """
     if any(chunk.parent_position is not None for chunk in chunks):
         return chunks  # "rows" table mode: its rows point at their table by position
+    saved = sides_written(body_part or "")
     out: list[PdfChunk] = []
+    sides: list[set[str]] = []  # of each chunk in out: the joined text is never read again for its side
     for chunk in chunks:
-        if out and chunk.page == out[-1].page and len(out[-1].text) + len(_titled(chunk)) < limit:
-            out[-1] = replace(out[-1], text=f"{out[-1].text}\n{_titled(chunk)}")
+        last = out[-1] if out else None
+        side = _side_of(chunk, saved)
+        fits = last and chunk.page == last.page and _size(_titled(last)) + _size(_titled(chunk)) < limit
+        if last and fits and not (side and sides[-1] and side != sides[-1]):
+            sides[-1] = sides[-1] or side
+            if chunk.section_title == last.section_title:
+                out[-1] = replace(last, text=f"{last.text}\n{chunk.text}")
+            else:
+                text = f"{_titled(last)}\n{_titled(chunk)}".lstrip("\n")
+                out[-1] = replace(last, section_title=None, text=text)
         else:
             out.append(replace(chunk, position=len(out)))
+            sides.append(side)
     return out

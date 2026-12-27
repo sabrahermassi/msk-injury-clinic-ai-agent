@@ -306,6 +306,23 @@ def test_a_delete_during_a_run_stores_no_question(monkeypatch: pytest.MonkeyPatc
     assert [card.question for card in fresh.cards.values()] == [None]
 
 
+def test_an_answer_finished_after_a_forget_is_not_remembered(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A note corrected while an answer runs: the late answer must not bring the old value back."""
+    class CorrectedAgent(FakeAgent):
+        def __call__(self, question: str, registry: ToolRegistry, *, history: Sequence[Mapping[str, Any]], on_event: EventFn,
+                     resume: PausedRun | None = None, stream: Any = None) -> AgentResult:
+            if not self.histories:
+                app.state.forget_chats(TEST_USER)
+            return super().__call__(question, registry, history=history, on_event=on_event)
+
+    agent = CorrectedAgent()
+    use(monkeypatch, agent)
+    chat = str(uuid.uuid4())
+    ask("How is my knee?", chat)
+    ask("What did I say?", chat)
+    assert agent.histories == [[], []]
+
+
 def test_only_the_newest_conversations_are_kept() -> None:
     store = Conversations(limit=2)
     first = store.get("ann", "a")

@@ -53,16 +53,17 @@ agent uses.
 ## Adding a note (New entry page)
 
 - **Save**: the box on the New entry page sends the text to `POST /api/notes` → Python `POST /notes`, the same ingest as
-  before. The language model reads the body part, severity and date. Saving the same text twice keeps one
+  before. The language model reads the injury, body part, cause, severity and date. Saving the same text twice keeps one
   note, and the page says "already saved".
 - **Confirm or fix**: the page says the note is saved and shows the fields it read. **Done**, the main button, closes them and says so again; after a change it reads **Discard changes**.
-  **Save fixes** turns on only after a change, and sends all three to `PUT /api/notes/:id/fields` → Python `PUT /notes/{id}/fields`. An empty field means unknown
+  **Save fixes** turns on only after a change, and sends all five to `PUT /api/notes/:id/fields` → Python `PUT /notes/{id}/fields`. An empty field means unknown
   (null). A wrong field would otherwise end up silently in the filters, counts and timeline.
-- **Checks** (Zod, then Python again): body part up to 100 characters, no NUL; severity a whole number 1–10;
-  a real date; all three keys sent, no others. A note that isn't yours is a 404. The fix is an `UPDATE` with
-  parameters, on `id` and `user_id`, and the log keeps the note id only.
+- **Checks** (Zod, then Python again): no NUL; severity a whole number 1–10; a real date; all five keys sent, no others.
+  Python also limits a changed injury or cause to 200 characters and body part to 100, and the form says which is too long.
+  A longer value the model saved can stay. A note that isn't yours is a 404. The fix is an `UPDATE` with
+  parameters, on `id` and `user_id`, the chats forget their memory, and the log keeps the note id only.
 - Below the box, **Latest entries** lists your newest notes, 5 rows at first. After saving, fixing or editing
-  a note on any page, the open lists and counts reload. The Search page's body part dropdown reloads each time you open it.
+  a note on any page, the latest entries and counts reload. A search result keeps its row, with the new values, until the next search. The Search page's body part dropdown reloads each time you open it.
 - A draft note and half-typed PDF corrections stay when you switch pages, and the lists and counts reload on
   each visit.
 
@@ -71,7 +72,7 @@ groups the number you gave, and the number is always written too.
 
 ## Deleting a note
 
-- Each note in the results and in **Latest entries** has an **Edit details** button, to correct its body part, pain level and date at any time.
+- Each note in the results and in **Latest entries** has an **Edit fields** button, to correct its injury, body part, cause, pain level and date at any time, with **Save** and **Cancel**. One such form is open at a time.
 - Each note in the results and in **Latest entries** has a **Delete** button. A second click on the page confirms it. It is final:
   no trash and no undo.
 - A note shows its edit fields or the delete question, never both: opening one closes the other, and unsaved changes in the fields

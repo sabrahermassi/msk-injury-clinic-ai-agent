@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AgentEvent } from "../src/agent/schemas.js";
-import { documentsClient, FieldTooLong, UploadRefused } from "../src/documents/python-client.js";
+import { documentsClient, UploadRefused } from "../src/documents/python-client.js";
+import { FieldTooLong } from "../src/python-errors.js";
 import type { DocumentFieldsRequest } from "../src/documents/schemas.js";
 
 afterEach(() => vi.unstubAllGlobals());
