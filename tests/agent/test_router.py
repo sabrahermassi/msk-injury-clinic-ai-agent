@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api import app
+from app.agent.follow_up import WHICH_DO_YOU_MEAN
 from app.agent import router as agent_router
 from app.agent.agent import (
     WHICH_ONE,
@@ -126,6 +127,7 @@ def fresh(monkeypatch: pytest.MonkeyPatch) -> FakeProposals:
     monkeypatch.setattr(agent_router, "proposals", store)
     monkeypatch.setattr(agent_router, "conversations", Conversations())
     monkeypatch.setattr(agent_router, "recall", lambda question, user_id: [])
+    monkeypatch.setattr(agent_router, "full_question", lambda message, recent: message)
     return store
 
 
@@ -188,6 +190,23 @@ def test_memory_is_kept_per_conversation_on_the_server(monkeypatch: pytest.Monke
     assert agent.histories[1] == [{"role": "user", "content": "My name is Sam"},
                                   {"role": "assistant", "content": "The answer is My name is Sam."}]
     assert agent.histories[2] == []  # another conversation remembers nothing
+
+
+def test_a_follow_up_is_rewritten_from_the_answer_shown(monkeypatch: pytest.MonkeyPatch) -> None:
+    use(monkeypatch, FakeAgent())
+    seen: list[list[str]] = []
+
+    def rewrite(message: str, recent: list[dict[str, str]]) -> str:
+        seen.append([m["content"] for m in recent])
+        return message
+
+    monkeypatch.setattr(agent_router, "full_question", rewrite)
+    chat_id = str(uuid.uuid4())
+    ask("What did the GP give me?", chat_id)
+    events = ask("Why was it stopped?", chat_id)  # the rewrite gave it back unchanged: ask, don't guess
+
+    assert seen[1] == ["What did the GP give me?", "The answer is What did the GP give me?."]
+    assert events[-1]["answer"] == WHICH_DO_YOU_MEAN
 
 
 def test_the_model_being_down_is_an_error_event(monkeypatch: pytest.MonkeyPatch) -> None:

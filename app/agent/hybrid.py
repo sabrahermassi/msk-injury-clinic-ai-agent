@@ -159,6 +159,9 @@ MIN_SEVERITY = re.compile(r"severity (?:was |is |of )?(?:at least )?(\d{1,2})(?:
 NOTE_ID = re.compile(r"\bnote (\d+)\b")  # "note 7," in searchNotes, "(note 7)" in askNotes quotes
 
 
+TYPED_NOTES = re.compile(r"\b(notes?|journal|severity|score)\b", re.IGNORECASE)  # askDatabase may be the better tool
+
+
 def neutral(text: str) -> str:
     """'Show my right knee notes' -> 'Show my body part notes': compare what is asked, not the topic."""
     return BODY_PART.sub("body part", text)
@@ -351,9 +354,11 @@ def run_hybrid(
     *,
     on_event: EventFn | None = None,
     tool_timeout: float = TOOL_TIMEOUT_SECONDS,
+    rewritten: bool = False,
     **agent_options: Any,
 ) -> HybridResult:
-    """Answer directly when the router is sure, otherwise run the agent exactly as before. No router: the default one."""
+    """Answer directly when the router is sure, otherwise run the agent exactly as before. No router: the default one.
+    rewritten: a follow-up made into a full question goes to askNotes unless a rule needs the agent."""
     agent = agent or run_agent  # looked up here, not in the signature, so the step recorder sees it
     emit = on_event or (lambda event: None)
     replied = code_reply(question)  # about the agent itself, or a statement: code answers, before the router
@@ -365,7 +370,10 @@ def run_hybrid(
     router = router or default_router()
     started = time.monotonic()
     try:
-        decision = router.decide(question)
+        if rewritten and rule(question) in (None, "follow-up") and not TYPED_NOTES.search(question):
+            decision = Decision("askNotes", "rewritten follow-up")
+        else:
+            decision = router.decide(question)
     except Exception as error:  # noqa: BLE001 - the embedding model is down: the agent can still answer
         decision = Decision("agent", f"router failed: {type(error).__name__}")
     route_seconds = time.monotonic() - started

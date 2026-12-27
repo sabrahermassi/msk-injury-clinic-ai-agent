@@ -195,6 +195,15 @@ def split_across_passages(quote: Quote, chunks: list[RetrievedChunk]) -> list[Qu
 LOOSE_MARKS = re.compile(r'[.,;:](?!\d)|[()\[\]"\u201c\u201d]')
 
 
+# Dropping one of these would change what is said: "Pain: no, swelling: yes" is not "no swelling"
+KEPT_MARKS = re.compile(r"(?:[.;:]|\b(?:no|not|none|yes),)$", re.IGNORECASE)
+
+
+def drops_a_break(said: list[str], kept: list[str]) -> bool:
+    """True when the quote leaves out a mark, before its last word, that ends a statement or an answer in the passage."""
+    return any(KEPT_MARKS.search(theirs) and theirs[-1] not in ours for ours, theirs in zip(said[:-1], kept[:-1]))
+
+
 def plain_words(text: str) -> list[tuple[str, int, int]]:
     """Each word without the loose marks, with where it sits in the text."""
     words = ((LOOSE_MARKS.sub("", found[0]), found.start(), found.end()) for found in re.finditer(r"\S+", text))
@@ -203,11 +212,14 @@ def plain_words(text: str) -> list[tuple[str, int, int]]:
 
 def own_words(quoted: str, passage: str) -> str | None:
     """The passage's own text for a quote that differs from it only in loose marks, so the strict check still applies."""
-    wanted = [word for word, _, _ in plain_words(quoted)]
+    said = plain_words(quoted)
+    wanted = [word for word, _, _ in said]
     words = plain_words(passage)
     for first in range(len(words) - len(wanted) + 1):
-        if wanted and [word for word, _, _ in words[first:first + len(wanted)]] == wanted:
-            return passage[words[first][1]:words[first + len(wanted) - 1][2]]
+        found = words[first:first + len(wanted)]
+        if wanted and [word for word, _, _ in found] == wanted:
+            if not drops_a_break([quoted[a:b] for _, a, b in said], [passage[a:b] for _, a, b in found]):
+                return passage[found[0][1]:found[-1][2]]
     return None
 
 

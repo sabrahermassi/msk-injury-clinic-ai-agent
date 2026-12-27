@@ -66,6 +66,10 @@ flowchart TB
   that asks for advice ("should I", "is this dangerous") gets the refusal, unless it or an earlier message in
   the chat had a medical warning, or it asks to save something ([the list and its limits](../redesign/pdf-ingestion-spec.md#advice-questions-measured)).
   A reply to a clarifying question is never treated as a statement, and is not checked for advice.
+- **Follow-ups**: a later message that leans on the one before ("Did it work?", "Why was the second one stopped?") is first
+  rewritten by the model as a full question, from the last question and the answer you were shown (never a searchNotes
+  list, which is note text). Code keeps your own words if the rewrite drops one, adds a number or a link, or asks to
+  save. When a short question still names nothing, the agent asks "Which one do you mean?". The terminal chat does not do this.
 - **Router** (only with `AGENT_ROUTER=hybrid`; the default sends every question to the model): code rules first (a write, arithmetic, counting, several requests, a follow-up go to the
   model), then the question's embedding is compared with labeled examples. Only a clear search or ask
   question skips the model (**Search or ask**: searchNotes or askNotes, run directly). Anything unsure goes to the model.
@@ -152,7 +156,8 @@ flowchart TB
 
 - **Code rules first**: a write, arithmetic, counting ("how many", "average", "most"), several requests,
   or a follow-up ("is it…", "what about…") goes to the agent. Only the agent can propose a write, use the
-  calculator, write SQL, combine tools or use the conversation.
+  calculator, write SQL, combine tools or use the conversation. A follow-up already rewritten as a full question goes to
+  askNotes instead, unless another rule or a word such as "notes" or "severity" sends it elsewhere.
 - **Then embeddings**: body parts are replaced by "body part" in the question and the examples, so the
   router compares what is asked, not the topic. The question is compared by cosine with labelled example
   questions per route. A direct route needs a searchNotes or askNotes example as the best match, a score
