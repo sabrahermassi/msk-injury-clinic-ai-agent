@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from app.agent import agent as golden_run_agent
 from app.agent import golden_run
 from app.agent.agent import AgentResult, Event, PausedRun, PendingWrite, ToolStep
 from app.agent.conversations import Conversation
@@ -341,3 +342,35 @@ def test_main_stops_on_the_real_database(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setenv("READER_DATABASE_URL", "postgresql://r:p@localhost/injury_eval")
     with pytest.raises(SystemExit):
         golden_run.main([], agent_saying("x"))
+
+
+def test_each_question_keeps_the_steps_behind_it() -> None:
+    def ask(question: str, conversation: Conversation, emit: Callable[[Event], None]) -> AgentResult:
+        golden_run_agent.crisis_result(question)
+        return AgentResult("ok", "answered", 1, [])
+
+    row = run_case(case(), "r", ask)
+    assert [(s["step"], s["depth"]) for s in row.trace] == [("crisis_result", 0), ("emergency_level", 1)]
+    assert row.trace[0]["in"] == ["q?"]
+
+
+def test_the_steps_are_saved_apart_from_the_results(tmp_path: Path) -> None:
+    row = run_case(case(), "r", agent_saying("ok"))
+    row.trace = [{"step": "ask", "depth": 0, "in": []}]
+    golden_run.save({"run_id": "r"}, [row], tmp_path / "golden-1.json")
+    slim = json.loads((tmp_path / "golden-1.json").read_text(encoding="utf-8"))
+    traced = json.loads((tmp_path / "traces" / "golden-1.json").read_text(encoding="utf-8"))
+    assert "trace" not in slim["cases"][0] and traced["cases"][0]["trace"] == row.trace
+
+
+@pytest.mark.parametrize(("traced_run", "steps_read"), [("new", True), ("old", False)])
+def test_steps_are_read_only_from_the_same_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, traced_run: str, steps_read: bool
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    results = tmp_path / "eval" / "golden-1.json"
+    results.parent.mkdir()
+    results.write_text(json.dumps({"run_id": "new", "cases": []}), encoding="utf-8")
+    golden_run.traces_path(results).parent.mkdir()
+    golden_run.traces_path(results).write_text(json.dumps({"run_id": traced_run, "cases": [], "steps": 1}), encoding="utf-8")
+    assert ("steps" in golden_run.with_steps(results)) is steps_read

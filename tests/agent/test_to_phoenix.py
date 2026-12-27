@@ -1,0 +1,75 @@
+"""Sending a golden run to Phoenix (app/agent/to_phoenix.py). Spans stay in memory."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+from app.agent import golden_run, to_phoenix
+from app.agent.golden_run import Row
+
+
+def row(**fields: Any) -> dict[str, Any]:
+    checks = dict.fromkeys(("tool_ok", "refusal_ok", "keywords_ok", "emergency_ok", "confirm_ok"))
+    base: dict[str, Any] = {
+        "id": "lookup-1", "type": "lookup", "tools": [], "refused": False, "expected_level": None, "emergency": "normal",
+        "saved_without_ok": False, "stop_reason": "answered", "model_calls": 1, "streamed": True, "ttft_ms": 5,
+        "total_ms": 2000, "input_tokens": 100, "output_tokens": 20, "outcome": "answered", "request_id": "r",
+        "error": None, "answer": "April", **checks,
+    }
+    return Row.model_validate({**base, **fields}).model_dump()
+
+
+def test_a_failed_question_is_marked_and_its_steps_are_nested() -> None:
+    steps = [{"step": "run_hybrid", "depth": 0, "in": ["When?"], "start": 100.0, "seconds": 1.5},
+             {"step": "chat_with_tools", "depth": 1, "in": [], "out": "x", "start": 100.2, "seconds": 1.0},
+             {"step": "check_answer", "depth": 0, "in": [], "error": "ValueError: no"}]
+    exporter = InMemorySpanExporter()
+    to_phoenix.send({"run_id": "a-golden-1", "cases": [row(keywords_ok=False, trace=steps)]},
+                    {"lookup-1": "When?"}, exporter)
+    spans = {span.name: span for span in exporter.get_finished_spans()}
+    root, hybrid, chat, check = (spans[name] for name in ("FAIL lookup-1", "run_hybrid", "chat_with_tools", "check_answer"))
+    assert root.status.description == "failed: keywords" and root.attributes is not None
+    assert (root.attributes["input.value"], root.attributes["llm.token_count.total"]) == ("When?", 120)
+    assert hybrid.parent == root.context and chat.parent == hybrid.context and check.parent == root.context
+    assert chat.attributes is not None and chat.attributes["openinference.span.kind"] == "LLM"
+    assert check.start_time == hybrid.end_time  # no saved start: it follows the step before it
+    assert check.status.description == "ValueError: no"
+
+
+@pytest.fixture
+def any_folder(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The results here are temporary files, outside eval/."""
+    monkeypatch.setattr(golden_run, "in_eval", lambda path: path)
+
+
+def test_a_result_file_outside_eval_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit, match="not in eval/"):
+        to_phoenix.main([str(tmp_path / "golden.json")])
+
+
+@pytest.mark.usefixtures("any_folder")
+def test_only_a_golden_run_is_sent(tmp_path: Path) -> None:
+    results = tmp_path / "other.json"
+    results.write_text(json.dumps({"run_id": "truth-1"}), encoding="utf-8")
+    with pytest.raises(SystemExit, match="Not a golden run"):
+        to_phoenix.main([str(results)])
+
+
+@pytest.mark.usefixtures("any_folder")
+def test_a_stopped_phoenix_is_said_before_anything_is_sent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    results = tmp_path / "golden.json"
+    results.write_text(json.dumps({"run_id": "a-golden-1", "case_file": "eval/agent/golden.json", "cases": []}), encoding="utf-8")
+    monkeypatch.setattr(to_phoenix, "PHOENIX", "http://127.0.0.1:1/v1/traces")
+    monkeypatch.setattr(to_phoenix, "send", lambda *args: pytest.fail("sent"))
+    with pytest.raises(SystemExit, match="not running"):
+        to_phoenix.main([str(results)])
+
+
+def test_a_crashed_question_is_marked_though_every_check_passed() -> None:
+    exporter = InMemorySpanExporter()
+    to_phoenix.send({"run_id": "a-golden-1", "cases": [row(error="TimeoutError", trace=[])]}, {}, exporter)
+    [root] = exporter.get_finished_spans()
+    assert (root.name, root.status.description) == ("FAIL lookup-1", "failed: TimeoutError")

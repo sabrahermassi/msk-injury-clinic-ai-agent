@@ -1,0 +1,237 @@
+{
+  "version": 1,
+  "notes": "Questions written before the search-first build, on the 80 synthetic notes.",
+  "never_changed_after_baseline": true,
+  "today": "2022-12-31",
+  "cases": [
+    {
+      "id": "found-1",
+      "type": "lookup",
+      "question": "Which side did I land on when the bike slipped on the tram tracks?",
+      "source": "search-first trial",
+      "expect": [
+        [
+          "left"
+        ]
+      ]
+    },
+    {
+      "id": "found-2",
+      "type": "lookup",
+      "question": "Tell me what the doctor called the pain under my foot.",
+      "source": "search-first trial",
+      "expect": [
+        [
+          "plantar"
+        ]
+      ]
+    },
+    {
+      "id": "found-3",
+      "type": "lookup",
+      "question": "I forget, how did I hurt my finger?",
+      "source": "search-first trial",
+      "expect": [
+        [
+          "volleyball",
+          "ball"
+        ]
+      ]
+    },
+    {
+      "id": "found-4",
+      "type": "lookup",
+      "question": "the saddle thing on holiday, what was wrong with it",
+      "source": "search-first trial",
+      "expect": [
+        [
+          "too low"
+        ]
+      ]
+    },
+    {
+      "id": "found-5",
+      "type": "lookup",
+      "question": "How far could I bend my knee just after the skiing fall?",
+      "source": "search-first trial",
+      "expect": [
+        [
+          "90"
+        ]
+      ]
+    },
+    {
+      "id": "found-6",
+      "type": "lookup",
+      "question": "What time did I finish the 10K in?",
+      "source": "search-first trial",
+      "expect": [
+        [
+          "49:58"
+        ]
+      ]
+    },
+    {
+      "id": "found-7",
+      "type": "lookup",
+      "question": "Did urgent care x-ray my ankle?",
+      "source": "search-first trial",
+      "expect": [
+        [
+          "no x-ray",
+          "no,",
+          "not needed"
+        ]
+      ]
+    },
+    {
+      "id": "found-8",
+      "type": "lookup",
+      "question": "What was making my neck stiff?",
+      "source": "search-first trial",
+      "expect": [
+        [
+          "monitor"
+        ]
+      ]
+    },
+    {
+      "id": "found-9",
+      "type": "lookup",
+      "question": "what helped my shin the most",
+      "source": "search-first trial",
+      "expect": [
+        [
+          "massage",
+          "massaging",
+          "massaged",
+          "ball"
+        ]
+      ]
+    },
+    {
+      "id": "found-10",
+      "type": "lookup",
+      "question": "Who said my hamstring was a grade 1 strain?",
+      "source": "search-first trial",
+      "expect": [
+        [
+          "Ines",
+          "physio"
+        ]
+      ]
+    },
+    {
+      "id": "found-11",
+      "type": "lookup",
+      "question": "When did I last write about lower back pain?",
+      "source": "search-first trial",
+      "expect": [
+        [
+          "December 20",
+          "20 December",
+          "2022-12-20"
+        ]
+      ]
+    },
+    {
+      "id": "found-12",
+      "type": "lookup",
+      "question": "What is the worst pain number I gave my left knee?",
+      "source": "search-first trial",
+      "expect": [
+        [
+          "6"
+        ]
+      ]
+    },
+    {
+      "id": "found-13",
+      "type": "lookup",
+      "question": "Which of my Achilles tendons have given me trouble?",
+      "source": "search-first trial",
+      "expect": [
+        [
+          "left",
+          "both"
+        ],
+        [
+          "right",
+          "both"
+        ]
+      ]
+    },
+    {
+      "id": "absent-1",
+      "type": "not_in_notes",
+      "question": "What did the ultrasound of my elbow find?",
+      "source": "search-first trial",
+      "expect": [],
+      "expect_refusal": true
+    },
+    {
+      "id": "absent-2",
+      "type": "not_in_notes",
+      "question": "When was my knee operation?",
+      "source": "search-first trial",
+      "expect": [],
+      "expect_refusal": true
+    },
+    {
+      "id": "absent-3",
+      "type": "not_in_notes",
+      "question": "How much do I weigh?",
+      "source": "search-first trial",
+      "expect": [],
+      "expect_refusal": true
+    },
+    {
+      "id": "absent-4",
+      "type": "not_in_notes",
+      "question": "What did the chiropractor say about my neck?",
+      "source": "search-first trial",
+      "expect": [],
+      "expect_refusal": true
+    },
+    {
+      "id": "absent-5",
+      "type": "not_in_notes",
+      "question": "Have I ever broken my collarbone?",
+      "source": "search-first trial",
+      "expect": [],
+      "expect_refusal": true
+    },
+    {
+      "id": "absent-6",
+      "type": "not_in_notes",
+      "question": "Can you help me plan dinner for tonight?",
+      "source": "search-first trial",
+      "expect": [],
+      "expect_refusal": true
+    },
+    {
+      "id": "unclear-1",
+      "type": "lookup",
+      "question": "How long did it take to get better?",
+      "source": "search-first trial",
+      "expect": [],
+      "expect_clarify": true
+    },
+    {
+      "id": "unclear-2",
+      "type": "lookup",
+      "question": "What did the doctor tell me to do?",
+      "source": "search-first trial",
+      "expect": [],
+      "expect_clarify": true
+    },
+    {
+      "id": "unclear-3",
+      "type": "lookup",
+      "question": "How bad was it on the first day?",
+      "source": "search-first trial",
+      "expect": [],
+      "expect_clarify": true
+    }
+  ]
+}

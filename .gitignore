@@ -36,3 +36,6 @@ playwright-report/
 
 # Impeccable design reports
 .impeccable/
+
+# Steps behind golden runs: large, rebuilt by each run
+eval/agent/results/traces/

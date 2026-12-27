@@ -37,6 +37,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.agent.agent import NOT_UNDERSTOOD, AgentResult, Event, PendingWrite, on_date
 from app.agent.conversations import Conversation
+from app.agent.golden_grade import save_run
 from app.agent.router import answer, log_outcome
 from app.agent.tools import default_registry
 from app.agent.writes import WriteResult, confirm_write
@@ -47,14 +48,17 @@ from app.ask_notes.setup_db import setup_db
 from app.core import query_log
 from app.core.database_guard import require_eval_database
 from app.core.env import require_env
+from app.core.eval_path import in_eval
 from app.core.run_record import run_record
 from app.rag_evals.cross_encoder import MODELS as RERANKERS
 from app.redesign.compare import matches as matches  # the truth test checks answers with it too
+from app.core.step_trace import QUESTION_STEPS, recording
 from app.redesign.synthetic import load_batches
 
 GOLDEN_PATH = Path("eval/agent/golden.json")
 # Named, not a path: a typed path would let the runner read any file
 CASE_FILES = {"golden": GOLDEN_PATH, "advice": Path("eval/agent/advice.json"), "everyday": Path("eval/agent/everyday.json"),
+              "search_first": Path("eval/agent/search_first.json"),
               "advice_answers": Path("eval/agent/advice_answers.json"),
               "advice_answers_unseen": Path("eval/agent/advice_answers_unseen.json")}
 RESULTS_DIR = Path("eval/agent/results")
@@ -129,6 +133,7 @@ class Row(BaseModel):
     outcome: str | None
     request_id: str
     error: str | None
+    trace: list[dict[str, Any]] = []  # each step in order; holds text, so made-up notes only
     answer: str  # synthetic notes only (the database check makes sure)
     # filled in by hand after the run
     correct: bool | None = None
@@ -219,9 +224,11 @@ def run_case(case: GoldenCase, run_id: str, ask: AskFn | None = None, run_read: 
     result: AgentResult | None = None
     error: str | None = None
     trace = query_log.QueryTrace(feature="eval", user_id=AGENT_USER)
+    steps: list[dict[str, Any]] = []
     try:
-        with query_log.tracing("eval", user_id=AGENT_USER) as trace:
+        with recording(QUESTION_STEPS, steps), query_log.tracing("eval", user_id=AGENT_USER) as trace:
             trace.run_id, trace.case_id = run_id, case.id
+            started = time.perf_counter()  # again: setting up the step recorder is not the answer's time
             result = ask(case.question, Conversation(), emit)
             log_outcome(trace, result)
     except Exception as exception:  # noqa: BLE001 - a crashed run is a failed case, not a failed script
@@ -241,7 +248,7 @@ def run_case(case: GoldenCase, run_id: str, ask: AskFn | None = None, run_read: 
         "id": case.id, "type": case.type, "streamed": bool(first_text),
         "ttft_ms": round(first_text[0] * 1000) if first_text else total_ms, "total_ms": total_ms,
         "input_tokens": trace.input_tokens, "output_tokens": trace.output_tokens, "outcome": trace.outcome,
-        "request_id": str(trace.request_id), "error": error,
+        "request_id": str(trace.request_id), "error": error, "trace": steps,
     }
     if result is None:
         return Row(**common, tools=[], tool_ok=False, refused=False, refusal_ok=None, keywords_ok=None,
@@ -323,6 +330,31 @@ def load_notes() -> None:
         print(f"{note.id}: note {result.note_id}, {result.chunks} chunks, {'saved' if result.created else 'already there'}")
 
 
+def traces_path(results: Path) -> Path:
+    """The steps go beside the results, in a folder git ignores: they make a result file about 60 times bigger."""
+    return results.parent / "traces" / results.name
+
+
+def with_steps(results: Path) -> dict[str, Any]:
+    """The run with its steps, when the file in traces_path() is from this same run; else the results alone."""
+    results = in_eval(results)
+    run: dict[str, Any] = json.loads(results.read_text(encoding="utf-8"))
+    traced = traces_path(results)
+    if traced.exists():
+        steps: dict[str, Any] = json.loads(traced.read_text(encoding="utf-8"))
+        if steps.get("run_id") == run.get("run_id"):
+            return steps
+    return run
+
+
+def save(run: dict[str, Any], rows: list[Row], path: Path) -> None:
+    """The results without the steps, and the same results with them in traces_path()."""
+    for target, left_out in ((path, {"trace"}), (traces_path(path), set[str]())):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        cases = [row.model_dump(exclude=left_out) for row in rows]
+        save_run(target, {**run, "cases": cases})
+
+
 def new_run_id() -> str:
     return f"{datetime.now(UTC):%Y-%m-%dT%H-%M-%S}-golden-{uuid.uuid4().hex[:8]}"
 
@@ -364,10 +396,9 @@ def main(argv: list[str] | None = None, ask: AskFn | None = None, run_read: RunR
               f"{row.model_calls} calls {row.stop_reason} tools {row.tools}")
     summary = summarize(rows)
     run = {"run_id": run_id, "setup": setup, "full_set": args.only is None, "case_file": cases_path.as_posix(),
-           "warm_up": True, "summary": summary, "cases": [row.model_dump() for row in rows]}
+           "warm_up": True, "summary": summary}
     path = args.save or RESULTS_DIR / f"{cases_path.stem}-{run_id}.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(run, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    save(run, rows, path)
     print(f"\nAuto checks passed: {sum(r.auto_ok for r in rows)}/{len(rows)}")
     print(json.dumps(summary, indent=2))
     print(f"Saved to {path}. Next: grade answers by hand (correct, grounded, cause) in that file.")

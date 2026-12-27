@@ -369,8 +369,8 @@ run on 2026-12-26 (`truth-2026-12-26T22-42-48.json`, not committed because of it
 - **139 of 300 answers passed** (47, 46 and 46 of 100 per run).
 - Two of the five emergency questions got no emergency message in any run. Their wordings are now on the emergency list,
   checked by its tests. A second run on 2026-12-27 (`truth-2026-12-27T02-46-00.json`, not committed), with short sections
-  joined, also passed 139 of 300, and all 15 emergency answers passed (`docs/redesign/pdf-ingestion-spec.md`, "Lost context
-  and filler, measured").
+  joined, also passed 139 of 300, and all 15 emergency answers passed
+  (`docs/redesign/pdf-ingestion-spec.md`, "Lost context and filler, measured").
 - The largest group of failures was answers refused although the PDFs hold them.
 - The run was made before the field check learned accented letters; no name in the story PDFs has one.
 - On 2026-12-27, after an off-topic reply was checked by askNotes first and an empty note list fell back to it
@@ -497,6 +497,7 @@ answer or saved anything; each one fails safely:
 | `uv run --env-file .env python -m app.agent.hybrid --calibrate`                                   | Suggest MIN_SCORE and MIN_MARGIN                 |
 | `uv run --env-file .env.eval python -m app.agent.injection_eval`                                  | Prompt injection eval                            |
 | `uv run --env-file .env.eval python -m app.agent.golden_run --cases everyday`                     | The everyday questions ([results](slo-performance.md#change-everyday-questions-2026-12-25)) |
+| `uv run --env-file .env.eval python -m app.agent.golden_run --cases search_first`                 | 22 questions in other wordings, written before a search-first trial |
 | `uv run --env-file .env python -m app.agent.mcp_server`                                           | MCP server (Claude Desktop starts it for you)    |
 | `uv run --env-file .env.test pytest -q -rs tests/agent`                                           | This project's tests                             |
 | `uv run --env-file .env.eval python -m app.agent.truth_run --email <account>`                       | Questions with known answers (`eval/truth/questions.json`) over made-up notes and PDFs; `--load` uploads the question file's PDFs first, and a run stops if one it expects is missing; `--questions eval/truth/story/golden-v2.json` asks the story set ([results](#truth-test)) |
@@ -517,7 +518,13 @@ The web page is the Agent page on http://localhost:5173 (start the whole app, ro
 - **App logs:** every step of an upload and a question writes a line when it starts and when it ends or fails, with a run id,
   the time taken and the error's type. They hold ids and counts, never text (`app/core/step_log.py`).
 - **Traces:** eval runs on made-up data also keep what went into and came out of each step, text included
-  (`app/core/step_trace.py`). The truth test saves them with each answer.
+  (`app/core/step_trace.py`). The truth test saves them with each answer; the golden run saves them in
+  `eval/agent/results/traces/`, which git ignores.
   A step that fails is recorded with its error; a mistake in recording only marks the value "not recorded", and the step runs on.
+- **A screen for golden runs:** [Phoenix](https://arize.com/docs/phoenix) runs on this computer only and shows each
+  question's steps, time and tokens, with failed questions named `FAIL`. Start it in its own terminal (the first
+  time downloads it), send a result file, then open http://127.0.0.1:6006:
+  - `PHOENIX_TELEMETRY_ENABLED=false PHOENIX_ALLOW_EXTERNAL_RESOURCES=false uvx arize-phoenix@23.3.0 serve`
+  - `uv run python -m app.agent.to_phoenix <golden run result file>`
 - Upload trace: `uv run --env-file .env.eval python -m app.agent.upload_trace`
-- Read one trace: `uv run python -m app.agent.show_trace <result file> <question number or PDF name>`
+- Read one trace: `uv run python -m app.agent.show_trace <result file> <question number or id, or PDF name>`

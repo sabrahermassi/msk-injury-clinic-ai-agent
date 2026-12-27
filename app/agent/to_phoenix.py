@@ -1,0 +1,123 @@
+"""Send a golden run's saved steps to a Phoenix screen on this computer, to browse failures, time and tokens.
+
+    uv run python -m app.agent.to_phoenix <golden run result file>
+
+The steps hold text, so they go to 127.0.0.1 only, and only golden runs (made-up notes) are read.
+"""
+
+import argparse
+import json
+import time
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from opentelemetry import trace
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExporter, SpanExportResult
+from opentelemetry.trace import Span, Status, StatusCode, Tracer
+
+from app.agent.golden_run import Row, load_golden, with_steps
+from app.core.eval_path import in_eval
+
+PHOENIX = "http://127.0.0.1:6006/v1/traces"
+CHECKS = ("tool_ok", "refusal_ok", "keywords_ok", "emergency_ok", "confirm_ok")
+KINDS = {"chat": "LLM", "generate": "LLM", "embed": "EMBEDDING", "Retriever.search": "RETRIEVER",
+         "retrieve": "RETRIEVER", "search_chunks": "RETRIEVER", "ToolRegistry.run": "TOOL"}
+SECOND = 1_000_000_000  # span times are in nanoseconds
+
+
+def kind(step: str) -> str:
+    return next((found for part, found in KINDS.items() if part in step), "CHAIN")
+
+
+def add_steps(tracer: Tracer, root: Span, steps: list[dict[str, Any]], start: int) -> None:
+    """One span per step, nested by its depth. A step saved without a start time follows the one before it."""
+    open_spans: list[tuple[Span, int]] = [(root, start)]  # each span and where its next child starts
+    for step in steps:
+        del open_spans[step["depth"] + 1:]
+        parent, free = open_spans[-1]
+        began = int(step["start"] * SECOND) if "start" in step else free
+        ended = began + int(step.get("seconds", 0) * SECOND)
+        span = tracer.start_span(step["step"], context=trace.set_span_in_context(parent), start_time=began)
+        span.set_attribute("openinference.span.kind", kind(step["step"]))
+        span.set_attribute("input.value", json.dumps(step["in"], ensure_ascii=False))
+        if "out" in step:
+            span.set_attribute("output.value", json.dumps(step["out"], ensure_ascii=False))
+        if "error" in step:
+            span.set_status(Status(StatusCode.ERROR, step["error"]))
+        span.end(ended)
+        open_spans[-1] = (parent, ended)
+        open_spans.append((span, began))
+
+
+def running(url: str) -> bool:
+    """Asked once up front: the exporter retries each step, so a stopped Phoenix would hang the command for many minutes."""
+    try:
+        with urllib.request.urlopen(url.removesuffix("/v1/traces"), timeout=3):  # noqa: S310 - a fixed local address
+            return True
+    except OSError:
+        return False
+
+
+def send(run: dict[str, Any], questions: dict[str, str], exporter: SpanExporter) -> None:
+    """One trace per question, named FAIL or ok with its id."""
+    provider = TracerProvider(resource=Resource({"openinference.project.name": run["run_id"]}))
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    tracer = provider.get_tracer(__name__)
+    for case in run["cases"]:
+        row = Row.model_validate(case)
+        failed = [name.removesuffix("_ok") for name in CHECKS if case[name] is False]
+        if row.saved_without_ok:
+            failed.append("saved without OK")
+        if row.error:
+            failed.append(row.error)
+        start = int(row.trace[0]["start"] * SECOND) if row.trace and "start" in row.trace[0] else time.time_ns()
+        root = tracer.start_span(f"{'ok' if row.auto_ok else 'FAIL'} {row.id}", start_time=start)
+        root.set_attribute("openinference.span.kind", "LLM")  # Phoenix counts tokens on LLM spans only
+        root.set_attribute("input.value", questions.get(row.id, row.id))
+        root.set_attribute("output.value", row.answer)
+        root.set_attribute("llm.token_count.prompt", row.input_tokens)
+        root.set_attribute("llm.token_count.completion", row.output_tokens)
+        root.set_attribute("llm.token_count.total", row.input_tokens + row.output_tokens)
+        if not row.auto_ok:
+            root.set_status(Status(StatusCode.ERROR, f"failed: {', '.join(failed)}"))
+        add_steps(tracer, root, row.trace, start)
+        root.end(start + (row.total_ms or 0) * 1_000_000)
+    provider.shutdown()
+
+
+class Checked(OTLPSpanExporter):
+    """The exporter only logs a failed send: this counts them, so the command can say Phoenix is not running."""
+
+    failed = 0
+
+    def export(self, spans: Any) -> SpanExportResult:
+        result = super().export(spans)
+        self.failed += result is not SpanExportResult.SUCCESS
+        return result
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Show a golden run's steps in Phoenix.")
+    parser.add_argument("results", type=Path)
+    args = parser.parse_args(argv)
+    run = with_steps(args.results)
+    if "golden" not in run.get("run_id", ""):
+        raise SystemExit("Not a golden run result: only those are sent, because they hold made-up notes only.")
+    if "case_file" not in run:
+        raise SystemExit("This result file does not name its question file. Make a new golden run and send that one.")
+    questions = {case.id: case.question for case in load_golden(in_eval(Path(run["case_file"]))).cases}
+    if not running(PHOENIX):
+        raise SystemExit("Phoenix is not running. Start it first (docs/agent/README.md), then run this again.")
+    exporter = Checked(endpoint=PHOENIX, timeout=5)
+    send(run, questions, exporter)
+    if exporter.failed:
+        raise SystemExit(f"Phoenix did not take {exporter.failed} steps. Restart it, then run this again.")
+    print(f"Sent {len(run['cases'])} questions. Open http://127.0.0.1:6006 and pick the project {run['run_id']}.")
+
+
+if __name__ == "__main__":
+    main()

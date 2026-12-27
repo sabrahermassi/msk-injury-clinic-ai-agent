@@ -11,6 +11,7 @@ import sys
 import time
 from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date
 from typing import Any
 
@@ -61,6 +62,10 @@ UPLOAD_STEPS = (
     "app.ask_notes.pdf_prefix:texts_to_embed",
     "app.core.embed:embed_documents",
 )
+
+
+# a timed-out tool's thread outlives its question and keeps its context: its later steps must not join the next one's
+RECORDING: ContextVar[object | None] = ContextVar("recording", default=None)
 
 
 def short(value: Any) -> Any:
@@ -132,12 +137,15 @@ def recording(targets: tuple[str, ...], into: list[dict[str, Any]]) -> Iterator[
     depth = 0
     changed: list[tuple[Any, str, Any]] = []
     first: dict[str, int] = {}
+    mine = object()
 
     def watched(name: str, original: Callable[..., Any]) -> Callable[..., Any]:
         def call(*args: Any, **kwargs: Any) -> Any:
             nonlocal depth
+            if RECORDING.get() not in (None, mine):
+                return original(*args, **kwargs)
             given = [safely(short, a) for a in args] + [f"{k}={safely(short, v)!r}" for k, v in kwargs.items() if not callable(v)]
-            record: dict[str, Any] = {"step": name, "depth": depth, "in": given}
+            record: dict[str, Any] = {"step": name, "depth": depth, "in": given, "start": time.time()}
             into.append(record)
             number = len(into)
             record["in"] = once(given, number, first)
@@ -173,6 +181,7 @@ def recording(targets: tuple[str, ...], into: list[dict[str, Any]]) -> Iterator[
 
         return call
 
+    token = RECORDING.set(mine)
     try:
         for target in targets:
             label = target.partition(":")[2]
@@ -186,6 +195,7 @@ def recording(targets: tuple[str, ...], into: list[dict[str, Any]]) -> Iterator[
     finally:
         for owner, attr, original in reversed(changed):
             setattr(owner, attr, original)
+        RECORDING.reset(token)
 
 
 def collected(source: Any, parts: list[Any]) -> Any:
