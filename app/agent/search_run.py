@@ -157,9 +157,10 @@ def report(found: list[Found]) -> str:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Count how often search brings the passages the truth test needs.")
     parser.add_argument("--email", required=True, help="the account on the _eval database that holds the notes and PDFs")
-    parser.add_argument("--questions", type=in_eval, default=QUESTIONS)
-    parser.add_argument("--passages", type=in_eval, default=PASSAGES)
+    parser.add_argument("--questions", type=Path, default=QUESTIONS)
+    parser.add_argument("--passages", type=Path, default=PASSAGES)
     args = parser.parse_args(argv)
+    args.questions, args.passages = in_eval(args.questions), in_eval(args.passages)
     require_eval_database(reader=True)
     user_id = terminal_user(args.email, "--email")
     embed_model = require_env("EMBED_MODEL")
