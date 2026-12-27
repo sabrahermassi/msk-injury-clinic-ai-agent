@@ -64,6 +64,9 @@ def test_a_rewrite_that_cannot_be_trusted_is_dropped(monkeypatch: pytest.MonkeyP
     ("Did it work?", "Did the iliopsoas injection work, and is the knee surgery booked?"),
     ("Did it work?", "Did the iliopsoas injection work to cure chronic sciatica nerve damage?"),
     ("Did it work?", "Did the evil.example injection work?"),
+    ("Did it work?", "Did the 10.0.0.1 injection work?"),
+    ("Did it work?", "Did the evil.рф injection work?"),
+    ("Should I stop it?", "Should I stop the injection for my chest pain?"),
     ("Should I stop it?", "What did the notes say about when to stop the iliopsoas injection?"),
 ])
 def test_a_rewrite_that_changes_the_request_is_dropped(monkeypatch: pytest.MonkeyPatch, message: str, rewrite: str) -> None:

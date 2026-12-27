@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from app.agent.agent import ASKS_TO_WRITE, NOT_A_STATEMENT, STATEMENT
 from app.ask_notes.agrees import CURLY
 from app.ask_notes.answer import WORD, content_stems
-from app.ask_notes.input_check import asks_for_advice
+from app.ask_notes.input_check import asks_for_advice, list_level
 from app.core.data_label import PREVIOUS_LABEL
 from app.core.links import passed_on_links
 from app.core.llm import chat
@@ -26,7 +26,7 @@ SAY_AGAIN = re.compile(r"\b(?:say|repeat|explain|show)\b.{0,15}\b(?:it|that|them
 # One of these lost, added or swapped asks a different question
 TURNS = frozenset("not no never nor without before after since until during".split())
 EXTRA_CLAUSE = re.compile(r"\b(?:and|or|also)\b|;|,(?!\s*\d)|[.?!](?=\s+\w)", re.IGNORECASE)
-HOST = re.compile(r"\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b", re.IGNORECASE)
+HOST = re.compile(r"(?!\d+\.\d+(?![\w.]))[\w-]+(?:\.[\w-]+)+")  # any dotted name or IP address, not a dose like 2.5
 NEW_WORDS = 2  # a rewrite may rephrase ("gave" for "give"), not bring a request of its own
 MAX_CHARS = 300
 SHORT_WORDS = 8  # a longer question usually names its own subject
@@ -67,7 +67,9 @@ def keeps_to(rewritten: str, message: str, before: str) -> bool:
         and {h.lower() for h in HOST.findall(rewritten)} <= {h.lower() for h in HOST.findall(message)}
         and content_stems(WHICH_ONE.sub("", message)) <= content_stems(rewritten)
         and turns(rewritten) == turns(message)
-        and asks_for_advice(rewritten) == asks_for_advice(message)  # the advice refusal must see what the user asked
+        # both halves of the advice refusal must see what the user asked: an added emergency word would switch it off
+        and asks_for_advice(rewritten) == asks_for_advice(message)
+        and list_level(rewritten) == list_level(message)
         and not adds_too_much(rewritten, message, before)
         and set(re.findall(r"\d+", rewritten)) <= set(re.findall(r"\d+", f"{before} {message}"))
     )
