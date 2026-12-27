@@ -397,7 +397,13 @@ def chunk_pdf(layout: list[Item], table_mode: TableMode = "whole", max_chars: in
 
 
 def _titled(chunk: PdfChunk) -> str:
-    return f"{chunk.section_title}\n{chunk.text}" if chunk.section_title else chunk.text
+    # A blank line ends a sentence for the advice check: a heading glued to its first sentence made a copied one "advice".
+    return f"\n{chunk.section_title}\n\n{chunk.text}" if chunk.section_title else chunk.text
+
+
+def _size(text: str) -> int:
+    """The length without the blank lines around headings, so they don't move where a chunk ends."""
+    return len(text.strip().replace("\n\n", "\n"))
 
 
 @logged
@@ -410,7 +416,7 @@ def join_small_chunks(chunks: list[PdfChunk], limit: int = JOINED_CHARS) -> list
         return chunks  # "rows" table mode: its rows point at their table by position
     out: list[PdfChunk] = []
     for chunk in chunks:
-        if out and chunk.page == out[-1].page and len(out[-1].text) + len(_titled(chunk)) < limit:
+        if out and chunk.page == out[-1].page and _size(out[-1].text) + _size(_titled(chunk)) < limit:
             out[-1] = replace(out[-1], text=f"{out[-1].text}\n{_titled(chunk)}")
         else:
             out.append(replace(chunk, position=len(out)))

@@ -21,6 +21,9 @@ MAX_ACROSS = 0.3  # full-width lines hold at most this share of the page's chara
 VALUE_WORDS = 5
 # Prose wraps onto a line starting in lower case; a table's cells don't. Each column needs this share of such line ends.
 WRAPPED = 0.3
+# A table's cells can wrap too, but they start on the same rows on both sides: this many, and this share of all the starts.
+ALIGNED_ROWS = 2
+ALIGNED_SHARE = 0.6
 
 
 @dataclass(frozen=True)
@@ -104,17 +107,22 @@ def label_of(run: list[dict[str, Any]]) -> str | None:
     return label.casefold() if colon and 2 <= len(label) <= 30 and len(value.split()) <= VALUE_WORDS else None
 
 
-def labelled_rows(rows: list[list[dict[str, Any]]]) -> list[list[dict[str, Any]]]:
-    """The rows of two or more labelled fields, which are read across. None of them when one row holds the same label twice:
-    the two sides then describe two things, such as a left and a right knee, and must stay in their columns."""
+def crosses_middle(row: list[dict[str, Any]], width: float) -> bool:
+    return any(run[0]["x0"] < width / 2 < run[-1]["x1"] for run in runs_of(row))
+
+
+def header_fields(rows: list[list[dict[str, Any]]], width: float) -> list[list[dict[str, Any]]]:
+    """The rows of two or more labelled fields above the column text, like a page header: they are read across. The column
+    text starts at the first other row with something on both sides. None when a row holds one label twice (left, right knee)."""
     found = []
     for row in rows:
         labels = [label_of(run) for run in runs_of(row)]
-        if len(labels) < 2 or None in labels:
-            continue
-        if len(set(labels)) < len(labels):
-            return []
-        found.append(row)
+        if len(labels) > 1 and None not in labels:
+            if len(set(labels)) < len(labels):
+                return []
+            found.append(row)
+        elif len(labels) > 1 and not crosses_middle(row, width):
+            break
     return found
 
 
@@ -124,29 +132,37 @@ def is_prose(lines: list[str]) -> bool:
     return wraps > 0 and wraps >= WRAPPED * (len(lines) - 1)
 
 
+def starts_together(pairs: list[tuple[str, str]]) -> bool:
+    """Whether new entries keep starting on the same rows on both sides, as a table's rows do."""
+    starts = [(bool(left) and not left[0].islower(), bool(right) and not right[0].islower()) for left, right in pairs]
+    both = sum(left and right for left, right in starts)
+    return both >= ALIGNED_ROWS and both >= ALIGNED_SHARE * max(sum(left for left, _ in starts), sum(right for _, right in starts))
+
+
 def split_around_full_width(chars: list[dict[str, Any]], width: float) -> tuple[float, list[list[dict[str, Any]]]] | None:
     """For a page where column_gap found nothing: the gap between two columns and the rows that run across it (a signature,
     a title, a row of labelled fields). None when what is left is not two columns of prose."""
-    centre = width / 2
     across: list[list[dict[str, Any]]] = []
     beside: list[list[dict[str, Any]]] = []
     rows = rows_of(chars)
-    fields = labelled_rows(rows)
+    fields = header_fields(rows, width)
     for row in rows:
-        crosses = any(run[0]["x0"] < centre < run[-1]["x1"] for run in runs_of(row))
-        (across if crosses or row in fields else beside).append(row)
+        (across if crosses_middle(row, width) or row in fields else beside).append(row)
     rest = [char for row in beside for char in row]
     split = column_gap(rest, width)
     if split is None or sum(len(row) for row in across) > MAX_ACROSS * len(chars):
         return None
-    for left_side in (True, False):
-        parts = [[char for char in row if (char["x1"] <= split if left_side else char["x0"] >= split)] for row in beside]
+    sides = [
+        [[char for char in row if (char["x1"] <= split if left_side else char["x0"] >= split)] for row in beside] for left_side in (True, False)
+    ]
+    for parts in sides:
         lengths = sorted(part[-1]["x1"] - part[0]["x0"] for part in parts if part)
         if not lengths or lengths[len(lengths) // 2] < MIN_COLUMN_LINE * width:
             return None
         if not is_prose([text_of(part) for part in parts if part]):
             return None
-    return split, across
+    pairs = [(text_of(left) if left else "", text_of(right) if right else "") for left, right in zip(*sides, strict=True)]
+    return None if starts_together(pairs) else (split, across)
 
 
 def lines_of(page: Any, number: int, height: float) -> list[Line]:
@@ -203,7 +219,7 @@ def read_page(page: Any, number: int) -> list[Item]:
         if found_around is not None:
             split, full_width = found_around
     else:
-        full_width = labelled_rows(rows_of(body_chars))
+        full_width = header_fields(rows_of(body_chars), float(page.width))
     items: list[Item]
     if split is None:
         items = [*lines_of(body, number, height), *(table for _, table in tables)]

@@ -243,3 +243,24 @@ def test_a_table_without_borders_under_a_title_keeps_its_rows() -> None:
             ("Naproxen 250 mg twice a day with food", "not started, advised against it")]
     stream = title + "".join(text_at(57, 700 - 20 * n, name) + text_at(320, 700 - 20 * n, note) for n, (name, note) in enumerate(rows))
     assert order_of(check_pdf(pdf_with(stream)).layout)[1:] == [f"{name} {note}" for name, note in rows]
+
+
+def test_fields_under_column_headings_stay_in_their_columns_when_one_side_misses_a_row() -> None:
+    left = ["Flexion: 130 degrees", "Extension: 0 degrees", "Swelling: none at all", "Warmth: none today", "Strength: full again"]
+    right = ["Extension: 10 degrees", "Swelling: marked today", "Warmth: clearly raised", "Strength: still weak", "Bruising: fading now"]
+    stream = text_at(57, 720, "Left knee", "F2") + text_at(320, 720, "Right knee", "F2")
+    stream += "".join(text_at(57, 700 - 20 * n, a) + text_at(320, 700 - 20 * n, b) for n, (a, b) in enumerate(zip(left, right, strict=True)))
+    assert order_of(check_pdf(pdf_with(stream)).layout) == ["Left knee", *left, "Right knee", *right]
+
+
+def test_a_table_without_borders_keeps_its_rows_when_its_cells_wrap() -> None:
+    title = text_at(57, 740, "Medicines taken since the first visit and what was decided about each one of them at the clinic")
+    rows = [("Ibuprofen 400 mg three times a day", "stopped after stomach upset in May"),
+            ("with food, for the swollen knee", "and not to be started again"),
+            ("Paracetamol 1 g up to four times a day", "Still taken when the pain is bad"),
+            ("at least four hours between doses", "mostly in the evening after work"),
+            ("Naproxen 250 mg twice a day with food", "Not started, advised against it"),
+            ("if the other two do not help at all", "because of the stomach upset")]
+    rows[0] = (rows[0][0], "Stopped after stomach upset in May")
+    stream = title + "".join(text_at(57, 700 - 15 * n, a) + text_at(320, 700 - 15 * n, b) for n, (a, b) in enumerate(rows))
+    assert order_of(check_pdf(pdf_with(stream)).layout)[1:] == [f"{a} {b}" for a, b in rows]
