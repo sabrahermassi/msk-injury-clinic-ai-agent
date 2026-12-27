@@ -126,13 +126,18 @@ def looks_like_a_name(captured: str) -> bool:
     return not all(word.lower() in NOT_NAMES | TITLES for word in captured.split())
 
 
+def labelled_names(text: str) -> set[str]:
+    """The patient names a label points at."""
+    names = (name_in(match[1]) for match in PATIENT_LABEL.finditer(text))
+    return {name for name in names if name and looks_like_a_name(name)}
+
+
 def without_patient_name(text: str) -> str:
     """The text without the patient's name, as far as a label says it: "Patient: Alex Sample" goes, and so does every other
     place the same name is written, as whole words in any case ("ALEX SAMPLE", but not "Market" for "Mark"). A name that no
     label points at (a letter that says "thank you for seeing Alex Sample") stays: the model is told not to extract it, and the
     evaluation counts any field that holds it."""
-    names = (name_in(match[1]) for match in PATIENT_LABEL.finditer(text))
-    found = {name for name in names if name and looks_like_a_name(name)}
+    found = labelled_names(text)
 
     def unlabelled(match: re.Match[str]) -> str:
         name = name_in(match[1])

@@ -31,6 +31,7 @@ from app.core import query_log
 from app.core.accounts import terminal_user
 from app.core.database_guard import require_eval_database
 from app.core.env import require_env
+from app.core.eval_path import in_eval
 from app.core.run_record import run_record
 from app.core.step_trace import QUESTION_STEPS, recording
 
@@ -284,7 +285,7 @@ def main(argv: list[str] | None = None, ask: AskFn = ask_agent) -> None:
     parser.add_argument("--load", action="store_true", help="upload the PDFs into that account, then stop")
     parser.add_argument("--runs", type=int, default=3, help="how many times each question is asked")
     parser.add_argument("--only", help="one kind of question, for a try-out")
-    parser.add_argument("--questions", type=Path, default=QUESTIONS)
+    parser.add_argument("--questions", type=in_eval, default=QUESTIONS)
     args = parser.parse_args(argv)
     require_eval_database(reader=True)
     user_id = terminal_user(args.email, "--email")

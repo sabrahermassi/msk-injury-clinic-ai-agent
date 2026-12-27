@@ -8,9 +8,13 @@ from app.agent import show_trace
 STEP = {"step": "ask", "depth": 0, "in": ["When?"], "out": "April", "seconds": 0.1}
 
 
-def test_one_question_of_one_run_is_shown(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_one_question_of_one_run_is_shown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     outcomes = [{"number": 1, "run": run, "question": f"run {run}", "trace": [STEP]} for run in (1, 2)]
-    results = tmp_path / "truth.json"
+    monkeypatch.chdir(tmp_path)
+    results = tmp_path / "eval" / "truth.json"
+    results.parent.mkdir()
     results.write_text(json.dumps({"outcomes": outcomes}), encoding="utf-8")
     show_trace.main([str(results), "1", "--run", "2"])
     shown = capsys.readouterr().out

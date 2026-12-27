@@ -5,9 +5,9 @@
 
 import argparse
 import json
-from pathlib import Path
 from typing import Any
 
+from app.core.eval_path import in_eval
 from app.core.step_trace import as_text
 
 
@@ -25,7 +25,7 @@ def chosen(data: dict[str, Any], wanted: str, run: int) -> dict[str, Any]:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Show the steps behind one answer or one upload.")
-    parser.add_argument("results", type=Path)
+    parser.add_argument("results", type=in_eval, help="a result file in eval/")
     parser.add_argument("which", help="a question number, or part of a PDF's name")
     parser.add_argument("--run", type=int, default=1)
     args = parser.parse_args(argv)

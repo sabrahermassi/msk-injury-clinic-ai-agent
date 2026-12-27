@@ -28,6 +28,7 @@ from app.ask_notes.retrieve import RetrievedChunk
 from app.core.accounts import terminal_user
 from app.core.database_guard import require_eval_database
 from app.core.env import require_env
+from app.core.eval_path import in_eval
 from app.core.run_record import run_record
 from app.core.search_filters import SearchFilters
 from app.rag_evals.golden import normalize
@@ -156,8 +157,8 @@ def report(found: list[Found]) -> str:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Count how often search brings the passages the truth test needs.")
     parser.add_argument("--email", required=True, help="the account on the _eval database that holds the notes and PDFs")
-    parser.add_argument("--questions", type=Path, default=QUESTIONS)
-    parser.add_argument("--passages", type=Path, default=PASSAGES)
+    parser.add_argument("--questions", type=in_eval, default=QUESTIONS)
+    parser.add_argument("--passages", type=in_eval, default=PASSAGES)
     args = parser.parse_args(argv)
     require_eval_database(reader=True)
     user_id = terminal_user(args.email, "--email")
