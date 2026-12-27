@@ -46,6 +46,11 @@ class RetrievedChunk(BaseModel):
             raise ValueError("a chunk belongs to a note or to a document: exactly one of note_id and document_id")
         return self
 
+    @property
+    def own_part(self) -> str | None:
+        """The saved body part, if it can speak for this passage. A PDF's list is every part it mentions, only for finding it."""
+        return None if self.body_part and "," in self.body_part else self.body_part
+
 
 def like_pattern(text: str) -> str:
     """'knee' -> '%knee%', with % and _ escaped so they match themselves, not anything."""

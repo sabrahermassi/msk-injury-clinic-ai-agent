@@ -39,6 +39,7 @@ from app.core.links import passed_on_links
 from app.core.llm import chat, chat_stream
 from app.core.search_filters import SearchFilters
 from app.core.step_log import logged
+from app.semantic_search.extraction.check import all_parts
 
 logger = logging.getLogger(__name__)
 
@@ -295,7 +296,7 @@ def proof(quotes: list[Quote], chunks: list[RetrievedChunk]) -> str:
     used = [chunks[n - 1] for n in sorted({q.chunk_id for q in quotes})]
     return "\n".join(
         part for c in used
-        for part in (dated(c.note_date), c.title, c.section_title, saved_part(c.body_part, c.text), c.doctor, c.text) if part
+        for part in (dated(c.note_date), c.title, c.section_title, saved_part(c.own_part, c.text), c.doctor, c.text) if part
     )
 
 
@@ -382,7 +383,8 @@ def about(chunk: RetrievedChunk, parts: Sequence[str]) -> bool:
     """False for a passage saved under another body part that never names one of these. One with no body part stays."""
     if chunk.body_part is None:
         return True
-    said = f"{chunk.body_part} {chunk.title or ''} {chunk.text}".lower()
+    said = f"{chunk.own_part or ''} {chunk.title or ''} {chunk.section_title or ''} {chunk.text}"
+    said = f"{said} {' '.join(all_parts(said))}".lower()  # "lumbar spine" is the lower back
     return any(re.search(rf"\b{re.escape(part)}", said) for part in parts)
 
 
@@ -400,7 +402,7 @@ def only_about(
         if len(kept) >= top_k:
             break
         for chunk in search(part):
-            if chunk.chunk_id not in seen and len(kept) < top_k:
+            if chunk.chunk_id not in seen and len(kept) < top_k and about(chunk, parts):  # the search matches a PDF's list
                 seen.add(chunk.chunk_id)
                 kept.append(chunk)
     return kept

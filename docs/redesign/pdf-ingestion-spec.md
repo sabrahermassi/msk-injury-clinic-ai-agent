@@ -50,7 +50,7 @@ Eight fields, one per column of the `documents` table in the [data model](data-m
 | `diagnosis` | text | Copied as the PDF words it. Never interpreted, never shortened to a guess. |
 | `medications` | text | Name and dose as written, one line per medicine. |
 | `follow_ups` | text | The PDF's own follow-up sentences, one line each. |
-| `body_part` | text | Every body part the PDF names, in the same words notes use (`left knee, lower back`), so a search or the report finds the PDF under each. |
+| `body_part` | text | Every body part the PDF names, in the same words notes use (`left knee, lower back`), so a search or the journal filter finds the PDF under each. A list of several is used only for finding: a passage is judged by its own section and text, and the doctor summary lists the PDF under the parts its diagnosis, file name, medicines or follow-ups name. |
 | `doc_type` | text | One of `report`, `letter`, `lab_result`, or null. |
 
 - **The patient's name is never extracted or stored.** There is one user, so it adds nothing, and it is one more piece of private data.

@@ -449,6 +449,20 @@ def test_a_question_about_one_body_part_never_reads_another_ones_notes() -> None
     assert only_about(["shoulder", "knee"], [other], search, 2) == [named, right] and asked == ["shoulder"]  # full: stop
 
 
+def test_a_pdfs_list_of_body_parts_is_not_what_a_passage_is_about() -> None:
+    saved = "left knee, shoulder, lower back"
+    knee = about_part(1, "Stretch the knee daily.", saved)
+    shoulder = about_part(2, "Ice the shoulder.", saved)
+    spine = about_part(3, "Lumbar spine stretches helped.", saved)
+    assert only_about(["shoulder"], [knee, shoulder], lambda part: [knee], 5) == [shoulder]  # the top-up matches the list too
+    assert only_about(["back"], [knee, spine], lambda part: [], 5) == [spine]
+
+
+def test_a_pdfs_list_of_body_parts_proves_no_side() -> None:
+    passage = chunk(1, "The pain is worse on stairs.").model_copy(update={"body_part": "left knee, right knee"})
+    assert unsupported("Your right knee is worse on stairs.", proof([quote(1, passage.text)], [passage])) == ["right knee"]
+
+
 def test_a_wrong_date_line_on_a_quote_is_left_off() -> None:
     chunks = [chunk(1, "May 21, 2022\nWent swimming, badly."), chunk(2, "May 29, 2022\nSwims went better after a video.")]
     placed = place_quotes([quote(1, "May 21, 2022\nSwims went better after a video.")], chunks, fix_wrong_number=True)
