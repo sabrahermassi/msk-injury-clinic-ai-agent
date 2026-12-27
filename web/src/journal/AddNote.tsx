@@ -24,7 +24,7 @@ export default function AddNote({
 }: {
   deleted: ReadonlySet<number>;
   listEdit: { id: number } | null; // corrected in the list: a form still open here holds its old values
-  onEdited: () => void;
+  onEdited: (note: Note) => void;
   onChanged: () => void;
 }) {
   const [text, setText] = useState("");

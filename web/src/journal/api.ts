@@ -1,14 +1,10 @@
 // Project 4.1: the shapes the TS API sends back, and the two calls the journal pages make.
 
+import type { Note } from "../ask-notes/api";
 import { callApi } from "../call-api";
-import { failure } from "../server-message";
+import { failure, fixFailure } from "../server-message";
 
-export type JournalNote = {
-  id: number;
-  text: string;
-  body_part: string | null;
-  severity: number | null;
-  note_date: string | null;
+export type JournalNote = Note & {
   score: number | null; // MiniLM's match score for the text typed (higher = closer); null when nothing was typed
 };
 
@@ -38,7 +34,7 @@ export async function fetchNotes(query: string, filters: JournalFilters): Promis
 
 export type SavedNote = { note_id: number; chunks: number; created: boolean }; // created: false = already saved
 
-// Save a new note. Python reads its fields (body part, severity, date) with the language model.
+// Save a new note. Python reads its fields with the language model.
 export async function saveNote(text: string): Promise<SavedNote> {
   const response = await callApi("/api/notes", {
     method: "POST",
@@ -49,16 +45,17 @@ export async function saveNote(text: string): Promise<SavedNote> {
   return response.json();
 }
 
-// All three fields are sent; null means unknown.
-export type NoteFields = { body_part: string | null; severity: number | null; note_date: string | null };
+// All five fields are sent; null means unknown.
+export type NoteFields = Pick<Note, "injury" | "body_part" | "cause" | "severity" | "note_date">;
 
-export async function fixFields(id: number, fields: NoteFields): Promise<void> {
+export async function fixFields(id: number, fields: NoteFields): Promise<Note> {
   const response = await callApi(`/api/notes/${id}/fields`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(fields),
   });
-  if (!response.ok) throw await failure(response, "Saving the fixes failed");
+  if (!response.ok) throw await fixFailure(response);
+  return response.json();
 }
 
 // One note on the injury timeline: IDs and fields only.

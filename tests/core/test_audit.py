@@ -121,7 +121,7 @@ def test_notes_and_facts(email: str) -> None:
     user, _ = make_account(email)
     note = ingest.ingest_note("MARKED knee note", "m", user).note_id
     ingest.ingest_note("MARKED knee note", "m", user)  # already there: nothing was saved
-    ingest.fix_fields(note, ingest.NoteFields(body_part="MARKED", severity=1, note_date=None), user)
+    ingest.fix_fields(note, ingest.NoteFields(injury=None, cause=None, body_part="MARKED", severity=1, note_date=None), user)
     ingest.delete_note(note, user)
     fact, _ = facts.save_fact("MARKED fact", "m", user)
     facts.save_fact("MARKED fact", "m", user)

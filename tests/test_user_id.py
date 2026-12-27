@@ -147,7 +147,7 @@ def test_a_note_saved_for_one_user_is_never_found_by_the_other(two_users: tuple[
 def test_another_users_note_can_not_be_opened_changed_or_deleted(two_users: tuple[str, str]) -> None:
     ann, ben = two_users
     note_id = ingest.ingest_note("My knee hurt on the stairs.", MODEL, ann).note_id
-    fields = ingest.NoteFields(body_part="ankle", severity=1, note_date=None)
+    fields = ingest.NoteFields(injury=None, cause=None, body_part="ankle", severity=1, note_date=None)
     assert ingest.get_note(note_id, ben) is None and ingest.fix_fields(note_id, fields, ben) is None
     assert not ingest.delete_note(note_id, ben)
     kept = ingest.get_note(note_id, ann)
@@ -188,7 +188,7 @@ def test_a_deleted_note_is_gone_from_search_and_the_timeline_and_can_be_saved_ag
     ann, _ = two_users
     text = "My knee hurt on the stairs."
     note_id = ingest.ingest_note(text, MODEL, ann).note_id
-    ingest.fix_fields(note_id, ingest.NoteFields(body_part="knee", severity=4, note_date=date(2026, 4, 3)), ann)
+    ingest.fix_fields(note_id, ingest.NoteFields(injury=None, cause=None, body_part="knee", severity=4, note_date=date(2026, 4, 3)), ann)
     search = default_registry(ann)
     assert "stairs" in search.run("searchNotes", {"query": "knee"}) and len(timeline(ann)) == 1
 
@@ -324,7 +324,7 @@ def two_logins(two_users: tuple[str, str], real_sessions: None, monkeypatch: pyt
 def test_a_logged_in_user_reaches_only_their_own_notes_and_facts(two_logins: tuple[TestClient, TestClient], two_users: tuple[str, str]) -> None:
     ann, ben = two_logins
     note = f"/notes/{ann.post('/notes', json={'text': 'My knee hurt on the stairs.'}).json()['note_id']}"
-    fields = {"body_part": "knee", "severity": 4, "note_date": "2026-04-03"}
+    fields = {"injury": None, "body_part": "knee", "cause": None, "severity": 4, "note_date": "2026-04-03"}
     assert ann.put(f"{note}/fields", json=fields).status_code == 200
     confirm(default_registry(two_users[0]), "rememberFact", fact="I am left-handed")
     (fact,) = ann.get("/facts").json()["facts"]

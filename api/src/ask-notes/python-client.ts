@@ -1,7 +1,7 @@
 import { READ_TIMEOUT_MS, SAVE_TIMEOUT_MS } from "../config.js";
 import { deleteInPython } from "../delete-route.js";
 import { callPython } from "../python.js";
-import { failed } from "../python-errors.js";
+import { failed, refuseTooLong } from "../python-errors.js";
 import { IngestResult, Note, type NoteFieldsRequest, type NoteRequest } from "./schemas.js";
 
 // Project 2: the calls the API makes to the Python service. An interface, so tests can pass a fake.
@@ -57,6 +57,7 @@ export const askNotesClient: AskNotesClient = {
       signal: AbortSignal.timeout(READ_TIMEOUT_MS),
     });
     if (response.status === 404) return null;
+    await refuseTooLong(response);
     if (!response.ok) return failed(response, `/notes/${id}/fields`);
     return Note.parse(await response.json());
   },

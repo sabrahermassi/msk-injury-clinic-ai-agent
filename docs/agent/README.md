@@ -230,8 +230,8 @@ Two queries are sent back before they run: one that filters on a word you didn't
 - **After a delete, every open web chat of that user forgets** (`forget_chats`), whether a note, a PDF or a fact was deleted (waiting cards also lose the question they came from): its earlier messages, its summary and a waiting question,
   so the agent can't repeat what was deleted. Waiting Confirm cards stay, but the question they came from is not
   remembered when you decide, and the text on the page stays until you reload it.
-  Known limits: an answer still being written during the delete can stay in that chat's memory, and the terminal chat is
-  another process, so its memory lasts until you quit it.
+  Correcting a note's fields does the same. An answer still being written during either is not remembered.
+  Known limit: the terminal chat is another process, so its memory lasts until you quit it.
 - **A query's card** asks in plain words ("Look up your notes about knee?") and folds the SQL under "Show the query"
   until you decide.
 - **The confirm card** is written by code (`confirm_card`): its title, the exact text, hidden characters

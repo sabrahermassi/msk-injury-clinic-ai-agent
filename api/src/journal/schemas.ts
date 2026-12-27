@@ -25,7 +25,9 @@ export type JournalRequest = z.infer<typeof JournalRequest>;
 export const JournalNote = z.object({
   id: z.number().int(),
   text: z.string(),
+  injury: z.string().nullable(),
   body_part: z.string().nullable(),
+  cause: z.string().nullable(),
   severity: z.number().int().nullable(),
   note_date: z.string().nullable(),
   score: z.number().nullable(),

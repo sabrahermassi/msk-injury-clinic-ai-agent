@@ -28,14 +28,14 @@ export const IngestResult = z.object({
 });
 export type IngestResult = z.infer<typeof IngestResult>;
 
-// What React sends to PUT /api/notes/:id/fields: all three fields, null = unknown.
+// What React sends to PUT /api/notes/:id/fields: all five fields, null = unknown. No length limit here: Python
+// refuses a changed value that is too long, and keeps a longer one the model saved.
+const field = z.string().refine(noNul, "must not contain NUL").nullable();
 export const NoteFieldsRequest = z
   .object({
-    body_part: z
-      .string()
-      .max(100)
-      .refine(noNul, "must not contain NUL")
-      .nullable(),
+    injury: field,
+    body_part: field,
+    cause: field,
     severity: z.number().int().min(1).max(10).nullable(),
     note_date: isoDate.nullable(),
   })
@@ -46,7 +46,9 @@ export type NoteFieldsRequest = z.infer<typeof NoteFieldsRequest>;
 export const Note = z.object({
   id: z.number().int(),
   text: z.string(),
+  injury: z.string().nullable(),
   body_part: z.string().nullable(),
+  cause: z.string().nullable(),
   severity: z.number().int().nullable(),
   note_date: z.string().nullable(),
 });
