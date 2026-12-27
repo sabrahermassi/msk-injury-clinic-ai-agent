@@ -125,6 +125,15 @@ def test_a_document_with_nothing_saved_shows_none_everywhere(user: str) -> None:
 
 
 @needs_db
+def test_a_document_about_several_body_parts_is_listed_under_each(user: str) -> None:
+    with connect() as conn:
+        add_document(conn, user, "left knee, right knee, lower back,", date(2026, 3, 20), "several parts")
+    listed = {i.body_part: [d.diagnosis for d in i.documents].count("several parts") for i in summary(user).injuries}
+    assert (listed["knee"], listed["lower back"]) == (1, 1)
+    assert listed.get(None, 0) == 0 and not any("," in (name or "") for name in listed)
+
+
+@needs_db
 def test_the_date_range_filters_notes_and_documents_and_leaves_out_undated(user: str) -> None:
     result = summary(user, date(2026, 3, 1), date(2026, 3, 31))
     knee = next(i for i in result.injuries if i.body_part == "knee")

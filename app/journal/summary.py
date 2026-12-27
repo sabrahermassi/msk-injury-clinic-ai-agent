@@ -149,11 +149,15 @@ def summary(user_id: str, date_from: date | None = None, date_to: date | None = 
         key, side = body_part_key(body_part)
         notes[key].append(SummaryNote(note_id=note_id, note_date=note_date, severity=severity, cause=cause, side=side))
     for row in document_rows:
-        key, side = body_part_key(row[2])
-        documents[key].append(SummaryDocument(
-            document_id=row[0], doc_date=row[1], title=row[3], doc_type=row[4], doctor=row[5], clinic=row[6],
-            diagnosis=row[7], medications=row[8], follow_ups=row[9], side=side,
-        ))
+        keys: dict[str | None, str | None] = {}  # a PDF names several parts ("left knee, lower back"): listed under each
+        for part in [part for part in (row[2] or "").split(",") if part.strip()] or [""]:  # "knee," is just the knee
+            key, side = body_part_key(part)
+            keys.setdefault(key, side)
+        for key, side in keys.items():
+            documents[key].append(SummaryDocument(
+                document_id=row[0], doc_date=row[1], title=row[3], doc_type=row[4], doctor=row[5], clinic=row[6],
+                diagnosis=row[7], medications=row[8], follow_ups=row[9], side=side,
+            ))
     injuries = [injury(key, notes.get(key, []), documents.get(key, [])) for key in notes.keys() | documents.keys()]
     # Most recently active first; no date last; the group with no body part is always last.
     injuries.sort(key=lambda i: (i.body_part is None, i.last_date is None, -(i.last_date.toordinal() if i.last_date else 0), i.body_part or ""))

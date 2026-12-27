@@ -270,7 +270,7 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 
 **Query (both optional):** `date_from`, `date_to` (`YYYY-MM-DD`). A note or PDF with no date is left out when a date is given.
 
-**Success:** `200`, `{injuries: [...]}`, most recently active first, the group with no body part last. Each injury: `body_part` (lower case, "left", "right", "both" and "bilateral" removed; `null` = none named), `first_date`, `last_date`, `note_count`, `highest_severity`, `latest_severity`, `pain_change` (`null` with fewer than two dated levels; `trend` is `lower`, `higher` or `about_the_same`, within 1 point, and `text` is written by code), `notes` (`note_id`, `note_date`, `severity`, `cause`, `side`) and `documents` (`document_id`, `doc_date`, `title`, `doc_type`, `doctor`, `clinic`, `diagnosis`, `medications`, `follow_ups`, `side`). A missing value is `null`. Fields only, never note text, and no model. Over the limit (2,000 notes, 200 PDFs) only the newest are kept.
+**Success:** `200`, `{injuries: [...]}`, most recently active first, the group with no body part last. Each injury: `body_part` (lower case, "left", "right", "both" and "bilateral" removed; `null` = none named), `first_date`, `last_date`, `note_count`, `highest_severity`, `latest_severity`, `pain_change` (`null` with fewer than two dated levels; `trend` is `lower`, `higher` or `about_the_same`, within 1 point, and `text` is written by code), `notes` (`note_id`, `note_date`, `severity`, `cause`, `side`) and `documents` (`document_id`, `doc_date`, `title`, `doc_type`, `doctor`, `clinic`, `diagnosis`, `medications`, `follow_ups`, `side`). A PDF that names several body parts is listed under each. A missing value is `null`. Fields only, never note text, and no model. Over the limit (2,000 notes, 200 PDFs) only the newest are kept.
 
 | Status | Body | When |
 | --- | --- | --- |
@@ -345,7 +345,7 @@ FastAPI answers on `:8000`. The page never calls it directly. FastAPI's own page
 
 The document routes are designed here from the [PDF ingestion spec](pdf-ingestion-spec.md) and the [data model](data-model.md). Each exists on both hops: the page calls `/api/documents...` on the TS API, which calls the same path without `/api` on Python.
 
-**The document** (used by the upload, the list and the fix): `id`, `title` (the original file name, shown as the title), `page_count`, and the 8 extracted fields: `doc_date` (`YYYY-MM-DD` or null), `doctor`, `clinic`, `diagnosis`, `medications`, `follow_ups`, `body_part` (text or null) and `doc_type` (`report`, `letter`, `lab_result` or null). The 8 fields never hold the patient's name, but the title is the file name, so it holds the name if the file name does.
+**The document** (used by the upload, the list and the fix): `id`, `title` (the original file name, shown as the title), `page_count`, and the 8 extracted fields: `doc_date` (`YYYY-MM-DD` or null), `doctor`, `clinic`, `diagnosis`, `medications`, `follow_ups`, `body_part` (text or null; every body part the PDF names, with commas between) and `doc_type` (`report`, `letter`, `lab_result` or null). The 8 fields never hold the patient's name, but the title is the file name, so it holds the name if the file name does.
 
 ### `POST /api/documents` and `POST /documents`
 

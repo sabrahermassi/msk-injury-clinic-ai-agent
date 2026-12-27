@@ -11,6 +11,7 @@ means the value is dropped (a date, a pain level) or the model's value stays (a 
 """
 
 import re
+from collections.abc import Iterator
 from datetime import date
 
 from app.semantic_search.extraction.schema import Injury
@@ -24,7 +25,10 @@ PART = "|".join(sorted(PARTS, key=len, reverse=True))  # longest first: "big toe
 PART_WORD = re.compile(rf"\b({PART})(?:s|es)?\b", re.IGNORECASE)
 SIDE_PART = re.compile(rf"\b(left|right)\s+({PART})(?:s|es)?\b", re.IGNORECASE)
 SAME_PART = {"low back": "lower back"}  # one name for one place, so a count by body part adds up
-SPELLED = {"lower back": ("low back",), "hamstring": ("hammy", "hammies")}  # other words the text can use for it
+SPELLED = {  # other words the text can use for it, the longer one first
+    "lower back": ("low back", "lumbar spine", "lumbar"), "upper back": ("thoracic spine",), "neck": ("cervical spine",),
+    "hamstring": ("hammy", "hammies"),
+}
 SIDES = {"left", "right"}
 
 MONTHS = {name.lower(): number for number, name in enumerate(
@@ -53,6 +57,10 @@ BACK_AFTER = re.compile(
 BACK_BEFORE = re.compile(
     r"\b(?:came|come|comes|coming|get|got|getting|go|going|went|bring|brought|put|take|took|call|called|looking|"
     r"looked|bounce|bounced|bouncing|set|setting|fall|fell|fight|fought)$", re.IGNORECASE)
+BACK_OF = re.compile(r"of\b", re.IGNORECASE)  # "the back of the thigh" is not your back
+# The neck of a bone is not your neck: "femoral neck", "neck of the femur".
+BONE_BEFORE = re.compile(r"\b(?:femoral|humeral|radial|fibular)(?:\s+head\s+and)?$", re.IGNORECASE)
+BONE_AFTER = re.compile(r"of\s+(?:the\s+)?(?:(?:left|right)\s+)?(?:femur|humerus|radius|fibula)\b", re.IGNORECASE)
 HAND_FOOT_BEFORE = re.compile(r"\b(?:on|in|by|at|other)$", re.IGNORECASE)
 
 
@@ -139,16 +147,38 @@ def precedes(words: re.Pattern[str], after: str) -> bool:
     return after[:1].isspace() and words.match(after.lstrip()) is not None
 
 
-def first_part(text: str) -> str | None:
-    """The first body part the text names as a body part."""
+def mentions(text: str) -> Iterator[tuple[str, str]]:
+    """Each body part the text names as a body part, with the text before it."""
     for m in PART_WORD.finditer(text):
         part, before, after = plain(m[1]), text[:m.start()], text[m.end():]
-        if part == "back" and (precedes(BACK_AFTER, after) or follows(BACK_BEFORE, before)):
+        if part == "back" and (precedes(BACK_AFTER, after) or precedes(BACK_OF, after) or follows(BACK_BEFORE, before)):
             continue
         if part in ("hand", "foot") and follows(HAND_FOOT_BEFORE, before):
             continue
-        return part
-    return None
+        if part == "neck" and (follows(BONE_BEFORE, before) or precedes(BONE_AFTER, after)):
+            continue
+        yield part, before
+
+
+def first_part(text: str) -> str | None:
+    """The first body part the text names as a body part."""
+    return next((part for part, _ in mentions(text)), None)
+
+
+SIDE_BEFORE = re.compile(r"\b(left|right)$", re.IGNORECASE)
+
+
+def all_parts(text: str) -> list[str]:
+    """Every body part the text names, in order, with its side if the text gives one. "knee" is left out beside
+    "left knee", and "back" beside "lower back"."""
+    text = " ".join(text.split())
+    for part, spellings in SPELLED.items():
+        text = re.sub(rf"\b({'|'.join(spellings)})\b", part, text, flags=re.IGNORECASE)
+    found = []
+    for part, before in mentions(text):
+        side = SIDE_BEFORE.search(before.rstrip()) if follows(SIDE_BEFORE, before) else None
+        found.append(f"{side[1].lower()} {part}" if side else part)
+    return [part for part in dict.fromkeys(found) if not any(other.endswith(f" {part}") for other in found)]
 
 
 SHORT_SIDE = re.compile(r"^([lr])\.? (?!spine|\d)")  # "L spine" and "L 4" are the lower spine, not the left

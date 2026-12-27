@@ -22,7 +22,7 @@ from app.ask_notes.chunker import sentence_spans
 from app.ask_notes.pdf_chunker import PdfChunk, join_decimals
 from app.core.data_label import DOCUMENT_LABEL
 from app.core.llm import chat
-from app.semantic_search.extraction.check import PART_WORD, PARTS, SIDE_PART, SIDES, month_number, names, plain, year_number
+from app.semantic_search.extraction.check import PARTS, SIDES, all_parts, month_number, year_number
 from app.core.step_log import logged
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -300,19 +300,6 @@ def keep_lines(
     return "\n".join(dict.fromkeys(kept)) or None
 
 
-def check_body_part(text: str, saved: str | None) -> str | None:
-    """The model's body part in the words notes use ("left knee", "achilles": app/semantic_search/extraction/check.py), only
-    if the text names that whole phrase. "left achilles tendon" becomes "left achilles", and a word that is not on the notes'
-    list ("lumbar spine") is null. Unlike a note, a document names many parts, so a part the model got wrong is never swapped
-    for another one from the text."""
-    found = PART_WORD.search(saved or "")
-    if not found:
-        return None
-    side = SIDE_PART.search(saved or "")
-    phrase = f"{side[1].lower()} {plain(side[2])}" if side else plain(found[1])
-    return phrase if names(text, phrase) else None
-
-
 def check_doc_type(text: str, kind: str | None) -> str | None:
     """A letter says it is one ("Dear", "Yours sincerely") and a lab result has results. A report has no cue: it is the kind of
     most medical records, and the model's word stays."""
@@ -361,8 +348,9 @@ def check_clinic(text: str, value: str | None) -> str | None:
     return None
 
 
-def check_document_fields(text: str, fields: DocumentFields) -> DocumentFields:
-    """Keep a value only when the text it was read from supports it. Nothing is ever added: no support means null."""
+def check_document_fields(text: str, fields: DocumentFields, whole: str | None = None) -> DocumentFields:
+    """Keep a value only when the text it was read from supports it, else null. The body parts are the exception: they are
+    every one that `whole`, the full document, names, so a search for any of them finds the PDF."""
     def in_text(value: str | None) -> str | None:
         return value if value and held_in_a_line(text, value) else None
 
@@ -374,7 +362,7 @@ def check_document_fields(text: str, fields: DocumentFields) -> DocumentFields:
         "diagnosis": keep_lines(text, fields.diagnosis, DIAGNOSIS_CUE),
         "medications": keep_lines(text, fields.medications, no_names=False),
         "follow_ups": keep_lines(text, fields.follow_ups, FOLLOW_UP_CUE, one_per_sentence=True),
-        "body_part": check_body_part(text, fields.body_part),
+        "body_part": ", ".join(all_parts(whole or text)) or None,  # not the model's one part
         "doc_type": check_doc_type(text, fields.doc_type),
     })
 
@@ -383,4 +371,5 @@ def check_document_fields(text: str, fields: DocumentFields) -> DocumentFields:
 def fields_of(chunks: list[PdfChunk], model: str | None = None) -> DocumentFields:
     """The 8 checked fields of a document, from its chunks. The one call the upload makes."""
     text = reading_text(chunks)
-    return check_document_fields(text, extract_fields(text, model))
+    whole = reading_text(chunks, pages=max((chunk.page for chunk in chunks), default=0))
+    return check_document_fields(text, extract_fields(text, model), whole)

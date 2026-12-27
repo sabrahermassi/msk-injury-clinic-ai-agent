@@ -339,25 +339,35 @@ def test_a_list_keeps_the_lines_the_text_holds_and_drops_the_others() -> None:
     assert check_document_fields(text, fields(follow_ups="Return in four weeks")).follow_ups is None  # nothing left: null
 
 
-def test_a_body_part_is_said_in_the_words_notes_use() -> None:
-    text = "Rehabilitation of the left Achilles tendon. MRI of the lumbar spine."
-    assert check_document_fields(text, fields(body_part="left Achilles tendon")).body_part == "left achilles"
-    assert check_document_fields(text, fields(body_part="lumbar spine")).body_part is None  # not a word on the notes' list
+@pytest.mark.parametrize(("text", "expected"), [
+    ("Rehabilitation of the left Achilles tendon. MRI of the lumbar spine.", "left achilles, lower back"),
+    ("Lumbar disc bulge. Cervical spine and thoracic spine are normal.", "lower back, neck, upper back"),
+    ("Pain in the left knee and low back. The knee is worse.", "left knee, lower back"),
+    ("Both sides: left knee, right\nknee, back pain.", "left knee, right knee, back"),
+    ("Come back in four weeks. On the other hand, the big toe is sore.", "big toe"),
+    ("The femoral necks are normal, and the neck of the left femur. The femoral head and neck junction. Left hip pain.", "left hip"),
+    ("Head and neck pain.", "neck"),
+    ("Pain in the back of the right knee.", "right knee"),
+    ("Blood test results.", None),
+])
+def test_every_body_part_the_text_names_is_saved_in_the_words_notes_use(text: str, expected: str | None) -> None:
+    assert check_document_fields(text, fields(body_part="right ankle")).body_part == expected  # the model's is not used
 
 
-def test_a_body_part_the_text_does_not_name_becomes_null() -> None:
-    assert check_document_fields("Pain in the left knee.", fields(body_part="left knee")).body_part == "left knee"
-    # not swapped for the knee
-    assert check_document_fields("Pain in the left knee.", fields(body_part="right ankle")).body_part is None
-    # the side must be there too
-    assert check_document_fields("Pain in the right knee.", fields(body_part="left knee")).body_part is None
-    # a spelling notes also accept
-    assert check_document_fields("Low back pain.", fields(body_part="lower back")).body_part == "lower back"
+def test_body_parts_come_from_the_whole_document_not_only_the_pages_the_model_reads() -> None:
+    checked = check_document_fields("Pain in the knee.", fields(), whole="Pain in the knee.\nThe lower back is stiff.")
+    assert checked.body_part == "knee, lower back"
+
+
+def test_the_upload_reads_body_parts_from_every_page(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.ask_notes.pdf_fields.extract_fields", lambda text, model=None: fields())
+    pages = [chunk("Pain in the knee."), chunk("Stiff neck.", page=5, position=1)]
+    assert fields_of(pages).body_part == "knee, neck"
 
 
 def test_nothing_is_ever_added_to_an_answer_of_nulls() -> None:
     text = "Riverbend Sports Clinic. 12 March 2024. Dr. Nora Halloway. Pain in the left knee. Ibuprofen 400 mg."
-    assert check_document_fields(text, fields()) == fields()
+    assert check_document_fields(text, fields()) == fields(body_part="left knee")  # body parts are read by code
 
 
 def test_a_letter_must_say_it_is_one_and_a_lab_result_must_have_results() -> None:
