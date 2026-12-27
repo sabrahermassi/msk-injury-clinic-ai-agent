@@ -5,7 +5,7 @@ import re
 
 from pydantic import BaseModel, Field
 
-from app.agent.follow_up import LEANS, MAX_CHARS, POINTS, WHICH_ONE, keeps_to
+from app.agent.follow_up import MAX_CHARS, POINTS, WHICH_ONE, keeps_to
 from app.core.llm import chat
 from app.core.step_log import logged
 
@@ -19,8 +19,12 @@ MIN_WORDS = 4
 LATER = re.compile(r"\blater\b", re.IGNORECASE)
 # one question about two things: searched apart, the difference itself is never answered
 COMPARES = re.compile(r"\b(?:differ\w*|compar\w*|between|versus|vs)\b", re.IGNORECASE)
-LISTS = re.compile(r"^\W*(?:which|what)(?: of my)? (?:entry|entries|notes?|records?)\b", re.IGNORECASE)
-POINTS_BACK = re.compile(r"\b(?:later|after|afterwards|next|following|same)\b", re.IGNORECASE)
+# up to two words before "entries" ("which wrist entries"), but no verb: "what did the GP record" is not a list
+LISTS = re.compile(r"^\W*(?:which|what)(?: of my)?(?: (?!(?:did|does|do|was|were|is|are|has|have)\b)[\w'-]+){0,2}?"
+                   r" (?:entry|entries|notes?|records?)\b", re.IGNORECASE)
+# "after" counts only at the end ("the week after?"): "after surgery" names its own thing
+POINTS_BACK = re.compile(r"\b(?:it|its|that|those|them|they|same|then|later|afterwards)\b|\bafter\b(?=\W*$)"
+                         r"|\b(?:next|following) (?:day|week|month|year)\b", re.IGNORECASE)
 DATES = re.compile(r"\d+|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b",
                    re.IGNORECASE)
 SYSTEM = """You get one message that holds two questions. Write each as a question that makes sense on its own.
@@ -53,7 +57,7 @@ def dates(text: str) -> set[str]:
 def borrows_a_date(full: list[str], typed: list[str]) -> bool:
     """True when a part got the other half's date: the search would then look in the wrong month.
     Only a second half that points back ("it", "later") may take one from the first."""
-    second_may = typed[0] if LEANS.search(typed[1]) or POINTS_BACK.search(typed[1]) else ""
+    second_may = typed[0] if POINTS_BACK.search(typed[1]) else ""
     return not (dates(full[0]) <= dates(typed[0]) and dates(full[1]) <= dates(f"{second_may} {typed[1]}"))
 
 

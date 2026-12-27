@@ -65,6 +65,8 @@ def test_after_is_not_added_without_later(monkeypatch: pytest.MonkeyPatch) -> No
 @pytest.mark.parametrize("question", [
     "Which entries talk about my wrist, and which entries talk about my knee?",
     "What is the difference between what the physio said and what the doctor said?",
+    "Which wrist entries mention swelling, and what did the MRI show?",
+    "What did the MRI show, and which of my wrist notes mention swelling?",
 ])
 def test_lists_and_comparisons_are_not_split(question: str) -> None:
     assert halves(question) == []
@@ -87,3 +89,13 @@ def test_a_part_that_still_says_it_keeps_the_question_whole(monkeypatch: pytest.
     question = "What did the knee injection do, and how long did it help?"
     model_says(monkeypatch, "What did the knee injection do?", "How long did it help?")
     assert split_question(question) == []
+
+
+def test_after_with_its_own_thing_does_not_take_a_date(monkeypatch: pytest.MonkeyPatch) -> None:
+    question = "What did the MRI in March 2024 show, and what did the epidural do after surgery?"
+    model_says(monkeypatch, "What did the MRI in March 2024 show?", "What did the epidural do after surgery in March 2024?")
+    assert split_question(question) == []
+
+
+def test_a_verb_before_record_is_not_a_list() -> None:
+    assert halves("What did the GP record that day, and what did the MRI show?") != []
