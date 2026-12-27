@@ -40,6 +40,7 @@ from app.agent.agent import (
     NOT_UNDERSTOOD,
     AgentResult,
     Event,
+    code_reply,
     PendingWrite,
     confirm_card,
     crisis_result,
@@ -54,6 +55,7 @@ from app.agent.chat import LEFT_PENDING, NOT_RUN, NOT_SAVED, recall
 from app.agent import proposals
 from app.agent.conversations import Conversation, Conversations
 from app.agent.facts import Fact, forget_fact, list_facts
+from app.agent.follow_up import WHICH_DO_YOU_MEAN, full_question, unresolved
 from app.agent.hybrid import run_hybrid
 from app.agent.memory import CANCELLED, NOTES_UNSEARCHED, for_memory
 from app.agent.proposals import Card
@@ -193,6 +195,9 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
         warned = conversation.memory.warned
         memory = conversation.memory  # a delete or a correction during this run gives the chat a new one
         history = [] if paused else conversation.memory.context(recall(question, user_id))
+        recent = [] if paused else list(conversation.memory.recent)
+        if recent and memory.shown:
+            recent[-1] = {"role": "assistant", "content": memory.shown}
         first_message = not paused and not conversation.memory.context()  # saved facts are not an earlier message
     if paused is not None and paused.medical:  # "Today" answers a question asked under the warning
         level = "medical"
@@ -206,13 +211,17 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
         with after_medical_warning(warned), reporting_reads(reads), collecting_citations() as found:
             # a chat's first message only: later, the chat itself says which one. Before the hybrid router too
             unnamed = which_one(question) if first_message else None
+            asked = full_question(question, recent)  # memory keeps the user's own words
+            if unnamed is None and recent and unresolved(question, asked) and code_reply(question) is None:
+                unnamed = AgentResult(answer=WHICH_DO_YOU_MEAN, stop_reason="answered", model_calls=0)
             if unnamed is not None:
                 result, remembered = unnamed, for_memory(unnamed.answer, unnamed.stop_reason)
             elif paused is None and use_hybrid():  # an answer to a clarifying question always goes back to its run
-                routed = run_hybrid(question, None, registry, history=history, on_event=emit, stream=llm.chat_with_tools_stream)
+                routed = run_hybrid(asked, None, registry, history=history, on_event=emit, stream=llm.chat_with_tools_stream,
+                                    rewritten=asked != question)
                 result, remembered = routed.result, routed.remembered()  # a direct answer: ids only, no note text
             else:
-                result = run_agent(question, registry, history=history, on_event=emit, resume=paused,
+                result = run_agent(asked, registry, history=history, on_event=emit, resume=paused,
                                    stream=llm.chat_with_tools_stream)  # the answer's text reaches the page as written
                 remembered = for_memory(result.answer, result.stop_reason)
         result.citations = unique(found)
@@ -239,10 +248,14 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
         return result
     conversation.reply_finished(turn)
 
+    # searchNotes' answer is note text as written: the rewrite never reads that
+    listed = [s.tool for s in result.steps if s.status == "ran"] == ["searchNotes"]
+    shown = "" if listed else for_memory(result.answer, result.stop_reason)
+
     def keep_reply() -> None:
         with conversation.lock:
             if stopped is None or not stopped.is_set():  # the page can leave while this waits for the lock
-                memory.add(question, remembered)
+                memory.add(question, remembered, shown=shown)
             elif paused is not None:
                 conversation.keep_question(paused, turn)
 

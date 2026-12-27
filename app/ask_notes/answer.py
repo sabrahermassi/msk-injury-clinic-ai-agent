@@ -191,15 +191,78 @@ def split_across_passages(quote: Quote, chunks: list[RetrievedChunk]) -> list[Qu
     return split if len(split) > 1 else [quote]
 
 
+# The model adds a full stop or drops a comma and nothing else. A mark before a digit stays: ".5" is not "5".
+LOOSE_MARKS = re.compile(r'[.,;:](?!\d)|[()\[\]"\u201c\u201d]')
+
+
+# Dropping one of these would change what is said: "Pain: no, swelling: yes" is not "no swelling"
+ANSWER_WORDS = r"\b(?:no|not|none|yes|absent|present|negative|positive)"
+KEPT_MARKS = re.compile(rf"(?:[.;:]|{ANSWER_WORDS},)$", re.IGNORECASE)
+# Adding one after these changes it too: "No swelling present" is not "No, swelling present"
+ANSWER_MARKS = re.compile(rf"{ANSWER_WORDS}[.;:,]$", re.IGNORECASE)
+# "Tenderness: no (swelling present)": the bracket is all that keeps "no" off the swelling
+FENCED = re.compile(rf'{ANSWER_WORDS}[^\w]*?[()\[\]"\u201c\u201d]', re.IGNORECASE)
+WRAPPERS = re.compile(r'[()\[\]"\u201c\u201d\s]')
+
+
+def gaps(text: str, words: list[tuple[str, int, int]]) -> list[str]:
+    """Each word but the last up to the next one, with a mark that stands alone and the next word's opening bracket."""
+    return [text[start:following] + text[following:end].partition(word[:1])[0]
+            for (_, start, _), (word, following, end) in zip(words, words[1:])]
+
+
+def changes_a_break(said: list[str], kept: list[str]) -> bool:
+    """True when the quote leaves out a mark that ends a statement or an answer in the passage, or adds one after yes or no."""
+    for ours, theirs in zip(said, kept):
+        if FENCED.search(theirs) and not FENCED.search(ours):
+            return True
+        ours, theirs = WRAPPERS.sub("", ours), WRAPPERS.sub("", theirs)
+        if KEPT_MARKS.search(theirs) and not ours.endswith(theirs[-1]):
+            return True
+        if ANSWER_MARKS.search(ours) and not ANSWER_MARKS.search(theirs):
+            return True
+    return False
+
+
+def plain_words(text: str) -> list[tuple[str, int, int]]:
+    """Each word without the loose marks, with where it sits in the text."""
+    words = ((LOOSE_MARKS.sub("", found[0]), found.start(), found.end()) for found in re.finditer(r"\S+", text))
+    return [word for word in words if word[0]]
+
+
+def own_words(quoted: str, passage: str) -> str | None:
+    """The passage's own text for a quote that differs from it only in loose marks, so the strict check still applies."""
+    said = plain_words(quoted)
+    wanted = [word for word, _, _ in said]
+    words = plain_words(passage)
+    for first in range(len(words) - len(wanted) + 1):
+        found = words[first:first + len(wanted)]
+        if wanted and [word for word, _, _ in found] == wanted:
+            if not changes_a_break(gaps(quoted, said), gaps(passage, found)):
+                return passage[found[0][1]:found[-1][2]]
+    return None
+
+
+def with_own_words(quote: Quote, chunks: list[RetrievedChunk]) -> Quote:
+    """A quote that is word for word nowhere, as the text of the one passage it matches but for punctuation. The passage it
+    points to wins; two others with the same words leave it as it is, to be rejected."""
+    if any(normalize(quote.text) in normalize(chunk.text) for chunk in chunks):
+        return quote
+    found = {n: text for n, chunk in enumerate(chunks, start=1) if (text := own_words(quote.text, chunk.text))}
+    number = quote.chunk_id if quote.chunk_id in found else next(iter(found)) if len(found) == 1 else None
+    return quote if number is None else quote.model_copy(update={"chunk_id": number, "text": found[number]})
+
+
 def place_quotes(
     quotes: list[Quote], chunks: list[RetrievedChunk], fix_wrong_number: bool = False, one_each: bool = False
 ) -> list[Quote]:
     """A quote that points to no passage (a title in place of the number, or a number that is out of range) is moved to the
     one passage that holds its words. With fix_wrong_number, so is a quote whose number points to a passage that does not
     hold its words (the small model often writes 1 for every quote), a copied passage header is removed, and a quote joined from
-    several passages is split (not with one_each, for a caller that pairs each result with its pick): Ask turns this on. The
+    several passages is split, and one that differs only in punctuation takes the passage's own words (neither with one_each, for
+    a caller that pairs each result with its pick): Ask turns this on. The
     doctor summary highlights do not: there a quote from another note than the one named must be dropped. Two passages with the same words, or none,
-    leave it as it is: find_bad_quotes then rejects it. This never accepts a quote that is not word for word in a passage:
+    leave it as it is: find_bad_quotes then rejects it. Nothing here accepts a quote that is not word for word in a passage:
     the check after it is unchanged."""
     placed = []
     quotes = [without_date_line(quote, chunks) for quote in quotes]
@@ -207,6 +270,7 @@ def place_quotes(
         quotes = [without_label(quote, chunks) for quote in quotes]
         if not one_each:
             quotes = [part for quote in quotes for part in split_across_passages(quote, chunks)]
+            quotes = [with_own_words(quote, chunks) for quote in quotes]
     for quote in quotes:
         text = normalize(quote.text)
         pointed = chunks[quote.chunk_id - 1].text if 1 <= quote.chunk_id <= len(chunks) else None

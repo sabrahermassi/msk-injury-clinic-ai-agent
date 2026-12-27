@@ -66,6 +66,12 @@ flowchart TB
   that asks for advice ("should I", "is this dangerous") gets the refusal, unless it or an earlier message in
   the chat had a medical warning, or it asks to save something ([the list and its limits](../redesign/pdf-ingestion-spec.md#advice-questions-measured)).
   A reply to a clarifying question is never treated as a statement, and is not checked for advice.
+- **Follow-ups**: a later message that leans on the one before ("Did it work?", "Why was the second one stopped?") is first
+  rewritten by the model as a full question, from the last question and the answer you were shown (never a searchNotes
+  list, which is note text). A statement about yourself is not rewritten. Code keeps your own words if the rewrite drops
+  one of their main words, changes a "not", "before" or "after", adds a second request, a web address, more than two new
+  words or a number that is in neither your message nor the last exchange, changes whether it asks for advice, or asks to
+  save. This is a word check: it narrows what a rewrite can change, it does not prove the meaning is the same. When a short question still names nothing, the agent asks "Which one do you mean?". The terminal chat does not do this.
 - **Router** (only with `AGENT_ROUTER=hybrid`; the default sends every question to the model): code rules first (a write, arithmetic, counting, several requests, a follow-up go to the
   model), then the question's embedding is compared with labeled examples. Only a clear search or ask
   question skips the model (**Search or ask**: searchNotes or askNotes, run directly). Anything unsure goes to the model.
@@ -152,7 +158,8 @@ flowchart TB
 
 - **Code rules first**: a write, arithmetic, counting ("how many", "average", "most"), several requests,
   or a follow-up ("is it…", "what about…") goes to the agent. Only the agent can propose a write, use the
-  calculator, write SQL, combine tools or use the conversation.
+  calculator, write SQL, combine tools or use the conversation. A follow-up already rewritten as a full question goes to
+  askNotes instead, unless another rule or a word such as "notes" or "severity" sends it elsewhere.
 - **Then embeddings**: body parts are replaced by "body part" in the question and the examples, so the
   router compares what is asked, not the topic. The question is compared by cosine with labelled example
   questions per route. A direct route needs a searchNotes or askNotes example as the best match, a score
@@ -500,7 +507,7 @@ answer or saved anything; each one fails safely:
 | `uv run --env-file .env.eval python -m app.agent.golden_run --cases search_first`                 | 22 questions in other wordings, written before a search-first trial |
 | `uv run --env-file .env python -m app.agent.mcp_server`                                           | MCP server (Claude Desktop starts it for you)    |
 | `uv run --env-file .env.test pytest -q -rs tests/agent`                                           | This project's tests                             |
-| `uv run --env-file .env.eval python -m app.agent.truth_run --email <account>`                       | Questions with known answers (`eval/truth/questions.json`) over made-up notes and PDFs; `--load` uploads the question file's PDFs first, and a run stops if one it expects is missing; `--questions eval/truth/story/golden-v2.json` asks the story set ([results](#truth-test)) |
+| `uv run --env-file .env.eval python -m app.agent.truth_run --email <account>`                       | Questions with known answers (`eval/truth/questions.json`) over made-up notes and PDFs; `--load` uploads the question file's PDFs first, and a run stops if one it expects is missing; `--questions eval/truth/story/golden-v2.json` asks the story set; `--numbers 10,23` asks only those questions ([results](#truth-test)) |
 | `uv run --env-file .env.eval python -m app.agent.search_run --email <account>`                      | How often search brings the passages those questions need ([results](#search-on-its-own)) |
 
 The web page is the Agent page on http://localhost:5173 (start the whole app, root README).
@@ -521,11 +528,11 @@ The web page is the Agent page on http://localhost:5173 (start the whole app, ro
   (`app/core/step_trace.py`). The truth test saves them with each answer; the golden run saves them in
   `eval/agent/results/traces/`, which git ignores; the upload trace saves them in `eval/truth/results/`.
   A step that fails is recorded with its error; a mistake in recording only marks the value "not recorded", and the step runs on.
-- **A screen for golden runs and upload traces:** [Phoenix](https://arize.com/docs/phoenix) runs on this computer only and shows
+- **A screen for golden runs, truth tests and upload traces:** [Phoenix](https://arize.com/docs/phoenix) runs on this computer only and shows
   each question's steps and time (tokens per question), and each uploaded PDF's and saved note's steps and time. A failed one
   is named `FAIL`. Questions asked in the app are not sent. Start it in its own terminal (the first time downloads it),
   send a result file, then open http://127.0.0.1:6006:
   - `PHOENIX_TELEMETRY_ENABLED=false PHOENIX_ALLOW_EXTERNAL_RESOURCES=false uvx arize-phoenix@23.3.0 serve`
-  - `uv run python -m app.agent.to_phoenix <golden run or upload-trace result file>`
+  - `uv run python -m app.agent.to_phoenix <golden, truth or upload-trace result file>` (`--follow` for a running truth test)
 - Upload and note-saving trace, on made-up PDFs and notes: `uv run --env-file .env.eval python -m app.agent.upload_trace` (saves 5 notes; `--notes` changes it)
 - Read one trace: `uv run python -m app.agent.show_trace <result file> <question number or id, PDF name or note id>`

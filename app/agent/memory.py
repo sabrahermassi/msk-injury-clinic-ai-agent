@@ -100,6 +100,7 @@ class Memory:
         self.summary = ""  # older answers, summarized
         self.recent: list[dict[str, str]] = []
         self.unsummarized: list[dict[str, str]] = []  # left the window, not in the summary yet
+        self.shown = ""  # the last answer as the user saw it: only the follow-up rewrite reads it, never the chat model
         self.warned = False  # a medical warning was shown: "Should I go to the ER?" next must not be refused
 
     def context(self, facts: Sequence[str] = ()) -> list[dict[str, str]]:
@@ -123,10 +124,11 @@ class Memory:
         body = "\n\n".join([MEMORY_START, *parts, MEMORY_END])
         return [{"role": "user", "content": body}, *self.recent]
 
-    def add(self, question: str, answer: str, summarize: bool = True) -> None:
+    def add(self, question: str, answer: str, summarize: bool = True, shown: str = "") -> None:
         """Remember one exchange. If the window is full, move the oldest messages out of it.
         summarize=False: no model call now (an emergency reply must not wait for one). The messages that
         left the window wait, and the next add() folds them into the summary."""
+        self.shown = shown[:MAX_SUMMARY_CHARS]
         self.recent += [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]
         if len(self.recent) <= self.window:
             return

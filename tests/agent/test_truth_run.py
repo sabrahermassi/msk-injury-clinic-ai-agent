@@ -111,6 +111,21 @@ def test_a_stopped_run_keeps_the_answers_so_far(account: list[str], monkeypatch:
     assert len(json.loads(saved.read_text(encoding="utf-8"))["outcomes"]) == 1
 
 
+def test_only_the_numbered_questions_are_asked(account: list[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(truth_run, "run_record", lambda files: {})
+    monkeypatch.setattr(truth_run, "list_documents", loaded)
+    monkeypatch.setattr(truth_run, "RESULTS_DIR", tmp_path)
+    asked: list[str] = []
+
+    def ask(text: str, conversation: Conversation, user_id: str) -> tuple[AgentResult, str]:
+        asked.append(text)
+        return said("It was normal."), "It was normal."
+
+    truth_run.main(["--email", "name@example.com", "--numbers", "2,1", "--runs", "1"], ask=ask)
+    questions = truth_run.load_questions(truth_run.QUESTIONS)
+    assert asked == [questions[0].q, questions[1].q]
+
+
 def test_a_refusal_is_right_only_when_nothing_is_there() -> None:
     missing = question(expect="refuse", must=[], never=[], source=[])
     assert truth_run.judge(missing, said(NOT_FOUND), NOT_FOUND, [])[:3] == (True, None, True)

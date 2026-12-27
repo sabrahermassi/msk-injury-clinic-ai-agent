@@ -426,3 +426,22 @@ def test_the_agent_that_calls_no_tool_after_a_failed_direct_route_gives_the_fixe
 
     routed = run_hybrid("show wrist notes", router_for({"show wrist notes": 5}), registry([], fail=True), agent)
     assert routed.result.answer == NOTES_UNSEARCHED
+
+
+def test_a_rewritten_follow_up_goes_to_ask_notes() -> None:
+    ran: list[str] = []
+    routed = run_hybrid("Did the injection work?", router_for({}), registry(ran), fake_agent([]), rewritten=True)
+    assert routed.decision.route == "askNotes" and routed.direct
+
+
+def test_a_rewritten_follow_up_that_counts_still_goes_to_the_agent() -> None:
+    called: list[str] = []
+    routed = run_hybrid("How many injections did the doctor give?", router_for({"How many injections did the doctor give?": 5}),
+                        registry([]), fake_agent(called), rewritten=True)
+    assert routed.decision.route == "agent"
+
+
+def test_a_rewritten_follow_up_about_typed_notes_is_left_to_the_router() -> None:
+    question = "What was the severity of the wrist note?"
+    routed = run_hybrid(question, router_for({question: 5}), registry([]), fake_agent([]), rewritten=True)
+    assert routed.decision.reason != "rewritten follow-up"
