@@ -305,10 +305,13 @@ def main(argv: list[str] | None = None, ask: AskFn = ask_agent) -> None:
         return
     setup = run_record([args.questions])  # before the first question: what the run starts with
     titles = {d.id: d.title for d in list_documents(user_id)}
-    questions = [(number, question) for number, question in enumerate(load_questions(args.questions), 1)
-                 if args.only in (None, question.type) and (args.numbers is None or number in args.numbers)]
-    if args.numbers and (unknown := args.numbers - {number for number, _ in questions}):
+    every = list(enumerate(load_questions(args.questions), 1))
+    if args.numbers and (unknown := args.numbers - {number for number, _ in every}):
         parser.error(f"no such question: {', '.join(map(str, sorted(unknown)))}")
+    questions = [(number, question) for number, question in every
+                 if args.only in (None, question.type) and (args.numbers is None or number in args.numbers)]
+    if args.numbers and (left_out := args.numbers - {number for number, _ in questions}):
+        parser.error(f"--only leaves out question {', '.join(map(str, sorted(left_out)))}")
     if missing := missing_documents([question for _, question in questions], titles):
         parser.error(f"the account lacks {len(missing)} documents, such as {missing[0]}: run --load with the same --questions")
     outcomes: list[Outcome] = []

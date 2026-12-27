@@ -199,9 +199,22 @@ LOOSE_MARKS = re.compile(r'[.,;:](?!\d)|[()\[\]"\u201c\u201d]')
 KEPT_MARKS = re.compile(r"(?:[.;:]|\b(?:no|not|none|yes),)$", re.IGNORECASE)
 
 
-def drops_a_break(said: list[str], kept: list[str]) -> bool:
-    """True when the quote leaves out a mark, before its last word, that ends a statement or an answer in the passage."""
-    return any(KEPT_MARKS.search(theirs) and theirs[-1] not in ours for ours, theirs in zip(said[:-1], kept[:-1]))
+# Adding one after these changes it too: "No swelling present" is not "No, swelling present"
+ANSWER_MARKS = re.compile(r"\b(?:no|not|none|yes)[.;:,]$", re.IGNORECASE)
+WRAPPERS = re.compile(r'[()\[\]"\u201c\u201d\s]')
+
+
+def gaps(text: str, words: list[tuple[str, int, int]]) -> list[str]:
+    """Each word but the last with the marks after it, also a mark that stands alone, without brackets and spaces."""
+    return [WRAPPERS.sub("", text[start:following]) for (_, start, _), (_, following, _) in zip(words, words[1:])]
+
+
+def changes_a_break(said: list[str], kept: list[str]) -> bool:
+    """True when the quote leaves out a mark that ends a statement or an answer in the passage, or adds one after yes or no."""
+    return any(
+        (KEPT_MARKS.search(theirs) and theirs[-1] != ours[-1]) or (ANSWER_MARKS.search(ours) and not ANSWER_MARKS.search(theirs))
+        for ours, theirs in zip(said, kept)
+    )
 
 
 def plain_words(text: str) -> list[tuple[str, int, int]]:
@@ -218,7 +231,7 @@ def own_words(quoted: str, passage: str) -> str | None:
     for first in range(len(words) - len(wanted) + 1):
         found = words[first:first + len(wanted)]
         if wanted and [word for word, _, _ in found] == wanted:
-            if not drops_a_break([quoted[a:b] for _, a, b in said], [passage[a:b] for _, a, b in found]):
+            if not changes_a_break(gaps(quoted, said), gaps(passage, found)):
                 return passage[found[0][1]:found[-1][2]]
     return None
 

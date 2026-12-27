@@ -6,8 +6,10 @@ from collections.abc import Mapping, Sequence
 
 from pydantic import BaseModel, Field
 
-from app.agent.agent import ASKS_TO_WRITE
-from app.ask_notes.answer import content_stems
+from app.agent.agent import ASKS_TO_WRITE, NOT_A_STATEMENT, STATEMENT
+from app.ask_notes.agrees import CURLY
+from app.ask_notes.answer import WORD, content_stems
+from app.ask_notes.input_check import asks_for_advice
 from app.core.data_label import PREVIOUS_LABEL
 from app.core.links import passed_on_links
 from app.core.llm import chat
@@ -17,8 +19,15 @@ logger = logging.getLogger(__name__)
 
 LEANS = re.compile(r"(?:^\s*(?:and|but|so|then|what about|how about)\b)|(?:\b(?:it|its|that|this|those|these|them|they|there|one|ones)\b)",
                    re.IGNORECASE)
-WHICH_ONE = re.compile(r"\b(first|second|third|other|last|same) ones?\b", re.IGNORECASE)  # the rewrite names it instead
-POINTS = re.compile(r"\b(it|them|they)\b", re.IGNORECASE)
+WHICH_ONE = re.compile(r"\b(first|second|third|other|last|same) ones?\b(?!-)", re.IGNORECASE)  # the rewrite names it instead
+# "they ... my wrist" is the people who treated it, not something left unnamed
+POINTS = re.compile(r"\b(?:it|them)\b|\bthey\b(?![^?]*\bmy\b)", re.IGNORECASE)
+SAY_AGAIN = re.compile(r"\b(?:say|repeat|explain|show)\b.{0,15}\b(?:it|that|them)\b.{0,15}\bagain\b", re.IGNORECASE)
+# One of these lost, added or swapped asks a different question
+TURNS = frozenset("not no never nor without before after since until during".split())
+EXTRA_CLAUSE = re.compile(r"\b(?:and|or|also)\b|;|,(?!\s*\d)|[.?!](?=\s+\w)", re.IGNORECASE)
+HOST = re.compile(r"\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b", re.IGNORECASE)
+NEW_WORDS = 2  # a rewrite may rephrase ("gave" for "give"), not bring a request of its own
 MAX_CHARS = 300
 SHORT_WORDS = 8  # a longer question usually names its own subject
 WHICH_DO_YOU_MEAN = "Which one do you mean? Ask again with its name, for example the medicine, injection or scan."
@@ -37,13 +46,29 @@ class Rewrite(BaseModel):
     question: str = Field(min_length=5, max_length=MAX_CHARS)
 
 
+def turns(text: str) -> set[str]:
+    words = WORD.findall(text.translate(CURLY).lower())
+    return {"not" if word.endswith("n't") or word == "cannot" else word for word in words} & TURNS
+
+
+def adds_too_much(rewritten: str, message: str, before: str) -> bool:
+    """A second request, or more new words than rephrasing needs. It narrows what planted text can add, not to nothing."""
+    known = content_stems(f"{before} {message}")
+    new = [s for s in content_stems(rewritten) if not any(s.startswith(k) or k.startswith(s) for k in known)]
+    return len(new) > NEW_WORDS or len(EXTRA_CLAUSE.findall(rewritten)) > len(EXTRA_CLAUSE.findall(message))
+
+
 def keeps_to(rewritten: str, message: str, before: str) -> bool:
-    """One line that still asks what the message asked, asks for no save, and brings no number or link of its own."""
+    """One line that still asks what the message asked, asks for no save, and brings no number, link or request of its own."""
     return (
         "\n" not in rewritten
         and not ASKS_TO_WRITE.search(rewritten)
         and not passed_on_links(rewritten, message)  # a link from a note must not pass as one the user typed
+        and {h.lower() for h in HOST.findall(rewritten)} <= {h.lower() for h in HOST.findall(message)}
         and content_stems(WHICH_ONE.sub("", message)) <= content_stems(rewritten)
+        and turns(rewritten) == turns(message)
+        and asks_for_advice(rewritten) == asks_for_advice(message)  # the advice refusal must see what the user asked
+        and not adds_too_much(rewritten, message, before)
         and set(re.findall(r"\d+", rewritten)) <= set(re.findall(r"\d+", f"{before} {message}"))
     )
 
@@ -51,8 +76,11 @@ def keeps_to(rewritten: str, message: str, before: str) -> bool:
 @logged
 def full_question(message: str, recent: Sequence[Mapping[str, str]]) -> str:
     """The message as a full question, from the last question and answer. The message itself when it stands alone,
-    asks to save something, or the rewrite can't be trusted."""
+    asks to save something, says something about the user, or the rewrite can't be trusted."""
     if len(recent) < 2 or not LEANS.search(message) or ASKS_TO_WRITE.search(message):
+        return message
+    plain = message.translate(CURLY)
+    if STATEMENT.search(plain) and not NOT_A_STATEMENT.search(plain):  # as a question it would lose its Save card
         return message
     before = f"Previous question: {recent[-2]['content']}\nPrevious answer: {recent[-1]['content']}"
     try:
@@ -67,7 +95,8 @@ def full_question(message: str, recent: Sequence[Mapping[str, str]]) -> str:
 
 def unresolved(message: str, asked: str) -> bool:
     """True when the question still points at something unnamed: searching it would be a guess."""
-    if ASKS_TO_WRITE.search(message):
+    if ASKS_TO_WRITE.search(message) or SAY_AGAIN.search(message):
         return False
-    unchanged = asked == message and message.rstrip().endswith("?") and len(message.split()) <= SHORT_WORDS
-    return bool(WHICH_ONE.search(asked)) or (unchanged and bool(POINTS.search(message)))
+    unnamed = content_stems(asked) <= content_stems(message) and bool(POINTS.search(asked))
+    short = message.rstrip().endswith("?") and len(message.split()) <= SHORT_WORDS
+    return bool(WHICH_ONE.search(asked)) or (unnamed and short)

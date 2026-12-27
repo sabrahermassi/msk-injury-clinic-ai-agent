@@ -201,6 +201,7 @@ def test_a_follow_up_is_rewritten_from_the_answer_shown(monkeypatch: pytest.Monk
         return message
 
     monkeypatch.setattr(agent_router, "full_question", rewrite)
+    monkeypatch.setattr(agent_router, "with_sources", lambda remembered, _: f"{remembered} (from note 3)")  # memory differs
     chat_id = str(uuid.uuid4())
     ask("What did the GP give me?", chat_id)
     events = ask("Why was it stopped?", chat_id)  # the rewrite gave it back unchanged: ask, don't guess

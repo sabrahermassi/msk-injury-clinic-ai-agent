@@ -123,7 +123,7 @@ def test_only_the_numbered_questions_are_asked(account: list[str], monkeypatch: 
 
     truth_run.main(["--email", "name@example.com", "--numbers", "2,1", "--runs", "1"], ask=ask)
     questions = truth_run.load_questions(truth_run.QUESTIONS)
-    assert asked[0] == questions[0].q and len(asked) >= 2
+    assert asked == [questions[0].q, questions[1].q]
 
 
 def test_a_refusal_is_right_only_when_nothing_is_there() -> None:

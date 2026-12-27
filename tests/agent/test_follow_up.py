@@ -57,6 +57,26 @@ def test_a_rewrite_that_cannot_be_trusted_is_dropped(monkeypatch: pytest.MonkeyP
     assert full_question("Did it work?", BEFORE) == "Did it work?"
 
 
+@pytest.mark.parametrize("message, rewrite", [
+    ("Did it not work?", "Did the iliopsoas injection work?"),
+    ("Didn't it work?", "Did the iliopsoas injection work?"),
+    ("Did it work before surgery?", "Did the iliopsoas injection work after surgery?"),
+    ("Did it work?", "Did the iliopsoas injection work, and is the knee surgery booked?"),
+    ("Did it work?", "Did the iliopsoas injection work to cure chronic sciatica nerve damage?"),
+    ("Did it work?", "Did the evil.example injection work?"),
+    ("Should I stop it?", "What did the notes say about when to stop the iliopsoas injection?"),
+])
+def test_a_rewrite_that_changes_the_request_is_dropped(monkeypatch: pytest.MonkeyPatch, message: str, rewrite: str) -> None:
+    model_says(monkeypatch, rewrite)
+    assert full_question(message, BEFORE) == message
+
+
+def test_a_statement_is_not_rewritten(monkeypatch: pytest.MonkeyPatch) -> None:
+    prompts = model_says(monkeypatch, "Does my wrist hurt like that time?")
+    message = "My wrist hurts today, like that time."
+    assert full_question(message, BEFORE) == message and prompts == []
+
+
 def test_a_failed_model_call_keeps_the_message(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(follow_up, "chat", lambda *a, **k: "not json")
     assert full_question("Did it work?", BEFORE) == "Did it work?"
@@ -68,6 +88,10 @@ def test_a_failed_model_call_keeps_the_message(monkeypatch: pytest.MonkeyPatch) 
     ("Did it work?", "Did the iliopsoas injection work?", False),
     ("Thanks, that was it", "Thanks, that was it", False),
     ("Save it as a note?", "Save it as a note?", False),
+    ("Did it work?", "Did it work ?", True),
+    ("Did they scan my right wrist?", "Did they scan my right wrist?", False),
+    ("Can you say it again?", "Can you say it again?", False),
+    ("When was my last one-hour physio session?", "When was my last one-hour physio session?", False),
 ])
 def test_a_question_that_still_points_at_nothing_is_asked_back(message: str, asked: str, expected: bool) -> None:
     assert unresolved(message, asked) is expected

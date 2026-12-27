@@ -625,6 +625,9 @@ def test_the_doctor_summary_keeps_the_strict_quote() -> None:
 @pytest.mark.parametrize("said, passage", [
     ("no swelling", "Pain: no, swelling: yes"),
     ("Tear seen Swelling present", "Tear seen. Swelling present"),
+    ("no swelling", "Pain: (no), swelling: yes"),
+    ("no Swelling", "Pain no . Swelling yes"),
+    ("No, swelling present", "No swelling present."),
 ])
 def test_a_quote_may_not_drop_a_break_that_changes_the_meaning(said: str, passage: str) -> None:
     chunks = [chunk(1, passage)]

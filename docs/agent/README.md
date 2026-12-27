@@ -68,8 +68,10 @@ flowchart TB
   A reply to a clarifying question is never treated as a statement, and is not checked for advice.
 - **Follow-ups**: a later message that leans on the one before ("Did it work?", "Why was the second one stopped?") is first
   rewritten by the model as a full question, from the last question and the answer you were shown (never a searchNotes
-  list, which is note text). Code keeps your own words if the rewrite drops one, adds a number or a link, or asks to
-  save. When a short question still names nothing, the agent asks "Which one do you mean?". The terminal chat does not do this.
+  list, which is note text). A statement about yourself is not rewritten. Code keeps your own words if the rewrite drops
+  one of their main words, changes a "not", "before" or "after", adds a second request, a web address, more than two new
+  words or a number that is in neither your message nor the last exchange, changes whether it asks for advice, or asks to
+  save. This is a word check: it narrows what a rewrite can change, it does not prove the meaning is the same. When a short question still names nothing, the agent asks "Which one do you mean?". The terminal chat does not do this.
 - **Router** (only with `AGENT_ROUTER=hybrid`; the default sends every question to the model): code rules first (a write, arithmetic, counting, several requests, a follow-up go to the
   model), then the question's embedding is compared with labeled examples. Only a clear search or ask
   question skips the model (**Search or ask**: searchNotes or askNotes, run directly). Anything unsure goes to the model.
