@@ -7,9 +7,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api import app
-from app.ask_notes.ingest import NoteFields, fix_fields, ingest_note
+from app.ask_notes.ingest import FieldTooLong, NoteFields, fix_fields, get_note, ingest_note
 from app.ask_notes.setup_db import setup_db
 from app.core.db import connect
+from app.journal.notes import journal_notes
+from app.journal.summary import summary
 from app.semantic_search.extraction.schema import Injury
 
 # These tests need a real Postgres (docker compose up -d). Without DATABASE_URL they are skipped.
@@ -126,27 +128,68 @@ def fields_of(note_id: int) -> tuple[object, ...] | None:
 
 def test_fix_fields_replaces_the_extracted_ones(calls: dict[str, int], user: str) -> None:
     saved = ingest_note(long_note(), MODEL, user_id=user)
-    fixed = fix_fields(saved.note_id, NoteFields(body_part="knee", severity=3, note_date=date(2026, 4, 3)), user_id=user)
+    fixed = fix_fields(saved.note_id, NoteFields(injury=None, cause=None, body_part="knee", severity=3, note_date=date(2026, 4, 3)), user_id=user)
     assert fixed is not None and (fixed.body_part, fixed.severity, fixed.note_date) == ("knee", 3, date(2026, 4, 3))
     assert fields_of(saved.note_id) == ("knee", 3, "2026-04-03")
 
 
+def test_a_corrected_injury_and_cause_are_read_back_everywhere(calls: dict[str, int], user: str) -> None:
+    saved = ingest_note(long_note(), MODEL, user_id=user)
+    fix_fields(saved.note_id, NoteFields(injury="torn ligament", body_part="ankle", cause="a kerb", severity=6, note_date=date(2026, 4, 2)), user_id=user)
+    note = get_note(saved.note_id, user)
+    assert note is not None and (note.injury, note.cause) == ("torn ligament", "a kerb")
+    (listed,) = journal_notes(user)
+    assert (listed.injury, listed.cause) == ("torn ligament", "a kerb")
+    (group,) = summary(user).injuries
+    assert [row.cause for row in group.notes] == ["a kerb"]
+
+
+def fields_with(**changed: object) -> NoteFields:
+    return NoteFields.model_validate({"injury": None, "body_part": "ankle", "cause": None, "severity": 6, "note_date": None, **changed})
+
+
+@pytest.mark.parametrize("name, limit", [("injury", 200), ("body_part", 100), ("cause", 200)])
+def test_a_new_value_over_its_limit_is_refused(calls: dict[str, int], user: str, name: str, limit: int) -> None:
+    saved = ingest_note(long_note(), MODEL, user_id=user)
+    message = f"The {name.replace('_', ' ')} is longer than {limit} characters. Shorten it."
+    with pytest.raises(FieldTooLong, match=message):
+        fix_fields(saved.note_id, fields_with(**{name: "y" * (limit + 1)}), user_id=user)
+    assert fields_of(saved.note_id) == ("left ankle", 6, "2026-04-02")  # unchanged
+    assert fix_fields(saved.note_id, fields_with(**{name: "y" * limit}), user_id=user) is not None
+
+
+def test_changing_only_the_date_keeps_a_saved_value_over_the_limit(calls: dict[str, int], user: str) -> None:
+    saved = ingest_note(long_note(), MODEL, user_id=user)
+    with connect() as conn:  # as the model may save it
+        conn.execute("UPDATE notes SET cause = %s WHERE id = %s", ("x" * 250, saved.note_id))
+    fixed = fix_fields(saved.note_id, fields_with(cause="x" * 250, note_date=date(2026, 5, 1)), user_id=user)
+    assert fixed is not None and fixed.cause == "x" * 250
+
+
+def test_a_correction_clears_a_waiting_cards_question(calls: dict[str, int], user: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    cleared: list[str] = []
+    monkeypatch.setattr("app.ask_notes.ingest.forget_card_questions", lambda conn, user_id: cleared.append(user_id))
+    saved = ingest_note(long_note(), MODEL, user_id=user)
+    fix_fields(saved.note_id, fields_with(), user_id=user)
+    assert cleared == [user]
+
+
 def test_fix_fields_can_clear_a_wrong_field(calls: dict[str, int], user: str) -> None:
     saved = ingest_note(long_note(), MODEL, user_id=user)
-    fix_fields(saved.note_id, NoteFields(body_part="ankle", severity=None, note_date=None), user_id=user)
+    fix_fields(saved.note_id, NoteFields(injury=None, cause=None, body_part="ankle", severity=None, note_date=None), user_id=user)
     assert fields_of(saved.note_id) == ("ankle", None, None)
 
 
 def test_another_users_note_cannot_be_fixed(calls: dict[str, int], user: str) -> None:
     saved = ingest_note(long_note(), MODEL, user_id=user)
     other = f"test-{uuid.uuid4()}"
-    assert fix_fields(saved.note_id, NoteFields(body_part="knee", severity=1, note_date=None), user_id=other) is None
+    assert fix_fields(saved.note_id, NoteFields(injury=None, cause=None, body_part="knee", severity=1, note_date=None), user_id=other) is None
     assert fields_of(saved.note_id) == ("left ankle", 6, "2026-04-02")  # unchanged
 
 
 def test_saving_the_same_text_again_keeps_the_fix(calls: dict[str, int], user: str) -> None:
     text = long_note()
     saved = ingest_note(text, MODEL, user_id=user)
-    fix_fields(saved.note_id, NoteFields(body_part="knee", severity=3, note_date=None), user_id=user)
+    fix_fields(saved.note_id, NoteFields(injury=None, cause=None, body_part="knee", severity=3, note_date=None), user_id=user)
     ingest_note(text, MODEL, user_id=user)
     assert fields_of(saved.note_id) == ("knee", 3, None)

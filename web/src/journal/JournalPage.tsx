@@ -9,6 +9,7 @@ import RecordCard from "./RecordCard";
 import PainSlider from "./PainSlider";
 import { sentenceCase } from "./words";
 import { useRecord } from "./useRecord";
+import type { Note } from "../ask-notes/api";
 import { fetchDocuments, type SavedDocument } from "../documents/api";
 import { messageFor } from "../server-message";
 import { fetchBodyParts, fetchNotes, type JournalFilters, type JournalNote } from "./api";
@@ -36,6 +37,7 @@ export default function JournalPage({
   deleted,
   onDeleted,
   edits,
+  corrected,
   onEdited,
   onAsk,
 }: {
@@ -44,7 +46,8 @@ export default function JournalPage({
   deleted: ReadonlySet<number>; // deleted on any page: a search that started before a delete can still return one
   onDeleted: (noteId: number) => void;
   edits: number; // notes corrected on any page
-  onEdited: () => void;
+  corrected: Note | null; // the last one of them, with its new fields
+  onEdited: (note: Note) => void;
   onAsk: (text: string) => void; // the words go to the agent's box
 }) {
   const [query, setQuery] = useState("");
@@ -76,9 +79,12 @@ export default function JournalPage({
   // The search shown, or null while the latest entries are: "Try again" and an edit run it again.
   const lastSearch = useRef<{ text: string; filters: JournalFilters } | null>(null);
 
+  const searching = useRef(false); // a search is on its way
+
   // Ask for the notes; only the latest request may change the page.
   function load({ text, filters }: { text: string; filters: JournalFilters }, keepRows = false): Promise<void> {
     const thisRequest = ++latest.current;
+    searching.current = true;
     return fetchNotes(text, filters)
       .then((answer) => {
         if (thisRequest !== latest.current) return;
@@ -90,7 +96,9 @@ export default function JournalPage({
         if (thisRequest === latest.current) setNotesError(messageFor(failure, "Loading the notes failed. Try again in a moment."));
       })
       .finally(() => {
-        if (thisRequest === latest.current) setLoading(false);
+        if (thisRequest !== latest.current) return;
+        searching.current = false;
+        setLoading(false);
       });
   }
 
@@ -157,11 +165,17 @@ export default function JournalPage({
     void load(lastSearch.current);
   }, [searchFor]);
 
-  // A corrected note may no longer match: run the search shown again, keeping the rows already opened.
+  // A corrected note's row changes in place and stays listed until the next search, also if it no longer matches.
+  const [seenCorrection, setSeenCorrection] = useState(corrected);
+  if (corrected !== seenCorrection) {
+    setSeenCorrection(corrected);
+    setFound((notes) => notes && notes.map((note) => (note.id === corrected?.id ? { ...note, ...corrected } : note)));
+  }
   useEffect(() => {
     if (edits === 0) return;
     loadBodyParts();
-    if (lastSearch.current) void load(lastSearch.current, true);
+    // a search still on its way may hold the old fields: ask again
+    if (searching.current && lastSearch.current) void load(lastSearch.current, true);
   }, [edits]);
 
   // A deleted note leaves the results and the dropdown.

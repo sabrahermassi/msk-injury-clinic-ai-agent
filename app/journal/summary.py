@@ -13,6 +13,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from app.core.db import connect
+from app.semantic_search.extraction.check import all_parts
 
 # "About the same" means the latest pain level is within this many points of the first one. A plain number, shown on the page.
 ABOUT_THE_SAME = 1
@@ -73,7 +74,7 @@ class SummaryDocument(BaseModel):
     diagnosis: str | None
     medications: str | None
     follow_ups: str | None
-    side: str | None
+    side: str | None  # "left", "right", "both" or None
 
 
 class PainChange(BaseModel):
@@ -116,6 +117,32 @@ def body_part_key(body_part: str | None) -> tuple[str | None, str | None]:
     return (" ".join(words) or None), side
 
 
+def document_keys(saved: str | None, diagnosis: str | None, other: str) -> dict[str | None, str | None]:
+    """The injuries a PDF's facts are listed under, each with its side. The saved list is every part the PDF mentions, a
+    calf raise too, so with several only those the diagnosis names count, else those `other` names, else none."""
+    listed = [part for part in (saved or "").split(",") if part.strip()]  # "knee," is just the knee
+    several = len({body_part_key(part)[0] for part in listed}) > 1
+    named = all_parts(diagnosis or "")
+    if several:
+        keys = {body_part_key(part)[0] for part in listed}
+        for said in (named, all_parts(other.replace("_", " "))):  # "knee_report.pdf"
+            about = [part for part in said if body_part_key(part)[0] in keys]
+            if about:
+                named, listed = about, [part for part in listed if body_part_key(part)[0] in {body_part_key(a)[0] for a in about}]
+                break
+        else:
+            return {None: None}
+    found: dict[str | None, set[str]] = defaultdict(set)
+    for part in listed:
+        key, side = body_part_key(part)
+        found[key].update([side] if side else [])
+    for key, sides in found.items():  # two listed sides, one diagnosed: the other may be only an exercise's
+        diagnosed = {side for k, side in map(body_part_key, named) if k == key and side}
+        if len(sides) > 1 and diagnosed:
+            found[key] = diagnosed
+    return {key: "both" if len(sides) > 1 else next(iter(sides), None) for key, sides in found.items()} or {None: None}
+
+
 def day(value: date) -> str:
     return f"{value:%b} {value.day}, {value.year}"
 
@@ -149,11 +176,8 @@ def summary(user_id: str, date_from: date | None = None, date_to: date | None = 
         key, side = body_part_key(body_part)
         notes[key].append(SummaryNote(note_id=note_id, note_date=note_date, severity=severity, cause=cause, side=side))
     for row in document_rows:
-        keys: dict[str | None, str | None] = {}  # a PDF names several parts ("left knee, lower back"): listed under each
-        for part in [part for part in (row[2] or "").split(",") if part.strip()] or [""]:  # "knee," is just the knee
-            key, side = body_part_key(part)
-            keys.setdefault(key, side)
-        for key, side in keys.items():
+        other = " . ".join(value for value in (row[3], row[8], row[9]) if value)  # file name, medicines, follow-ups
+        for key, side in document_keys(row[2], row[7], other).items():
             documents[key].append(SummaryDocument(
                 document_id=row[0], doc_date=row[1], title=row[3], doc_type=row[4], doctor=row[5], clinic=row[6],
                 diagnosis=row[7], medications=row[8], follow_ups=row[9], side=side,

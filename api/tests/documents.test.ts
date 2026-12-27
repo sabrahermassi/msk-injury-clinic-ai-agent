@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
-import { FieldTooLong, UploadRefused, type DocumentsClient } from "../src/documents/python-client.js";
+import { UploadRefused, type DocumentsClient } from "../src/documents/python-client.js";
+import { FieldTooLong } from "../src/python-errors.js";
 import type { Document, DocumentFieldsRequest, RefusalCode } from "../src/documents/schemas.js";
 import { MAX_UPLOAD_BYTES } from "../src/config.js";
 import { fromPage } from "./from-page.js";

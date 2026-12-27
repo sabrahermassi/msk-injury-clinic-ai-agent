@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { answerToday, openAsk } from "./first-page.ts";
 
 // The API is answered here with made-up data: no Python, no database, no model.
-const note = (id: number, text: string) => ({ id, text, body_part: "knee", severity: 3, note_date: `2024-03-0${id}`, score: null });
+const note = (id: number, text: string) => ({ id, text, injury: null, cause: null, body_part: "knee", severity: 3, note_date: `2024-03-0${id}`, score: null });
 const injury = (body_part: string | null, note_count: number) => ({
   body_part, note_count, first_date: null, last_date: null, highest_severity: null, latest_severity: null,
   pain_change: null, notes: [], documents: [],

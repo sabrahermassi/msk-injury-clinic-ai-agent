@@ -28,6 +28,7 @@ from app.ask_notes.retrieve import RetrievedChunk
 from app.core.accounts import terminal_user
 from app.core.database_guard import require_eval_database
 from app.core.env import require_env
+from app.core.eval_path import in_eval
 from app.core.run_record import run_record
 from app.core.search_filters import SearchFilters
 from app.rag_evals.golden import normalize
@@ -159,6 +160,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--questions", type=Path, default=QUESTIONS)
     parser.add_argument("--passages", type=Path, default=PASSAGES)
     args = parser.parse_args(argv)
+    args.questions, args.passages = in_eval(args.questions), in_eval(args.passages)
     require_eval_database(reader=True)
     user_id = terminal_user(args.email, "--email")
     embed_model = require_env("EMBED_MODEL")

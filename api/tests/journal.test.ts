@@ -38,7 +38,7 @@ const SUMMARY: Summary = {
     },
   ],
 };
-const NOTE = { id: 5, text: "knee pain after running", body_part: "knee", severity: 4, note_date: "2026-03-03", score: null };
+const NOTE = { id: 5, text: "knee pain after running", injury: null, body_part: "knee", cause: null, severity: 4, note_date: "2026-03-03", score: null };
 
 function fakePython(): JournalClient & { received: JournalRequest[]; summaryQueries: SummaryQuery[]; highlightRequests: HighlightsRequest[] } {
   const received: JournalRequest[] = [];

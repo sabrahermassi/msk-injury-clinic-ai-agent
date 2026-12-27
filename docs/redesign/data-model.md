@@ -344,7 +344,7 @@ CREATE TABLE proposals (
     conversation_id UUID NOT NULL,
     tool            TEXT NOT NULL,
     args            JSONB NOT NULL,
-    question        TEXT,                             -- cleared when the user deletes a note, PDF or fact
+    question        TEXT,                             -- cleared on a delete (note, PDF, fact) or a note correction
     running_since   TIMESTAMPTZ,
     expires_at      TIMESTAMPTZ NOT NULL,             -- 24 hours
     PRIMARY KEY (user_id, key)

@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import Field, field_validator
 
 from app.ask_notes.ingest import (
+    FieldTooLong,
     IngestResult,
     Note,
     NoteFields,
@@ -38,19 +39,23 @@ class NoteRequest(StrictRequest):
 
 
 class NoteFieldsRequest(StrictRequest):
-    """The corrected fields. All three are required (a missing one would clear it); null means unknown."""
+    """The corrected fields. All five are required (a missing one would clear it); null means unknown."""
 
-    body_part: str | None = Field(max_length=100)
+    # No length limit here: a longer value the model saved must not block an edit of another field. fix_fields checks
+    # NOTE_FIELD_LIMITS on a value that changes. The body is capped as a whole (1 MB).
+    injury: str | None
+    body_part: str | None
+    cause: str | None
     severity: int | None = Field(ge=1, le=10)
     note_date: date | None
 
-    @field_validator("body_part")
+    @field_validator("injury", "body_part", "cause")
     @classmethod
-    def clean_body_part(cls, body_part: str | None) -> str | None:
-        if body_part is None:
+    def clean(cls, text: str | None) -> str | None:
+        if text is None:
             return None
-        reject_nul(body_part)
-        return body_part.strip() or None  # only spaces = unknown
+        reject_nul(text)
+        return text.strip() or None  # only spaces = unknown
 
 
 @router.post("/notes")
@@ -69,11 +74,16 @@ def get_note_endpoint(note_id: int, user: CurrentUser) -> Note:
 
 
 @router.put("/notes/{note_id}/fields")
-def fix_fields_endpoint(note_id: int, request: NoteFieldsRequest, user: CurrentUser) -> Note:
-    """Correct a note's extracted fields (New entry: confirm or fix after saving). 404 if it isn't yours."""
-    note = fix_fields(note_id, NoteFields(**request.model_dump()), user.id)
+def fix_fields_endpoint(note_id: int, body: NoteFieldsRequest, request: Request, user: CurrentUser) -> Note:
+    """Correct a note's extracted fields. 404 if it isn't yours. A value longer than its limit is refused unless it is
+    the value already saved; the answer is 422 with the code `too_long`."""
+    try:
+        note = fix_fields(note_id, NoteFields(**body.model_dump()), user.id)
+    except FieldTooLong as error:
+        raise HTTPException(status_code=422, detail={"code": "too_long", "message": str(error)}) from None
     if note is None:
         raise HTTPException(status_code=404, detail="Note not found.")
+    request.app.state.forget_chats(user.id)  # or the agent could repeat the old value from an earlier answer
     return note
 
 

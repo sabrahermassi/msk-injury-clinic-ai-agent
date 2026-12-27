@@ -1,6 +1,7 @@
 """The PDF golden run's scoring, with the models faked: no Ollama, and the database is only touched by the query log."""
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -381,3 +382,15 @@ def test_only_the_documents_of_dead_runs_are_left_over(monkeypatch: pytest.Monke
     monkeypatch.setattr(pdf_search, "delete_documents", deleted.append)
     pdf_search.delete_leftovers("x")
     assert deleted == ["x-1"]
+
+
+@pytest.mark.parametrize(("error", "expected"), [(None, True), (ProcessLookupError, False), (PermissionError, True)])
+def test_a_process_is_running_unless_the_system_says_it_is_gone(
+    monkeypatch: pytest.MonkeyPatch, error: type[OSError] | None, expected: bool
+) -> None:
+    def kill(pid: int, signal: int) -> None:
+        if error:
+            raise error
+
+    monkeypatch.setattr(os, "kill", kill)
+    assert pdf_search.running(1) is expected

@@ -71,7 +71,7 @@ const CALLS: [string, number, string, () => request.Test][] = [
   ["the highlights", HIGHLIGHTS_TIMEOUT_MS, HIGHLIGHTS, () => fromPage(app).post("/api/journal/summary/highlights").send({ body_part: "knee" })],
   ["one note", READ_TIMEOUT_MS, TOO_SLOW, () => fromPage(app).get("/api/notes/5")],
   ["saving a note", SAVE_TIMEOUT_MS, SAVE, () => fromPage(app).post("/api/notes").send({ text: "knee sore" })],
-  ["fixing a note", READ_TIMEOUT_MS, TOO_SLOW, () => fromPage(app).put("/api/notes/5/fields").send({ body_part: null, severity: null, note_date: null })],
+  ["fixing a note", READ_TIMEOUT_MS, TOO_SLOW, () => fromPage(app).put("/api/notes/5/fields").send({ injury: null, body_part: null, cause: null, severity: null, note_date: null })],
   ["deleting a note", READ_TIMEOUT_MS, TOO_SLOW, () => fromPage(app).delete("/api/notes/5")],
   ["the documents", READ_TIMEOUT_MS, TOO_SLOW, () => fromPage(app).get("/api/documents")],
   ["fixing a document", READ_TIMEOUT_MS, TOO_SLOW, () => fromPage(app).put("/api/documents/3/fields").send(FIELDS)],

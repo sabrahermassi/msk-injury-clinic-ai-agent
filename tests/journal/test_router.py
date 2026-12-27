@@ -12,7 +12,7 @@ from app.journal.notes import JournalNote, TimelinePoint
 from app.core.search_filters import SearchFilters
 
 client = TestClient(app, base_url="http://localhost")
-NOTE = JournalNote(id=5, text="knee pain after running", body_part="knee", severity=4,
+NOTE = JournalNote(id=5, text="knee pain after running", injury=None, body_part="knee", cause=None, severity=4,
                    note_date=date(2026, 3, 3), score=None)
 
 

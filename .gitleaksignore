@@ -41,3 +41,9 @@ a5e02ba1a993d47c54d21e1458ab66f2bb19f2b9:eval/redesign/results/pdf-golden-202612
 # The same made-up PDF's SHA-256, in the result files of the truth test review fixes.
 fdf6813ec42a7465dc6e1fee4a24a487b280ae26:eval/redesign/results/pdf-golden-20261226-2128.json:generic-api-key:84
 fdf6813ec42a7465dc6e1fee4a24a487b280ae26:eval/redesign/results/pdf-golden-2-20261226-2143.json:generic-api-key:79
+# The same made-up PDF's SHA-256, in the result files of the short section joining.
+01bf68c0743036c2b44105b5c0c79637117fc970:eval/redesign/results/pdf-golden-2-20261227-0441.json:generic-api-key:79
+01bf68c0743036c2b44105b5c0c79637117fc970:eval/redesign/results/pdf-golden-2-20261227-0447.json:generic-api-key:79
+01bf68c0743036c2b44105b5c0c79637117fc970:eval/redesign/results/pdf-golden-20261227-0058.json:generic-api-key:84
+01bf68c0743036c2b44105b5c0c79637117fc970:eval/redesign/results/pdf-golden-20261227-0430.json:generic-api-key:84
+01bf68c0743036c2b44105b5c0c79637117fc970:eval/redesign/results/pdf-golden-20261227-0435.json:generic-api-key:84

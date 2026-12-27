@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { DOC_TYPE_LABELS, documentFileUrl, fixDocumentFields, FixRefused, shortDate, type DocType, type SavedDocument } from "./api";
+import { DOC_TYPE_LABELS, documentFileUrl, fixDocumentFields, shortDate, type DocType, type SavedDocument } from "./api";
 import DeleteButton from "../DeleteButton";
 import Fold from "../Fold";
-import { messageFor } from "../server-message";
+import { FixRefused, messageFor } from "../server-message";
 
 // One saved document: what was read from it, a link that opens the PDF, and the 8 fields to fix.
 // A wrong field otherwise ends up silently in Search's filters, like a note's fields.

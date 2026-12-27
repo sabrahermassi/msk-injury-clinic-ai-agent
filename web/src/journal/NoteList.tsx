@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { DeleteQuestion } from "../DeleteButton";
 import Fold from "../Fold";
+import type { Note } from "../ask-notes/api";
 import { documentFileUrl, shortDate, type SavedDocument } from "../documents/api";
 import type { JournalNote } from "./api";
 import CheckFields from "./CheckFields";
@@ -21,11 +22,25 @@ function byDate(a: Entry, b: Entry): number {
 }
 
 // One note. Its edit fields or its delete question open below it, never both, so the two buttons stay where they are.
-function NoteRow({ note, onOpen, onDeleted, onEdited }: { note: JournalNote; onOpen: (open: boolean) => void; onDeleted: () => void; onEdited: () => void }) {
-  const [open, setOpened] = useState<"edit" | "delete" | null>(null);
-  const setOpen = (next: "edit" | "delete" | null) => {
-    setOpened(next);
-    onOpen(next !== null);
+function NoteRow({
+  note,
+  editing,
+  onEdit,
+  onAsking,
+  onDeleted,
+  onEdited,
+}: {
+  note: JournalNote;
+  editing: boolean;
+  onEdit: (open: boolean) => void;
+  onAsking: (open: boolean) => void;
+  onDeleted: () => void;
+  onEdited: (note: Note) => void;
+}) {
+  const [asking, setAsked] = useState(false); // the delete question
+  const setAsking = (open: boolean) => {
+    setAsked(open);
+    onAsking(open);
   };
   const [deleting, setDeleting] = useState(false);
   const [lost, setLost] = useState(""); // why a save failed after its form was closed
@@ -43,13 +58,14 @@ function NoteRow({ note, onOpen, onDeleted, onEdited }: { note: JournalNote; onO
           type="button"
           className="secondary"
           disabled={deleting}
-          aria-expanded={open === "edit"}
+          aria-expanded={editing}
           onClick={() => {
             setLost("");
-            setOpen(open === "edit" ? null : "edit");
+            setAsking(false);
+            onEdit(!editing);
           }}
         >
-          Edit details
+          Edit fields
         </button>
         <button
           ref={deleteButton}
@@ -57,28 +73,31 @@ function NoteRow({ note, onOpen, onDeleted, onEdited }: { note: JournalNote; onO
           className="secondary delete-open"
           disabled={deleting}
           aria-label="Delete this note"
-          aria-expanded={open === "delete"}
-          onClick={() => setOpen("delete")}
+          aria-expanded={asking}
+          onClick={() => {
+            onEdit(false);
+            setAsking(true);
+          }}
         >
           Delete
         </button>
       </div>
-      <Fold open={open === "edit"}>
-        <CheckFields noteId={note.id} initial={note} onSkip={() => setOpen(null)} onSaved={onEdited} onFixed={() => setOpen(null)} onLost={setLost} />
+      <Fold open={editing}>
+        <CheckFields noteId={note.id} initial={note} onSkip={() => onEdit(false)} onSaved={onEdited} onFixed={() => onEdit(false)} onLost={setLost} />
       </Fold>
       {lost && (
         <p className="error" role="alert">
           Your changes were not saved. {lost}
         </p>
       )}
-      <Fold open={open === "delete"} reveal>
+      <Fold open={asking} reveal>
         <DeleteQuestion
           url={`/api/notes/${note.id}`}
           what="note"
           onDeleted={onDeleted}
           onBusy={setDeleting}
           onCancel={() => {
-            setOpen(null);
+            setAsking(false);
             deleteButton.current?.focus();
           }}
         />
@@ -100,16 +119,18 @@ export default function NoteList({
   documents?: SavedDocument[];
   step: number;
   onDeleted: (noteId: number) => void;
-  onEdited: (noteId: number) => void;
+  onEdited: (note: Note) => void;
 }) {
   const [shown, setShown] = useState(step);
-  const [opened, setOpened] = useState<ReadonlySet<number>>(new Set()); // a newer note must not push an open row out of view
+  const [editing, setEditing] = useState<number | null>(null); // one edit form at a time
+  const [asked, setAsked] = useState<ReadonlySet<number>>(new Set()); // rows with their delete question open
   const entries: Entry[] = [
     ...notes.map((note): Entry => ({ kind: "note", note })),
     ...documents.map((document): Entry => ({ kind: "document", document })),
   ];
   if (documents.length > 0) entries.sort(byDate);
-  const visible = entries.filter((entry, at) => at < shown || (entry.kind === "note" && opened.has(entry.note.id)));
+  // a newer note must not push an open row out of view
+  const visible = entries.filter((entry, at) => at < shown || (entry.kind === "note" && (editing === entry.note.id || asked.has(entry.note.id))));
   return (
     <>
       <ul className="results">
@@ -118,8 +139,10 @@ export default function NoteList({
             <NoteRow
               key={`note-${entry.note.id}`}
               note={entry.note}
-              onOpen={(open) =>
-                setOpened((ids) => {
+              editing={editing === entry.note.id}
+              onEdit={(open) => setEditing((now) => (open ? entry.note.id : now === entry.note.id ? null : now))}
+              onAsking={(open) =>
+                setAsked((ids) => {
                   const next = new Set(ids);
                   if (open) next.add(entry.note.id);
                   else next.delete(entry.note.id);
@@ -127,7 +150,7 @@ export default function NoteList({
                 })
               }
               onDeleted={() => onDeleted(entry.note.id)}
-              onEdited={() => onEdited(entry.note.id)}
+              onEdited={onEdited}
             />
           ) : (
             <li key={`document-${entry.document.id}`}>

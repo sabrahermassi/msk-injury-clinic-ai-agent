@@ -16,7 +16,7 @@ const pdf = (id: number, body_part: string | null) => ({
   doc_type: "report",
 });
 const DOCUMENTS = [pdf(4, "knee"), pdf(3, "Right knee"), pdf(2, "ankle, lower back"), pdf(1, null)];
-const NOTE = { id: 7, text: "Right knee sore after the run.", body_part: "right knee", severity: 3, note_date: "2024-03-05", score: null };
+const NOTE = { id: 7, text: "Right knee sore after the run.", injury: null, cause: null, body_part: "right knee", severity: 3, note_date: "2024-03-05", score: null };
 
 test("the body part filter finds PDFs with a longer name, as it does for notes", async ({ page }) => {
   const unexpected: string[] = [];

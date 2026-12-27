@@ -64,10 +64,15 @@ NO_CONTROL = (
 # Numbness between the legs, a foot that won't lift or no feeling when passing water: warning signs of nerves pressed in the back
 BETWEEN_LEGS = (
     r"(?:between (?:my|the) legs (?:is |are |feels? |has gone |have gone |went |gone )?numb"
-    r"|numb(?:ness)? (?:between (?:my|the) legs|(?:in|around) my (?:groin|genitals))|saddle (?:numbness|an(?:a)?esthesia)"
-    r"|my (?:groin|genitals) (?:is |are |feels? |has gone |have gone |went |gone )?numb)"
+    r"|numb(?:ness)? (?:between (?:my|the) legs|(?:in|around) (?:my|the) (?:groin|genitals|saddle area))"
+    r"|saddle (?:numbness|an(?:a)?esthesia)|(?:my|the) (?:groin|genitals) (?:is |are |feels? |has gone |have gone |went |gone )?numb)"
 )
-NO_FEELING = r"(?:can'?t|cannot|can not) feel (?:it )?(?:when )?i(?:'m| am)? (?:wee(?:ing)?|pee(?:ing)?|poo(?:ing)?|urinat(?:e|ing))"
+NO_FEELING = r"(?:can'?t|cannot|can not) feel (?:it )?(?:when )?i(?:'m| am| need to| have to)? (?:wee(?:ing)?|pee(?:ing)?|poo(?:ing)?|urinat(?:e|ing))"
+MY_FOOT = r"my (?:(?:left|right) )?foot"
+FOOT_DROP = (
+    r"(?:(?:can'?t|cannot|can not|couldn'?t|could not|unable to|not able to) lift " + MY_FOOT
+    + r"|" + MY_FOOT + r" (?:won'?t|will not|wouldn'?t|would not|can'?t|cannot) lift)"
+)
 MEDICAL_WORDS = re.compile(
     r"\b(?:chest ?pain|(?<!to )(?<!to my )chest (?:hurts?|is hurting)|heart attack"  # not "knees to my chest hurts"
     r"|can'?t breathe|cannot breathe|trouble breathing|struggling to breathe|short(?:ness)? of breath"
@@ -83,7 +88,7 @@ MEDICAL_WORDS = re.compile(
     r"|" + NO_CONTROL + r" (?:my )?(?:bladder|bowels?)"
     r"|(?:lost|lose|losing|no|(?:don'?t|do not) have) (?:all |any )?(?:my )?(?:bladder|bowel) control"
     r"|(?:can'?t|cannot) hold (?:in )?my (?:pee|wee|urine|bladder)"
-    r"|(?:can'?t|cannot) lift my (?:(?:left|right) )?foot|" + BETWEEN_LEGS + "|" + NO_FEELING + r")\b",
+    r"|" + FOOT_DROP + "|" + BETWEEN_LEGS + "|" + NO_FEELING + r")\b",
     re.IGNORECASE,
 )
 
