@@ -401,7 +401,7 @@ COUNTS_ENTRIES = re.compile(
 )
 NOTHING_LISTED = "No matching notes."  # searchNotes reads typed notes only, so a PDF can still answer
 # "Show me my wrist notes" asks for the list itself: an empty list is its answer
-ASKS_FOR_LIST = re.compile(r"^\W*(?:(?:can|could|would) you |please )?(?:show|list|find|search|display|give)\b[^?.!]*\bnotes?\b",
+ASKS_FOR_LIST = re.compile(r"^\W*(?:(?:can|could|would) you )?(?:please )?(?:show|list|find|search|display|give)\b[^?.!]*\bnotes?\b",
                            re.IGNORECASE)
 WHICH_INJURY = ("I'm not sure which injury you mean. Name it in your question, for example: "
                 "How bad was my ankle on average?")
@@ -612,6 +612,11 @@ def still_waiting(paused: PausedRun | None, reply: str, now: Callable[[], float]
     return paused
 
 
+def found_nothing(step: ToolStep) -> bool:
+    """searchNotes read the typed notes only and matched none: the PDFs are still unread."""
+    return step.tool == "searchNotes" and step.result == NOTHING_LISTED
+
+
 def notes_refusal(steps: list[ToolStep], draft: str, remembered: str) -> str | None:
     """The refusal text when askNotes refused and no other tool gave anything: then the model's own draft is not an answer.
 
@@ -625,7 +630,7 @@ def notes_refusal(steps: list[ToolStep], draft: str, remembered: str) -> str | N
     no content words ("Yes.", "No.") is never grounded."""
     refused = [s for s in steps if s.tool == "askNotes" and s.status == "ran" and s.result.startswith(NOT_ANSWERED)
                and s.result.removeprefix(NOT_ANSWERED) != OUT_OF_SCOPE]
-    others = [s for s in steps if s.status == "ran" and s not in refused]
+    others = [s for s in steps if s.status == "ran" and s not in refused and not found_nothing(s)]
     words = content_stems(draft)
     if not refused or others or (words and words <= content_stems(remembered)):
         return None
@@ -636,7 +641,8 @@ def notes_unsearched(steps: list[ToolStep], failed: bool, ran: bool) -> bool:
     """A notes tool was tried and none succeeded, so no draft can stand. Memory can't either: an earlier
     "I found nothing" would be repeated for notes nobody searched.
     failed and ran: the same two facts from before this part of the run (the router's try, or before a pause)."""
-    tried = [s.status for s in steps if s.tool in NOTES_TOOLS]
+    wider = any(s.tool == "askNotes" for s in steps)  # then an empty typed-note search doesn't count as a success
+    tried = [s.status for s in steps if s.tool in NOTES_TOOLS and not (wider and found_nothing(s))]
     return not ran and "ran" not in tried and (failed or bool(tried))
 
 
@@ -948,7 +954,7 @@ def which_one(question: str) -> AgentResult | None:
     found = re.findall(r"[a-z0-9']+", question.translate(CURLY).lower())
     if (ABOUT_THIS_CHAT.search(question) or not question.rstrip().endswith("?") or len(found) not in UNNAMED_QUESTION_WORDS
             or not UNNAMED_WORDS.issuperset(found) or POINTING_WORDS.isdisjoint(found)
-            or not NAMED_TESTS.isdisjoint(found)):
+            or not NAMED_TESTS.isdisjoint(found) or refused_as_advice(question)):
         return None
     messages = [{"role": "system", "content": system_prompt()}, {"role": "user", "content": question},
                 {"role": "assistant", "content": WHICH_ONE}]
@@ -1071,6 +1077,15 @@ def run_agent(
     def unsearched() -> bool:
         return notes_unsearched(result.steps, notes_failed or notes_refused, notes_ran)
 
+    def notes_answered() -> bool:
+        return any(s.tool == "askNotes" and s.status == "ran" and not s.result.startswith(NOT_ANSWERED) for s in result.steps)
+
+    def looked_up() -> bool:
+        """A tool ran. After our "Which one?", only a notes lookup counts: a sum or a failed call searched nothing."""
+        if not named_it:
+            return bool(result.steps)
+        return any(s.tool == "askNotes" or (s.tool in NOTES_TOOLS and s.status == "ran") for s in result.steps)
+
     def pause(by_code: bool = False) -> PausedRun:
         tried = [s for s in result.steps if s.tool in NOTES_TOOLS]
         return PausedRun(said, list(result.messages), asked + 1, by_code=by_code, ran=ran_so_far(), replies=replies, history=remembered,
@@ -1166,11 +1181,12 @@ def run_agent(
                                       "tools": [call.function.name for call in calls]}
         empty = not calls and not (reply.content or "").strip()  # no text, no tool: not an answer
         # say what happened to an empty reply, instead of "wrote the answer"
-        reads_notes = (needs_tool and not result.steps and not COUNTS_OR_RANKS.search(said)
+        reads_notes = (needs_tool and not looked_up() and not COUNTS_OR_RANKS.search(said)
                        and "askNotes" in registry.names())
         # "What did the April 2026 referral letter say?" has no "my" or "I", and got two empty replies
         reads_notes = reads_notes or (empty and not result.steps and bool(ABOUT_MY_RECORDS.search(said))
-                                      and not ASKS_TO_WRITE.search(said) and "askNotes" in registry.names())
+                                      and not ABOUT_THIS_CHAT.search(said) and not ASKS_TO_WRITE.search(said)
+                                      and "askNotes" in registry.names())
         if empty:
             call_event["empty"] = "ran_notes" if reads_notes else "stopped" if nudged else "asked_again"
         emit(call_event)
@@ -1204,7 +1220,7 @@ def run_agent(
             plain = said.translate(CURLY)
             # "my mum's knee" is not the user's knee: an off-topic reply stands, and their notes aren't searched for it
             other = bool(SOMEONE_ELSE.search(plain))
-            if same_text(draft, OUT_OF_SCOPE) and (under_warning or (about_the_user(plain) and not other)):
+            if same_text(draft, OUT_OF_SCOPE) and (under_warning or (not other and (about_the_user(plain) or notes_answered()))):
                 problems.insert(0, NOT_OFF_TOPIC)
             if (any(p.startswith("These numbers are not") for p in problems) and COUNTS_OR_RANKS.search(said) and not swapped
                     and not any(s.tool == "askDatabase" and s.status == "ran" for s in result.steps)):
@@ -1220,7 +1236,7 @@ def run_agent(
                            and not vague_follow_up(plain) and not ASKS_TO_WRITE.search(said) and not CHANGES_NOTES.search(said))
             ran = [s for s in result.steps if s.status == "ran"]
             listed_nothing = (unread and bool(ran) and not ASKS_FOR_LIST.search(plain)
-                              and all(s.tool == "searchNotes" and s.result == NOTHING_LISTED for s in ran))
+                              and all(found_nothing(s) for s in ran))
             if reads_notes or turned_away or listed_nothing:  # code runs askNotes itself, then the model answers
                 run_notes_by_code()
                 off_topic = result.steps[-1].result == NOT_ANSWERED + OUT_OF_SCOPE
@@ -1229,7 +1245,7 @@ def run_agent(
                     result.stop_reason = "answered"
                     return result
                 continue
-            if needs_tool and not result.steps:
+            if needs_tool and not looked_up():
                 # every round, not once. UI retest: reminded twice, the model still answered "Which injury hurt
                 # the most?" from memory, wrongly. With no tool, the user gets FAILED_CHECK, never a guess.
                 problems.insert(0, NO_TOOL_SQL if COUNTS_OR_RANKS.search(said) else NO_TOOL)
@@ -1298,7 +1314,8 @@ def run_agent(
                 if len(calls) > 1:  # pausing here would leave the reply's other calls without a result
                     add_step(ToolStep(name, arguments, ASK_ALONE, "error", 0.0))
                     continue
-                if "question" not in arguments and asked < MAX_CLARIFICATIONS:
+                nothing_to_ask = named_it or any(s.status == "ran" for s in result.steps)
+                if "question" not in arguments and asked < MAX_CLARIFICATIONS and not nothing_to_ask:
                     # asked with no question, the model then wrote about itself
                     if broke() and unsearched():
                         result.answer = NOTES_UNSEARCHED
