@@ -29,6 +29,7 @@ Clarifying questions: when the request is missing something, the model calls ask
 stops with stop_reason "needs_clarification" and a PausedRun (the messages so far). The user's reply
 resumes that same run (run_agent(reply, resume=paused)) as the askUser tool's result: nothing done so far
 is lost. At most MAX_CLARIFICATIONS questions per run; another one goes back to the model as an error.
+If every search of the typed notes found nothing, code runs askNotes before the question is asked.
 
 Validator and repair loop: plain code checks every final answer (check_answer). Every number
 must come from the user's messages, the memory or a tool result, and every date, side ("left knee") and doctor
@@ -631,6 +632,14 @@ def found_nothing(step: ToolStep) -> bool:
     return step.tool == "searchNotes" and step.result == NOTHING_LISTED
 
 
+EMPTY_QUERY = re.compile(r"\nNo rows\.(?:\nThe body_part values in the notes are: [^\n]*)?$")
+
+
+def came_up_empty(step: ToolStep) -> bool:
+    """A typed-note search or a query that found nothing. A count of zero is a row, so it is not empty."""
+    return found_nothing(step) or (step.tool == "askDatabase" and step.status == "ran" and bool(EMPTY_QUERY.search(step.result)))
+
+
 def notes_refusal(steps: list[ToolStep], draft: str, remembered: str) -> str | None:
     """The refusal text when askNotes refused and no other tool gave anything: then the model's own draft is not an answer.
 
@@ -1126,6 +1135,16 @@ def run_agent(
     def notes_answered() -> bool:
         return any(s.tool == "askNotes" and s.status == "ran" and not s.result.startswith(NOT_ANSWERED) for s in result.steps)
 
+    def only_empty_searches() -> bool:
+        """Every tool that ran found nothing in the typed notes, so askNotes still has the PDFs to read."""
+        ran = [s for s in result.steps if s.status == "ran"]
+        plain = said.translate(CURLY)
+        # no rows for a question about the typed notes is the answer: a PDF has no severity or entry to add
+        if (ABOUT_TYPED_NOTES.search(plain) or COUNTS_ENTRIES.search(plain)) and any(s.tool == "askDatabase" for s in ran):
+            return False
+        return ("askNotes" in registry.names() and not any(s.tool == "askNotes" for s in result.steps)
+                and bool(ran) and all(came_up_empty(s) for s in ran) and not ASKS_FOR_LIST.search(plain))
+
     def looked_up() -> bool:
         """A tool ran. After our "Which one?", only a notes lookup counts: a sum or a failed call searched nothing."""
         if not named_it:
@@ -1289,10 +1308,7 @@ def run_agent(
                           and not PERSONAL.search(plain) and not BODY_PART.search(plain))
             turned_away = (unread and ((same_text(draft, OUT_OF_SCOPE) and not other) or unprompted) and not ABOUT_THIS_CHAT.search(plain)
                            and not vague_follow_up(plain) and not ASKS_TO_WRITE.search(said) and not CHANGES_NOTES.search(said))
-            ran = [s for s in result.steps if s.status == "ran"]
-            listed_nothing = (unread and bool(ran) and not ASKS_FOR_LIST.search(plain)
-                              and all(found_nothing(s) for s in ran))
-            if reads_notes or turned_away or listed_nothing:  # code runs askNotes itself, then the model answers
+            if reads_notes or turned_away or only_empty_searches():  # code runs askNotes itself, then the model answers
                 run_notes_by_code()
                 off_topic = result.steps[-1].result == NOT_ANSWERED + OUT_OF_SCOPE
                 if turned_away and off_topic and not under_warning and not about_the_user(plain):
@@ -1368,6 +1384,11 @@ def run_agent(
             if name == ASK_USER:
                 if len(calls) > 1:  # pausing here would leave the reply's other calls without a result
                     add_step(ToolStep(name, arguments, ASK_ALONE, "error", 0.0))
+                    continue
+                # search the PDFs before asking which injury: the question comes back if the model still needs it
+                if (only_empty_searches() and not named_it and not vague_follow_up(said.translate(CURLY))
+                        and not ASKS_TO_WRITE.search(said) and not CHANGES_NOTES.search(said)):  # a write still asks its question
+                    run_notes_by_code()
                     continue
                 nothing_to_ask = named_it or any(s.status == "ran" for s in result.steps)
                 if "question" not in arguments and asked < MAX_CLARIFICATIONS and not nothing_to_ask:

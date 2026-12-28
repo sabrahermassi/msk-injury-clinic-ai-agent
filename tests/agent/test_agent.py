@@ -2187,6 +2187,53 @@ def test_a_search_of_typed_notes_that_finds_nothing_reads_the_pdfs_too(question:
     assert asked == [question] and [s.tool for s in result.steps] == ["searchNotes", "askNotes"]
 
 
+def test_a_query_with_no_rows_reads_the_pdfs_too() -> None:
+    asked: list[str] = []
+    registry = empty_list_registry(asked)
+    registry.register(Tool(TOOLS.get("askDatabase").name, "query", TOOLS.get("askDatabase").args_model,
+                           lambda args: "SQL: SELECT note_date FROM journal\nNo rows.", untrusted=True))
+    question = "Which of my MRI scans came first?"
+    model = FakeModel(tool_call("askDatabase", sql="SELECT note_date FROM journal", confidence="high"),
+                      text("I found no notes."), text("Swimming is fine again."))
+    result = run_agent(question, registry, chat=model)
+    assert asked == [question] and [s.tool for s in result.steps] == ["askDatabase", "askNotes"]
+
+
+@pytest.mark.parametrize(("question", "rows"), [
+    ("Which of my notes has severity 10?", "No rows."),
+    ("How many times have I had a fall?", "No rows."),
+    ("Which of my MRI scans came first?", "1 row:\ncount\n0"),
+])
+def test_an_empty_query_about_typed_notes_or_a_zero_count_is_the_answer(question: str, rows: str) -> None:
+    asked: list[str] = []
+    registry = ask_notes_registry(asked)
+    registry.register(Tool(TOOLS.get("askDatabase").name, "query", TOOLS.get("askDatabase").args_model,
+                           lambda args: f"SQL: SELECT note_date FROM journal\n{rows}", untrusted=True))
+    model = FakeModel(tool_call("askDatabase", sql="SELECT note_date FROM journal", confidence="high"), text("I found none."))
+    run_agent(question, registry, chat=model)
+    assert asked == []
+
+
+def test_the_pdfs_are_read_before_asking_which_injury() -> None:
+    asked: list[str] = []
+    registry = empty_list_registry(asked)
+    registry.register(TOOLS.get("askUser"))
+    question = "How long did the flare-up after my first sprint take to settle?"
+    model = FakeModel(tool_call("searchNotes", query="sprint"), tool_call("askUser", question="Which body part?"),
+                      text("Swimming is fine again."))
+    result = run_agent(question, registry, chat=model)
+    assert asked == [question] and result.stop_reason == "answered"
+
+
+def test_a_write_request_is_asked_about_without_reading_the_pdfs() -> None:
+    asked: list[str] = []
+    registry = empty_list_registry(asked)
+    registry.register(TOOLS.get("askUser"))
+    model = FakeModel(tool_call("searchNotes", query="knee"), tool_call("askUser", question="Which knee?"))
+    result = run_agent("Write down that my knee hurt today", registry, chat=model)
+    assert asked == [] and result.stop_reason == "needs_clarification"
+
+
 @pytest.mark.parametrize("question", ["Show me my wrist notes", "Can you list my calf notes?"])
 def test_an_empty_list_of_notes_is_the_answer_to_a_request_for_the_list(question: str) -> None:
     asked: list[str] = []

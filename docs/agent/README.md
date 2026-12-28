@@ -97,9 +97,12 @@ flowchart TB
   no MRI, X-ray or ultrasound. Any other question goes on as before ("What did the MRI show?", "What medication
   do I take?"). Saved facts don't count as earlier messages. Later messages can lean on the chat, and your reply
   to "which one?" is always searched.
-- **Nothing listed**: searchNotes reads typed notes only. When it finds nothing and nothing else was looked
-  up, code runs askNotes, which reads the PDFs too. A request for the list ("Show me my wrist notes") keeps
-  the empty list.
+- **Nothing found**: searchNotes and askDatabase read typed notes only. When every tool that ran found
+  nothing (no matching notes, or a query with no rows), code runs askNotes, which reads the PDFs too, also
+  before the model asks which injury you mean. A count of zero is a row, so it stands, and so does an empty
+  query for a question about the typed notes themselves (severity, pain scores, entries). A request for the
+  list ("Show me my wrist notes") keeps the empty list, and a request to save or change a note is still asked
+  about.
 - **When code steps in**: askNotes gets your own words when the model's rewording drops a body part you
   named. A count or ranking made up without a tool, in a chat with earlier messages, is asked again without
   them (saved facts are kept). A refused query on a question that counts nothing is answered by askNotes. A
@@ -218,6 +221,8 @@ Two queries are sent back before they run: one that filters on a word you didn't
 
 - `askUser` never runs code: the run stops with `needs_clarification`, the question is shown, and the run
   is kept (`PausedRun`). Your next message is the answer and the run goes on with the same messages.
+- When every search of the typed notes found nothing, code runs askNotes first, so the PDFs are read before you
+  are asked. The model can still ask afterwards.
 - At most 2 questions per run; askUser must be the only tool call in its reply.
 - An askUser call with no question gets one written by code: "Which one do you mean?", or what to save when you
   asked to save. After a failed search it says your notes couldn't be searched instead.

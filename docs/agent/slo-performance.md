@@ -302,6 +302,20 @@ One run each. The `qwen3.5:4b` runs are from 2026-12-28; the `qwen2.5:3b` number
 - Story questions 32, 93 and 95 (the sums), 3 runs each: 9 of 9 true. Result file: `eval/truth/results/truth-2026-12-28T16-04-23-668018.json`.
 - The picker alone, on two counting questions and three sums, 3 runs: no sum for either count, the right values for every sum.
 
+### Fix: the PDFs are read before the agent gives up
+
+- A question whose answer is in a PDF failed when the agent only looked at typed notes: an empty query did not set off
+  the askNotes fallback, and a "which body part?" question ended the run before it.
+- Now askNotes runs when every tool that ran found nothing, also before the model asks which injury is meant.
+- Story questions 10 and 33, one run each: both true, expected sources cited. Result file:
+  `eval/truth/results/truth-2026-12-28T16-19-20-654781.json`.
+- 14 story questions (10, 33, seven that take nearby paths, five that passed before), 3 runs: 42 of 42 true. This run
+  was before empty queries about typed notes were left alone. Result file:
+  `eval/truth/results/truth-2026-12-28T16-09-09-531260.json`.
+- The 39 golden questions: 32 passed, as before (automatic scores). Result file:
+  `eval/agent/results/golden-2026-12-28T16-14-55-golden-24a539d3.json`.
+- The other story questions were not rerun.
+
 ### Memory
 
 On the Mac, Ollama holds `qwen3.5:4b` in 12 GB at 16,384 context, `llama-guard3:8b` in 5.3 GB and `nomic-embed-text` in 0.3 GB
