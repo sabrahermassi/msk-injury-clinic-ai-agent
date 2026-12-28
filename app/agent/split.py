@@ -51,7 +51,9 @@ Reply with JSON only, with the keys "first" and "second", as in the example."""
 
 WHEN_SYSTEM = """You get one question about an event. Write the question that asks when that event happened.
 Name the event in the words of the message. Do not answer. Do not add facts.
+The answer must start with "When", also when the question asks who, what or where.
 Example: "How long did the second ankle brace help?" gives {"question": "When was the second ankle brace?"}
+Example: "Who put the cast on my wrist?" gives {"question": "When was the cast put on my wrist?"}
 Reply with JSON only, with the key "question"."""
 
 

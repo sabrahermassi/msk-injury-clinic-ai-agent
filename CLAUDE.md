@@ -13,7 +13,7 @@ RAG over long notes (P2), retrieval evals (P3), an agent with tools (P4), re-arc
 ## Tech stack
 
 - Ollama, local models set in `.env`: `LLM_MODEL` (`qwen3.5:4b`), `EMBED_MODEL` (`nomic-embed-text`), optional `GUARD_MODEL` (`llama-guard3:8b`). The search reranker is MiniLM.
-- Don't add retrieval infrastructure or an agent framework unless I ask.
+- Don't add retrieval infrastructure unless I ask.
 
 ## Critical rules
 

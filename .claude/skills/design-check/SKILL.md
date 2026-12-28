@@ -24,7 +24,7 @@ Typing /design-check means: read my design docs and tell me where they conflict.
    - the emergency check before any model
    - user isolation on every query
    - note and PDF text labelled as data
-   - no new retrieval infrastructure or agent framework
+   - no new retrieval infrastructure
    - free tools only
    - SQL uses parameters only, never string-built queries
 

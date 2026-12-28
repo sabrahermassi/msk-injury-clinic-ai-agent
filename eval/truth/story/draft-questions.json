@@ -1,0 +1,151 @@
+[
+ {
+  "type": "multi_search",
+  "q": "Who ordered my first X-ray, and what medicines has that doctor prescribed me?",
+  "true": "Dr. Fiona Byrne; naproxen 500 mg twice daily (10 days in October 2018, 7 days in December 2024) and gabapentin 300 mg at night (December 2024).",
+  "source": [
+   "2018-10-09-gp-consultation.pdf",
+   "2024-12-17-gp-consultation.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "Byrne"
+   ],
+   [
+    "naproxen"
+   ],
+   [
+    "gabapentin"
+   ]
+  ],
+  "never": [],
+  "tools": [
+   "askNotes"
+  ]
+ },
+ {
+  "type": "multi_search",
+  "q": "Which ligament was treated in my first prolotherapy session of 2026, and what did my 2025 MRI show about it?",
+  "true": "Left iliolumbar ligament; intact, with slightly increased signal at the iliac crest attachment, of uncertain significance.",
+  "source": [
+   "2026-05-19-prolotherapy-course-3.pdf",
+   [
+    "2025-01-14-mri-lumbar-pelvis.pdf",
+    "2026-12-15-imaging-review.pdf"
+   ]
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "iliolumbar"
+   ],
+   [
+    "intact"
+   ],
+   [
+    "signal",
+    "uncertain",
+    "cannot be taken"
+   ]
+  ],
+  "never": [],
+  "tools": [
+   "askNotes"
+  ]
+ },
+ {
+  "type": "multi_search",
+  "q": "Where was my first X-ray taken, and what other tests did I have there?",
+  "true": "St. Brigid University Hospital; a standing X-ray of the whole spine and pelvis (14 February 2023) and a nerve conduction study with EMG (11 March 2025).",
+  "source": [
+   "2018-10-16-xray-pelvis-hips.pdf",
+   "2023-02-14-xray-whole-spine-pelvis.pdf",
+   "2025-03-11-nerve-conduction-emg.pdf"
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "St. Brigid",
+    "St Brigid"
+   ],
+   [
+    "spine"
+   ],
+   [
+    "nerve conduction",
+    "EMG"
+   ]
+  ],
+  "never": [],
+  "tools": [
+   "askNotes"
+  ]
+ },
+ {
+  "type": "multi_search",
+  "q": "Which medicine did I stop because of drowsiness, and what other medicine was I prescribed at the visit where I first got it?",
+  "true": "Gabapentin; naproxen 500 mg twice daily for 7 days.",
+  "source": [
+   "2024-12-17-gp-consultation.pdf",
+   [
+    "2025-06-17-injection-epidural.pdf",
+    "2026-12-08-specialist-report.pdf"
+   ]
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "gabapentin"
+   ],
+   [
+    "naproxen"
+   ]
+  ],
+  "never": [],
+  "tools": [
+   "askNotes"
+  ]
+ },
+ {
+  "type": "multi_search",
+  "q": "Which steroid was in my first trochanteric injection, and when else was I given that same steroid?",
+  "true": "Triamcinolone 40 mg (14 May 2019); again on 24 September 2019, 18 February 2020 and 16 May 2023 (20 mg).",
+  "source": [
+   "2019-05-14-injection-trochanteric.pdf",
+   "2019-09-24-injection-trochanteric.pdf",
+   "2020-02-18-injection-iliopsoas.pdf",
+   [
+    "2023-05-16-injection-ischial.pdf",
+    "2023-10-10-weekly-treatment-log.pdf"
+   ]
+  ],
+  "expect": "answer",
+  "must": [
+   [
+    "triamcinolone"
+   ],
+   [
+    "24 September",
+    "September 24"
+   ],
+   [
+    "18 February",
+    "February 18"
+   ],
+   [
+    "16 May",
+    "May 16"
+   ]
+  ],
+  "never": [
+   "6 December 2022",
+   "December 6, 2022",
+   "17 June 2025",
+   "June 17, 2025"
+  ],
+  "tools": [
+   "askNotes"
+  ]
+ }
+]

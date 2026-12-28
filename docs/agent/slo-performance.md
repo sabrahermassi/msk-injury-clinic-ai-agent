@@ -365,6 +365,13 @@ One run each. The `qwen3.5:4b` runs are from 2026-12-28; the `qwen2.5:3b` number
 - The numbers above are from before the date was added to the rewritten second half and limited to an "after" that
   points back. They were not rerun.
 
+### Change: the date question must start with "When"
+
+- The prompt that writes the date question now says it must start with "When", also when the first half asks who,
+  what or where, so its date can be looked up.
+- Story question 104, three runs: 3 passed (0 of 3 before). No other question was run for this change.
+- Result file: `eval/truth/results/truth-2026-12-28T19-09-49-130731.json`.
+
 ### Memory
 
 On the Mac, Ollama holds `qwen3.5:4b` in 12 GB at 16,384 context, `llama-guard3:8b` in 5.3 GB and `nomic-embed-text` in 0.3 GB
