@@ -56,7 +56,18 @@ def test_both_lists_are_scored_and_the_whole_pdf_step_is_put_back(monkeypatch: p
 
 def test_a_question_with_one_of_two_facts_counts_half() -> None:
     found = Found(number=2, question="Both?", group="PDFs", ranked=[2, None], given=[True, False],
-                  given_without_whole=[False, False], passages=5)
+                  given_without_whole=[False, False], passages=5, ms=40)
     text = report([found])
     assert next(line for line in text.splitlines() if line.startswith("all")).split() == ["all", "1", "0%", "50%", "50%", "50%", "0%"]
     assert "#2 1/2 Both?" in text
+
+
+def test_hit_mrr_and_search_times() -> None:
+    def question(number: int, ranked: list[int | None], ms: int) -> Found:
+        return Found(number=number, question="?", group="PDFs", ranked=ranked, given=[True], given_without_whole=[True],
+                     passages=1, ms=ms)
+
+    lines = report([question(1, [None, 2], 10), question(2, [None], 30)]).splitlines()
+    ranking = [line.split() for line in lines if line.startswith("all")][1]
+    assert ranking == ["all", "0%", "50%", "50%", "0.25"]
+    assert "Search time, ms: p50 10, p95 30, p99 30" in lines
