@@ -33,10 +33,11 @@ MONTHS = ("January", "February", "March", "April", "May", "June", "July", "Augus
 MONTH = "|".join(MONTHS)
 WRITTEN_DATE = re.compile(rf"\b(?:\d{{1,2}} )?({MONTH})(?: \d{{1,2}},?)? (\d{{4}})\b", re.IGNORECASE)
 COUNTS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
-# "the month after my surgery" names its own event, so it is left alone
-NEXT = r"(?:the )?(?:next|following) (?P<next>month|year)\b(?! after (?:the|my|i)\b)|the (?P<after>month|year) after\b(?! (?:the|my|i)\b)"
-COUNTED = rf"(?P<count>\d{{1,2}}|a|{'|'.join(COUNTS)}) (?P<unit>month|year)s? (?:later|afterwards|after\b(?! (?:the|my|i)\b))"
-NAMED = rf"the following (?P<month>{MONTH})\b"
+# "after surgery" names its own event: an "after" counts from the first question only before punctuation or these verbs
+BACK = r"after(?: that| it| then)?(?=\s*(?:[?.!,;]|$)|\s+(?:show|do|help|find|say)\b)"
+NEXT = rf"(?:the )?(?:next|following) (?P<next>month|year)\b(?: {BACK}|(?! after\b))|the (?P<after>month|year) {BACK}"
+COUNTED = rf"(?P<count>\d{{1,2}}|a|{'|'.join(COUNTS)}) (?P<unit>month|year)s? (?:later|afterwards|{BACK})"
+NAMED = rf"the following (?P<month>{MONTH})\b(?: {BACK}|(?! after\b))"
 FROM_THEN = re.compile(rf"\b(?:{NEXT}|{COUNTED}|{NAMED})", re.IGNORECASE)
 SYSTEM = """You get one message that holds two questions. Write each as a question that makes sense on its own.
 Where the second one leans on the first ("it", "later", "the next month"), name what it means, using the words of the message.
@@ -126,9 +127,15 @@ def period(found: re.Match[str], then: date) -> str:
 
 
 @logged
-def dated(second: str, then: date) -> str:
-    """The second question with the time it means, counted from the first one's event. Code does the counting."""
-    return FROM_THEN.sub(lambda found: f"in {period(found, then)}", second, count=1)
+def dated(part: str, typed: str, then: date) -> str:
+    """The second question as rewritten, with the time the typed one means, counted from the first one's event.
+    Code does the counting. A rewrite that replaced the phrase ("two months after the epidural") gets the time added."""
+    meant = FROM_THEN.search(typed)
+    if meant is None:
+        return part
+    when = f"in {period(meant, then)}"
+    changed, found = FROM_THEN.subn(when, part, count=1)
+    return changed if found else f"{part.rstrip('?. ')}, {when}?"
 
 
 @logged

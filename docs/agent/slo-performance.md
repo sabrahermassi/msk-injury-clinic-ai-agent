@@ -362,6 +362,8 @@ One run each. The `qwen3.5:4b` runs are from 2026-12-28; the `qwen2.5:3b` number
 - Story questions 6, 29, 35, 40, 41, 46, 52, 59, 76 and 94, one run each: only 52 passed.
 - Result files: `eval/truth/results/truth-2026-12-28T17-26-17-582073.json` and `truth-2026-12-28T17-32-05-004855.json`.
 - Not run for this change: the other story questions and the 39 golden questions.
+- The numbers above are from before the date was added to the rewritten second half and limited to an "after" that
+  points back. They were not rerun.
 
 ### Memory
 

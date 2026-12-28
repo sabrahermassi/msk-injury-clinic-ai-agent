@@ -309,7 +309,7 @@ def answer_parts(parts: list[str], typed: list[str], registry: ToolRegistry, his
         if answered and counts_time(half):
             model_calls += 1
             if then := event_month(parts[0], registry, history):
-                part = dated(half, then)
+                part = dated(part, half, then)
         with collecting_citations() as found:
             routed = run_hybrid(part, None, registry, history=history, on_event=emit, stream=llm.chat_with_tools_stream,
                                 rewritten=True)

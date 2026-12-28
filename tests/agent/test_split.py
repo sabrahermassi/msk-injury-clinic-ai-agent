@@ -110,9 +110,23 @@ def test_a_verb_before_record_is_not_a_list() -> None:
     ("what did I take the month after my surgery?", "what did I take the month after my surgery?"),
     ("when did I stop gabapentin?", "when did I stop gabapentin?"),
     ("what did I take the next month after my surgery?", "what did I take the next month after my surgery?"),
+    ("what did the GP prescribe two months after surgery?", "what did the GP prescribe two months after surgery?"),
+    ("what helped a month after this injection?", "what helped a month after this injection?"),
+    ("what did the doctor do the month after that?", "what did the doctor do in January 2025?"),
+    ("what did the doctor do two months after that?", "what did the doctor do in February 2025?"),
 ])
 def test_a_time_counted_from_the_first_event_is_written_out(second: str, expected: str) -> None:
-    assert dated(second, date(2024, 12, 17)) == expected
+    assert dated(second, second, date(2024, 12, 17)) == expected
+
+
+@pytest.mark.parametrize(("part", "expected"), [
+    ("What did the doctor do about the nerve study two months later?",
+     "What did the doctor do about the nerve study in May 2025?"),
+    ("What set off my flare-up two months after the injection?",
+     "What set off my flare-up two months after the injection, in May 2025?"),
+])
+def test_the_date_keeps_what_the_rewrite_named(part: str, expected: str) -> None:
+    assert dated(part, "what about it two months later?", date(2025, 3, 11)) == expected
 
 
 @pytest.mark.parametrize("text", ["17 June 2025 epidural", "On June 17, 2025 you had it.", "in early June 2025"])

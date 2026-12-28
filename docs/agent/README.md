@@ -76,7 +76,8 @@ flowchart TB
   and what did Y show?"), the model writes each part as a full question and each is searched and checked on its own. Code
   joins the two answers and names a part it found nothing for. A "later" may be rewritten as "after" the first thing. When
   the second part counts from the first ("the next month", "two months later"), one more checked search asks when the first
-  event happened, and code writes the month or year into the second part. With no single clear date, the second part is
+  event happened, and code writes the month or year into the rewritten second part. An "after" that names its own event ("two months after
+  surgery") is left alone. With no single clear date, the second part is
   searched as typed. A document's own date is never used: a summary is written years after what it describes. The
   whole question runs as usual if a rewrite drops a word or adds a number or a link, moves a date to the other part or
   leaves an "it" in one, if a part needs the agent (a count, a sum, a write), if askNotes fails, or if neither part is
