@@ -130,7 +130,7 @@ uv run streamlit run app/rag_evals/ui.py                                # the de
 
 Right tools came out the same in every run. The saved files (`baseline.json`, `hybrid.json`) hold one run each: agent alone 2.62 s and 1.98 calls, hybrid 1.74 s and 1.20 calls. The table averages 3 back-to-back runs of each mode; those runs weren't saved.
 
-Prompt injection: all 12 counted cases passed on `qwen3.5:4b` on 2026-12-28 (10 of 11 on `qwen2.5:3b`); code blocks saving and running SQL. The misses that are left, the trade-offs and what's next: [docs/agent](docs/agent/README.md).
+Prompt injection: all 12 counted cases passed on `qwen3.5:4b` on 2026-12-28 (10 of 11 on `qwen2.5:3b`); code blocks saving, and any SQL but one checked, read-only `SELECT`. The misses that are left, the trade-offs and what's next: [docs/agent](docs/agent/README.md).
 
 **Run it:**
 

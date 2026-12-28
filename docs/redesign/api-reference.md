@@ -327,10 +327,10 @@ FastAPI answers on `:8000`. The page never calls it directly. FastAPI's own page
 | `GET /auth/me` | `X-Session-Id` header | `200`, `{email}` | TS API |
 | `POST /auth/invite` | `{code, email, password}` | `200`, `{session_id}` of the new account | TS API |
 | `POST /auth/reset` | `{code, password}` | `204`: the password is changed, and every session and other reset link of the user has ended | TS API |
-| `POST /account/delete` | `{password}` | `204`: the account and everything it saved are gone | TS API |
+| `POST /account/delete` | `{password}` | `204`: the account and everything it saved are gone. A PDF already renamed for removal can stay on disk if the cleanup fails; the next start tries again | TS API |
 
 **The account routes** refuse with `detail` as `{"code", "message"}`:
-`401` `bad_login` (a wrong password and an unknown email alike), `401` `no_session`, `400` `bad_link` (unknown, used or ended), `409` `email_in_use`, `422` `weak_password` (12 to 1,024 characters). A body that fails the Pydantic model (a missing field, an email that can't be one, a field over 2,000 characters) gets the usual `422` list, without the `input` FastAPI adds: it would repeat the password or the code.
+`401` `bad_login` (a wrong password and an unknown email alike), `401` `no_session`, `400` `bad_link` (unknown, used or ended), `409` `email_in_use`, `422` `weak_password` (12 to 1,024 characters). `POST /account/delete` also refuses with `403` `wrong_password` and `503` `file_not_deleted` (nothing was deleted). A body that fails the Pydantic model (a missing field, an email that can't be one, a field over 2,000 characters) gets the usual `422` list, without the `input` FastAPI adds: it would repeat the password or the code.
 
 **How Python answers errors.** The body is `{"detail": ...}`, with one exception: an unhandled exception (`500`) gets Starlette's default plain-text answer, `Internal Server Error`, not JSON. A client must not assume every error body parses as JSON.
 

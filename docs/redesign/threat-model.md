@@ -16,7 +16,7 @@ test exist today. **Not built** means it is planned or missing, and it is listed
 | The user's trust in the answers | A made-up quote or a missed emergency can hurt the person. | The answer check and the emergency check |
 | Secrets | Database passwords, the CI token. | `.env`, GitHub secrets |
 | The ability to write | A planted write would plant a false fact. | The write gate |
-| Accounts and sessions | Whoever has a password or a session id reads that journal. | `users`, `sessions`, `login_links` tables (only hashes) |
+| Accounts and sessions | Whoever has a password or a session id reads that journal. | `users`, `sessions`, `login_links` tables. Passwords, session ids and link codes are hashes; email addresses are plain text. |
 | Database backups | A full copy of the database: health notes, password hashes and session hashes, not encrypted. | The folder the owner saves them in (root `README.md`) |
 
 **Trust boundaries.** A boundary is a line where data passes from a less trusted place to a more trusted one. Every one has a check.
