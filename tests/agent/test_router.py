@@ -1284,3 +1284,41 @@ def test_a_part_the_agent_took_over_is_not_joined(monkeypatch: pytest.MonkeyPatc
 def test_a_part_that_needs_the_agent_leaves_the_question_whole(monkeypatch: pytest.MonkeyPatch) -> None:
     asked, answer = two_questions(monkeypatch, {STUDY: "It was normal.", "How many epidurals did I have?": "One."})
     assert asked == [WHOLE] and answer == "Whole answer."
+
+
+FIRST, LATER_PART = "How long did the epidural help?", "what did the MRI the next month show?"
+
+
+def linked(monkeypatch: pytest.MonkeyPatch, when_answer: str, part: str = LATER_PART) -> tuple[list[str], str]:
+    """A two-part question whose second half counts from the first: what was searched, and the answer shown."""
+    asked: list[str] = []
+
+    def hybrid(question: str, router: object, registry: object, *agent: object, **options: object) -> HybridResult:
+        asked.append(question)
+        text = when_answer if question.startswith("When") else "It helped."
+        raw = f"{tools.NOT_ANSWERED}{text}" if text == NOT_FOUND else f"Answer: {text}"
+        step = ToolStep("askNotes", {"question": question}, raw, "ran", 0.0)
+        result = AgentResult(answer=text, stop_reason="answered", model_calls=0, steps=[step])
+        return HybridResult(result, Decision("askNotes", "test"))
+
+    monkeypatch.setattr(agent_router, "run_hybrid", hybrid)
+    monkeypatch.setattr(agent_router, "when_question", lambda first: "When was the epidural?")
+    joined = agent_router.answer_parts([FIRST, part], [FIRST, LATER_PART], cast(Any, None), [], lambda event: None)
+    assert joined is not None
+    return asked, joined[0].answer
+
+
+def test_a_time_in_the_second_half_is_searched_as_a_date(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked, answer = linked(monkeypatch, "It was on 17 June 2025.")
+    assert asked == [FIRST, "When was the epidural?", "what did the MRI in July 2025 show?"]
+    assert "17 June" not in answer
+
+
+def test_the_date_is_added_to_the_rewritten_half(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked, _ = linked(monkeypatch, "It was on 17 June 2025.", "What did the MRI of my back the next month show?")
+    assert asked[-1] == "What did the MRI of my back in July 2025 show?"
+
+
+def test_the_second_half_is_searched_as_typed_without_a_date(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked, _ = linked(monkeypatch, NOT_FOUND)
+    assert asked == [FIRST, "When was the epidural?", LATER_PART]

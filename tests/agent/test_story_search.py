@@ -58,7 +58,7 @@ def results_file(folder: Path, question_file: str, searched: object) -> Path:
 
 
 def test_only_a_well_formed_story_result_is_replayed(tmp_path: Path) -> None:
-    story = "eval/truth/story/golden-v2.json"
+    story = "eval/truth/story/golden-v3.json"
     assert load_results(results_file(tmp_path, story, ["q"]))[1].searched == ["q"]
     with pytest.raises(SystemExit, match="not a truth test"):
         load_results(results_file(tmp_path, "eval/truth/questions.json", ["q"]))

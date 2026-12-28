@@ -1,11 +1,12 @@
 """Splitting two questions joined with "and". A fake model: no Ollama."""
 
 import json
+from datetime import date
 
 import pytest
 
 from app.agent import split
-from app.agent.split import halves, split_question
+from app.agent.split import dated, halves, split_question, when_question, written_date
 
 QUESTION = "What did the nerve study show, and what did the epidural later do?"
 
@@ -99,3 +100,52 @@ def test_after_with_its_own_thing_does_not_take_a_date(monkeypatch: pytest.Monke
 
 def test_a_verb_before_record_is_not_a_list() -> None:
     assert halves("What did the GP record that day, and what did the MRI show?") != []
+
+
+@pytest.mark.parametrize(("second", "expected"), [
+    ("what did the MRI the next month show?", "what did the MRI in January 2025 show?"),
+    ("how much did the course the year after help?", "how much did the course in 2025 help?"),
+    ("what did the X-ray two months later show?", "what did the X-ray in February 2025 show?"),
+    ("what did the injection the following February do?", "what did the injection in February 2025 do?"),
+    ("what did I take the month after my surgery?", "what did I take the month after my surgery?"),
+    ("when did I stop gabapentin?", "when did I stop gabapentin?"),
+    ("what did I take the next month after my surgery?", "what did I take the next month after my surgery?"),
+    ("what did the GP prescribe two months after surgery?", "what did the GP prescribe two months after surgery?"),
+    ("what helped a month after this injection?", "what helped a month after this injection?"),
+    ("what did the doctor do the month after that?", "what did the doctor do in January 2025?"),
+    ("what did the doctor do two months after that?", "what did the doctor do in February 2025?"),
+])
+def test_a_time_counted_from_the_first_event_is_written_out(second: str, expected: str) -> None:
+    assert dated(second, second, date(2024, 12, 17)) == expected
+
+
+@pytest.mark.parametrize(("part", "expected"), [
+    ("What did the doctor do about the nerve study two months later?",
+     "What did the doctor do about the nerve study in May 2025?"),
+    ("What set off my flare-up two months after the injection?",
+     "What set off my flare-up two months after the injection, in May 2025?"),
+])
+def test_the_date_keeps_what_the_rewrite_named(part: str, expected: str) -> None:
+    assert dated(part, "what about it two months later?", date(2025, 3, 11)) == expected
+
+
+@pytest.mark.parametrize("text", ["17 June 2025 epidural", "On June 17, 2025 you had it.", "in early June 2025"])
+def test_one_written_month_is_the_events_date(text: str) -> None:
+    assert written_date(text) == date(2025, 6, 1)
+
+
+def test_nothing_is_guessed_from_two_months_or_none() -> None:
+    assert written_date("June 2025, after December 2024.") is None
+    assert written_date("Plan.") is None
+
+
+@pytest.mark.parametrize(("reply", "asked"), [
+    ('{"question": "When was the epidural?"}', "When was the epidural?"),
+    ('{"question": "It was in June."}', ""),
+    ('{"question": "When was the epidural in May 2019?"}', ""),
+    ('{"question": "When was the knee surgery that the dentist booked after my holiday abroad?"}', ""),
+    ("not JSON", ""),
+])
+def test_only_a_when_question_is_looked_up(monkeypatch: pytest.MonkeyPatch, reply: str, asked: str) -> None:
+    monkeypatch.setattr("app.agent.split.chat", lambda *args, **options: reply)
+    assert when_question("How long did the epidural help?") == asked

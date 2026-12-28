@@ -55,7 +55,7 @@ class Results(BaseModel):
 def load_results(path: Path) -> dict[int, Recorded]:
     """The first run of each question, from a truth test over the story questions only."""
     results = Results.model_validate_json(path.read_text(encoding="utf-8"))
-    asked = (SET / "golden-v2.json").as_posix()
+    asked = (SET / "golden-v3.json").as_posix()
     if list(results.setup.question_files) != [asked]:
         raise SystemExit(f"{path} is not a truth test of {asked}: its numbers name other questions")
     return {o.number: o.seen for o in results.outcomes if o.run == 1}
@@ -136,7 +136,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     require_eval_database(reader=True)
     user_id, model = terminal_user(args.email, "--email"), require_env("EMBED_MODEL")
-    questions = load_questions(SET / "golden-v2.json")
+    questions = load_questions(SET / "golden-v3.json")
     needed = load_marked(SET / "passages.json", questions)
     results = load_results(in_eval(args.results)) if args.results else None
     search = as_the_agent(model, user_id)
