@@ -17,13 +17,15 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
+from datetime import date
 from functools import partial
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.ask_notes.answer import MIN_SCORE, Citation, ask
 from app.ask_notes.stream_answer import AnswerStream
+from app.ask_notes.sums import Calc, full_dates, plain_numbers
 from app.ask_notes.ingest import ingest_note
 from app.ask_notes.ingest_document import list_documents
 from app.agent.database import SCHEMA, check_query, format_result, known_body_parts, plain_answer, run_query
@@ -127,14 +129,68 @@ class CalculatorArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")  # unknown argument names are an error, not ignored
 
     # allow_inf_nan=False: the schema only checks the type, so "inf" and "nan" would pass as floats
-    a: float = Field(description="The first number", allow_inf_nan=False)
-    op: Literal["+", "-", "*", "/"] = Field(description="The operation")
-    b: float = Field(description="The second number", allow_inf_nan=False)
+    a: float | None = Field(default=None, description="The first number", allow_inf_nan=False)
+    op: Literal["+", "-", "*", "/", "days_between"] = Field(description="The operation")
+    b: float | None = Field(default=None, description="The second number", allow_inf_nan=False)
+    values: list[float | str] | None = Field(
+        default=None, min_length=2, max_length=12,
+        description="Instead of a and b: numbers to add or subtract, or two full dates for days_between",
+    )
+
+    @field_validator("values", mode="before")
+    @classmethod
+    def a_list_written_as_text(cls, value: Any) -> Any:
+        """The small model writes the list as a JSON string: '["10", "14"]'."""
+        if isinstance(value, str) and value.lstrip().startswith("["):
+            try:
+                return json.loads(value)
+            except json.JSONDecodeError:
+                return value
+        return value
+
+    @model_validator(mode="after")
+    def numbers_or_values(self) -> "CalculatorArgs":
+        two = self.a is not None and self.b is not None
+        if self.values is None and (not two or self.op == "days_between"):
+            raise ValueError("give a and b, or values")
+        if self.values is not None and (self.a is not None or self.b is not None or self.op in ("*", "/")):
+            raise ValueError("values goes with +, - or days_between, without a and b")
+        return self
+
+
+def operand(value: float | str) -> float:
+    found = [value] if isinstance(value, float) else plain_numbers(value)
+    if len(found) != 1 or not math.isfinite(found[0]):
+        raise ValueError("Each value must be one number")
+    return found[0]
+
+
+def day(value: float | str) -> date:
+    found = full_dates(str(value))
+    if len(found) != 1:
+        raise ValueError("Each value must be one date with its day, month and year")
+    return found[0]
+
+
+def worked_out(args: CalculatorArgs) -> float:
+    """The result of a calculation given as a list of values."""
+    values = args.values or []
+    if args.op == "+":
+        return sum(operand(v) for v in values)
+    if len(values) != 2:
+        raise ValueError("Give exactly two values")
+    if args.op == "-":
+        return operand(values[0]) - operand(values[1])
+    return abs((day(values[1]) - day(values[0])).days)
 
 
 def calculate(args: CalculatorArgs) -> str:
     """Plain code does the arithmetic: models are bad at exact numbers."""
-    if args.op == "+":
+    if args.values is not None:
+        result = worked_out(args)
+    elif args.a is None or args.b is None:  # the args model already refuses this
+        raise ValueError("Give a and b, or values")
+    elif args.op == "+":
         result = args.a + args.b
     elif args.op == "-":
         result = args.a - args.b
@@ -163,11 +219,13 @@ def format_number(value: float) -> str:
 CALCULATOR = Tool(
     name="calculator",
     description=(
-        "Do exact arithmetic on two numbers: add, subtract, multiply or divide. "
+        "Do exact arithmetic: add, subtract, multiply or divide two numbers, add a list of numbers, or count the days "
+        "between two dates. "
         "Use it for any calculation, for example averages or differences between severity scores. "
         # the first call often left out "op" and had to be retried
-        'Always send all three arguments, for example {"a": 12, "op": "+", "b": 30} for 12 + 30. '
-        "Do not use it for dates or for questions about notes."
+        'Always send op, with a and b, for example {"a": 12, "op": "+", "b": 30} for 12 + 30, '
+        'or with values, for example {"op": "+", "values": ["10", "14", "16"]}. '
+        "Do not use it to look anything up in the notes."
     ),
     args_model=CalculatorArgs,
     run=calculate,
@@ -407,6 +465,44 @@ def parts_named(question: str, parts: list[str]) -> list[str]:
     return sorted(found)
 
 
+# What askNotes returns when the answer needs a sum: the calculator call to make, then the quotes the values come from
+SUM_VALUES = "Values from the notes for a sum, not worked out yet. Calculator call: "
+CALCULATOR_OPS = {"add": "+", "subtract": "-", "days_between": "days_between"}
+_hand_over: ContextVar[bool] = ContextVar("hand_over_sums", default=False)
+
+
+@contextmanager
+def handing_over_sums() -> Iterator[None]:
+    """Inside this block, askNotes may return values for the calculator. Only the agent can use them."""
+    token = _hand_over.set(True)
+    try:
+        yield
+    finally:
+        _hand_over.reset(token)
+
+
+def calculator_call(calc: Calc) -> dict[str, Any]:
+    values: list[float | str] = list(calc.values)
+    if calc.op != "days_between":
+        values = sorted((operand(v) for v in values), reverse=calc.op == "subtract")  # "how many more" is never negative
+    return {"op": CALCULATOR_OPS[calc.op], "values": [format_number(v) if isinstance(v, float) else v for v in values]}
+
+
+def handed_call(result: str) -> dict[str, Any]:
+    """The calculator call inside a SUM_VALUES result."""
+    call: dict[str, Any] = json.loads(result.removeprefix(SUM_VALUES).partition("\n")[0])
+    return call
+
+
+def shown_sum(call: dict[str, Any], result: str) -> str:
+    """The calculation as the user reads it, so a wrong or missing value can be seen."""
+    values = call["values"]
+    if call["op"] == "days_between":
+        first, second = sorted(values, key=day)
+        return f"{first} to {second} = {result} days"
+    return f"{f' {call['op']} '.join(values)} = {result}"
+
+
 def ask_notes(args: AskNotesArgs, user_id: str) -> str:
     """Project 2's Ask My Notes: input check, retrieval, answer, quote check (the same ask() code)."""
     stream = _answer_stream.get()
@@ -417,12 +513,16 @@ def ask_notes(args: AskNotesArgs, user_id: str) -> str:
         logger.warning("body part list unavailable (%s)", type(error).__name__)
         known = []
     question = spelled(args.question, known)
-    result = ask(question, model, user_id=user_id, stream=stream, on_found=report_found, body_parts=parts_named(question, known))
+    result = ask(question, model, user_id=user_id, stream=stream, on_found=report_found, body_parts=parts_named(question, known),
+                 hand_over=_hand_over.get())
     if result.refused:
         return f"{NOT_ANSWERED}{result.answer}"
     found = _citations.get()
     if found is not None:
         found.extend(result.citations)
+    if result.calc:
+        sentence = f"\nSentence to complete with the result: {result.sentence}" if result.sentence else ""
+        return f"{SUM_VALUES}{json.dumps(calculator_call(result.calc))}{sentence}{QUOTES_HEADER}{quote_lines(result.citations)}"
     return f"Answer: {result.answer}{QUOTES_HEADER}{quote_lines(result.citations)}"
 
 
