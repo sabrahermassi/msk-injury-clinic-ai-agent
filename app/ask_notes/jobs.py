@@ -15,9 +15,9 @@ from app.ask_notes.ingest_document import (
     UploadResult,
     clean_title,
     file_hash,
-    file_in_use,
-    final_path,
     lock_file,
+    queued_path,
+    remove_unused,
     saved_again,
     write_file,
 )
@@ -85,24 +85,13 @@ def store_file(job_id: int, sha: str, data: bytes, user_id: str) -> None:
             if uploading is None:  # already written by an earlier upload of this file
                 return
             lock_file(conn, sha)
-            write_file(final_path(sha), data)
+            write_file(queued_path(conn, sha), data)
             conn.execute("UPDATE jobs SET state = 'waiting' WHERE id = %s AND user_id = %s", (job_id, user_id))
     except (psycopg.Error, OSError):
         with connect(with_vectors=False) as conn:
             conn.execute("DELETE FROM jobs WHERE id = %s AND user_id = %s AND state = 'uploading'", (job_id, user_id))
         remove_unused(sha)
         raise
-
-
-def remove_unused(sha: str) -> None:
-    """Remove a file that no document and no job needs. A failure leaves the file, and is only logged."""
-    try:
-        with connect(with_vectors=False) as conn:
-            lock_file(conn, sha)
-            if not file_in_use(conn, sha):
-                final_path(sha).unlink(missing_ok=True)
-    except (psycopg.Error, OSError) as error:
-        logger.error("file of a job not removed: %s", type(error).__name__)
 
 
 def list_jobs(user_id: str) -> list[Job]:

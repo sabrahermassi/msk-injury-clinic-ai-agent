@@ -103,6 +103,12 @@ def final_path(sha: str) -> Path:
     return DOCS_DIR / f"{sha}.pdf"
 
 
+def queued_path(conn: psycopg.Connection, sha: str) -> Path:
+    """Where a job's file waits to be read."""
+    # A folder per database: the real and eval databases share DOCS_DIR, and neither can see the other's jobs.
+    return DOCS_DIR / "queue" / conn.info.dbname / f"{sha}.pdf"
+
+
 def stored_path(sha: str) -> str:
     return f"data/docs/{sha}.pdf"  # relative to the project folder, as `documents.file_path` says
 
@@ -129,7 +135,7 @@ def saved_document(sha: str, embed_model: str, user_id: str) -> tuple[Document, 
 
 def write_file(path: Path, data: bytes) -> None:
     """Write `data` to `path` through a private temporary name, then rename: a rename is atomic, so a reader never sees half a file."""
-    DOCS_DIR.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f"{path.stem}.{secrets.token_hex(8)}.tmp")
     try:
         temporary.write_bytes(data)
@@ -151,7 +157,7 @@ def remove_leftover_temporary_files(now: float | None = None) -> None:
     LEFTOVER_AGE_S go, so a second process starting never deletes a temporary file of an upload that is still running."""
     if DOCS_DIR.is_dir():
         cutoff = (time.time() if now is None else now) - LEFTOVER_AGE_S
-        for leftover in DOCS_DIR.glob("*.tmp"):
+        for leftover in [*DOCS_DIR.glob("*.tmp"), *DOCS_DIR.glob("queue/*/*.tmp")]:
             try:
                 old = leftover.stat().st_mtime < cutoff
             except FileNotFoundError:  # another process starting at the same time already removed it
@@ -351,14 +357,24 @@ def fix_document_fields(document_id: int, fields: DocumentFieldValues, user_id: 
 
 
 def file_in_use(conn: psycopg.Connection, sha: str) -> bool:
-    """Whether a document, or a job that may still be read, needs the file with this hash. Ask while holding lock_file."""
-    # Every user on purpose: the file is shared by all documents and jobs with this hash. Only whether one exists is read.
-    row = conn.execute(
-        "SELECT 1 FROM documents WHERE file_hash = %s UNION ALL"
-        " SELECT 1 FROM jobs WHERE file_hash = %s AND state IN ('uploading', 'waiting', 'running', 'dead') LIMIT 1",
-        (sha, sha),
-    ).fetchone()
-    return row is not None
+    """Whether a saved document needs the file with this hash. Ask while holding lock_file."""
+    # Every user on purpose: the file is shared by all documents with this hash. Only whether one exists is read.
+    return conn.execute("SELECT 1 FROM documents WHERE file_hash = %s LIMIT 1", (sha,)).fetchone() is not None
+
+
+def remove_unused(sha: str) -> None:
+    """Remove a waiting file that no job needs. A failure leaves the file, and is only logged."""
+    try:
+        with connect(with_vectors=False) as conn:
+            lock_file(conn, sha)
+            # Every user on purpose: jobs with this hash share the file. Only whether one exists is read.
+            needed = conn.execute(
+                "SELECT 1 FROM jobs WHERE file_hash = %s AND state IN ('uploading', 'waiting', 'running', 'dead') LIMIT 1", (sha,)
+            ).fetchone()
+            if needed is None:
+                queued_path(conn, sha).unlink(missing_ok=True)
+    except (psycopg.Error, OSError) as error:
+        logger.error("file of a job not removed: %s", type(error).__name__)
 
 
 class FileNotDeleted(Exception):
@@ -387,6 +403,7 @@ def delete_document(document_id: int, user_id: str) -> bool:
             except OSError as error:
                 logger.error("document %s not deleted, its file could not be removed: %s", document_id, type(error).__name__)
                 raise FileNotDeleted from error
+    remove_unused(sha)  # after the commit, which removed this user's jobs
     logger.info("document %s deleted", document_id)
     return True
 

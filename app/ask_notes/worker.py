@@ -11,8 +11,7 @@ from dataclasses import dataclass
 
 import psycopg
 
-from app.ask_notes.ingest_document import final_path, ingest_document
-from app.ask_notes.jobs import remove_unused
+from app.ask_notes.ingest_document import ingest_document, queued_path, remove_unused
 from app.ask_notes.pdf_check import PdfRefused
 from app.core import step_log
 from app.core.db import connect
@@ -48,15 +47,17 @@ def requeue_stopped() -> None:
 
 
 def clean_up() -> None:
-    """Remove old jobs of every user: unwritten uploads after 1 hour, finished after 24 hours, dead after 30 days."""
+    """Remove every user's old jobs (unwritten uploads after 1 hour, finished after 24 hours, dead after 30 days),
+    then each waiting file that no job needs any more."""
     with connect(with_vectors=False) as conn:
-        rows = conn.execute(
+        conn.execute(
             "DELETE FROM jobs WHERE (state = 'uploading' AND created_at < now() - interval '1 hour')"
             " OR (state IN ('done', 'failed') AND finished_at < now() - interval '24 hours')"
             " OR (state = 'dead' AND finished_at < now() - interval '30 days')"
-            " RETURNING file_hash, state"
-        ).fetchall()
-    for sha in sorted({str(row[0]) for row in rows if row[1] in ("uploading", "dead")}):
+        )
+        files = list(queued_path(conn, "any").parent.glob("*.pdf"))
+        rows = conn.execute("SELECT file_hash FROM jobs WHERE state IN ('uploading', 'waiting', 'running', 'dead')").fetchall()
+    for sha in sorted({path.stem for path in files} - {str(row[0]) for row in rows}):
         remove_unused(sha)
 
 
@@ -85,7 +86,9 @@ def fail(job: Claimed, code: str) -> None:
 def process(job: Claimed, embed_model: str) -> None:
     """Read one job's PDF and save it. The document, its chunks and the job's `done` are one transaction."""
     try:
-        data = final_path(job.file_hash).read_bytes()
+        with connect(with_vectors=False) as conn:
+            path = queued_path(conn, job.file_hash)
+        data = path.read_bytes()
     except FileNotFoundError:
         fail(job, "file_missing")
         return
@@ -110,13 +113,12 @@ def process(job: Claimed, embed_model: str) -> None:
 
 
 def run_next(embed_model: str) -> bool:
-    """Process one waiting job. False when there is none."""
+    """Process one waiting job, if any, then clean up: old jobs expire also while the queue is empty."""
     job = claim()
-    if job is None:
-        return False
-    process(job, embed_model)
+    if job is not None:
+        process(job, embed_model)
     clean_up()
-    return True
+    return job is not None
 
 
 def main() -> None:
