@@ -1,0 +1,55 @@
+import { expect, test, type Page } from "@playwright/test";
+import { answerToday } from "./first-page.ts";
+
+// The API is answered here with made-up data: no Python, no database, no worker.
+type State = "waiting" | "running" | "done" | "failed";
+const job = (id: number, title: string, state: State, message: string | null = null) =>
+  ({ id, title, state, message, chunks: state === "done" ? 4 : null, blank_pages: [] });
+
+async function openUpload(page: Page, jobs: () => object[]) {
+  await page.route("**/api/**", (route) => route.abort());
+  await answerToday(page);
+  await page.route("**/api/documents", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { documents: [] } })
+      : route.fulfill({ status: 202, json: { job_id: 1 } }),
+  );
+  await page.route("**/api/documents/jobs", (route) => route.fulfill({ json: { jobs: jobs() } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "New entry" }).click();
+  await page.getByRole("button", { name: "Upload a PDF" }).click();
+}
+
+const choose = (page: Page) =>
+  page.locator(".file-input").setInputFiles({ name: "made-up.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
+
+test("an upload shows Waiting, then Reading, then Saved", async ({ page }) => {
+  let state: State = "waiting";
+  let queued = false;
+  await openUpload(page, () => (queued ? [job(1, "made-up.pdf", state)] : []));
+  page.on("request", (request) => (queued ||= request.method() === "POST"));
+  await choose(page);
+
+  const row = page.locator(".upload-status li");
+  await expect(row).toContainText("Waiting");
+  state = "running";
+  await expect(row).toContainText("Reading");
+  state = "done";
+  await expect(row).toContainText("4 sections made searchable.");
+  await expect(row).toHaveCount(1);
+});
+
+test("jobs are shown again after a reload, and a refused one says why", async ({ page }) => {
+  await openUpload(page, () => [job(2, "scan.pdf", "failed", "Made-up reason."), job(1, "made-up.pdf", "running")]);
+  await expect(page.locator(".upload-status li")).toHaveText([/scan\.pdfNot savedMade-up reason\./, /made-up\.pdfReading/]);
+});
+
+test("a watched job that is no longer listed was not saved", async ({ page }) => {
+  let listed = true;
+  await openUpload(page, () => (listed ? [job(1, "made-up.pdf", "waiting")] : []));
+  const row = page.locator(".upload-status li");
+  await expect(row).toContainText("Waiting");
+  listed = false;
+  await expect(row).toContainText("Not saved");
+  await expect(row).toContainText("Upload it again.");
+});

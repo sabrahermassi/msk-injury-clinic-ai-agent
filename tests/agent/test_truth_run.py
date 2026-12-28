@@ -181,6 +181,20 @@ def test_load_uploads_each_pdf_and_asks_nothing(account: list[str], monkeypatch:
     assert account == ["database"] and len(uploaded) == 20
 
 
+def test_queue_saves_each_pdf_as_a_job_and_asks_nothing(account: list[str], monkeypatch: pytest.MonkeyPatch,
+                                                        capsys: pytest.CaptureFixture[str]) -> None:
+    queued: list[str] = []
+    monkeypatch.setenv("EMBED_MODEL", "fake")
+
+    def submit(data: bytes, name: str, model: str, user_id: str) -> int:
+        queued.append(name)
+        return len(queued)
+
+    monkeypatch.setattr(truth_run, "submit", submit)
+    truth_run.main(["--email", "name@example.com", "--queue"], ask=lambda *a: pytest.fail("asked"))
+    assert account == ["database"] and len(queued) == 20 and "queued" in capsys.readouterr().out
+
+
 def test_a_run_reports_and_saves_the_misses(
     account: list[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

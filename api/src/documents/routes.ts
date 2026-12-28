@@ -28,7 +28,7 @@ function badUpload(res: ExpressResponse): void {
 
 const startsLikePdf = (bytes: Uint8Array) => PDF_START.every((byte, index) => bytes[index] === byte);
 
-// /api/documents (upload, list), /api/documents/:id (delete), and its /fields and /file.
+// /api/documents (upload, list), /api/documents/jobs, /api/documents/:id (delete), and its /fields and /file.
 export function documentsRoutes(python: DocumentsClient): Router {
   const router = Router();
 
@@ -92,15 +92,24 @@ export function documentsRoutes(python: DocumentsClient): Router {
     }
 
     try {
-      res.json(await python.upload(file.name, bytes));
+      const taken = await python.upload(file.name, bytes);
+      res.status("job_id" in taken ? 202 : 200).json(taken);
     } catch (error) {
       if (error instanceof UploadRefused) {
         refuse(res, error.code, error.refusal);
         return;
       }
-      // Python may still finish and save it, so say that: the same file again then answers "already saved".
-      const tooSlow = "Reading this PDF took too long. It may still finish: check your documents, then try again.";
+      // Python may still finish and queue it, so say that: the same file again then answers with the same job.
+      const tooSlow = "Uploading this PDF took too long. It may still be read: check your documents, then try again.";
       sendFailure(res, error, "The AI service is not available.", tooSlow);
+    }
+  });
+
+  router.get("/api/documents/jobs", async (_req, res) => {
+    try {
+      res.json({ jobs: await python.jobs() });
+    } catch (error) {
+      sendFailure(res, error, NOT_AVAILABLE);
     }
   });
 

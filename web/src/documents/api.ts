@@ -22,6 +22,18 @@ export type SavedDocument = DocumentFields & { id: number; title: string; page_c
 // created: false = already saved; blank_pages: no text, not searchable
 export type UploadResult = { document: SavedDocument; created: boolean; chunks: number; blank_pages: number[] };
 
+// The upload's 202: the file is saved, and a job will read it.
+export type Queued = { job_id: number };
+
+export type Job = {
+  id: number;
+  title: string;
+  state: "uploading" | "waiting" | "running" | "done" | "failed" | "dead";
+  message: string | null; // why it was not saved
+  chunks: number | null;
+  blank_pages: number[];
+};
+
 // `uncertain`: the PDF may still have been saved (a timeout, a 502, a failed connection, an answer that could not be read).
 // Only a coded refusal means "not saved".
 export class UploadFailed extends Error {
@@ -46,8 +58,8 @@ async function uploadFailure(response: Response): Promise<UploadFailed> {
   return new UploadFailed(UPLOAD_FALLBACK, true);
 }
 
-// One PDF. It is read, its fields are extracted and it is saved inside this one request, so it can take up to 2 minutes.
-export async function uploadDocument(file: File): Promise<UploadResult> {
+// One PDF. A new file is queued to be read; a file saved before comes back at once.
+export async function uploadDocument(file: File): Promise<UploadResult | Queued> {
   const form = new FormData();
   form.append("file", file);
   let response: Response;
@@ -62,6 +74,12 @@ export async function uploadDocument(file: File): Promise<UploadResult> {
   } catch {
     throw new UploadFailed("The answer could not be read. The file may have been saved: check your documents.", true);
   }
+}
+
+export async function fetchJobs(): Promise<Job[]> {
+  const response = await callApi("/api/documents/jobs");
+  if (!response.ok) throw await failure(response, "Could not check on your uploads");
+  return (await response.json()).jobs;
 }
 
 export async function fetchDocuments(): Promise<SavedDocument[]> {

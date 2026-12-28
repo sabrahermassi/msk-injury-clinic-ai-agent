@@ -22,7 +22,7 @@ flowchart LR
 - **Other websites may not call.** Both services answer `403` to a request whose Host name is not `localhost` or `127.0.0.1`, or that sends an Origin other than `http://localhost:5173` or `http://127.0.0.1:5173`. The TS API also refuses a write (anything but `GET`, `HEAD` and `OPTIONS`) with no Origin at all; a read without one is served. `ALLOWED_HOSTS` and `ALLOWED_ORIGINS` change the lists (README, "Who may call the app").
 - **Every answer of the TS API** has `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, also a refusal, the answer stream and a PDF. It sends no CORS headers.
 - **Same limits on both hops.** Text limits are written twice, in Zod and in Pydantic, and `api/tests/python-contract.test.ts` checks they match. The TS API rejects first, so Python's errors rarely reach the page.
-- **Every call to Python has a time limit**, except the agent stream (see "Known gaps"). When it runs out, the TS API answers `504` with `{"error": ...}`, and the page shows the text. The limits are in `api/src/config.ts`: 30 s for reads, field fixes and deletes, 90 s for the highlights, 120 s for a PDF upload, 130 s for the Journal's text search, 180 s for saving a note and for Confirm.
+- **Every call to Python has a time limit**, except the agent stream (see "Known gaps"). When it runs out, the TS API answers `504` with `{"error": ...}`, and the page shows the text. The limits are in `api/src/config.ts`: 30 s for reads, field fixes and deletes, 90 s for the highlights, 30 s for a PDF upload, 130 s for the Journal's text search, 180 s for saving a note and for Confirm.
 
 ## The TS API (what the page calls)
 
@@ -42,7 +42,8 @@ flowchart LR
 | `GET /api/journal/timeline` | Pain over time per body part | `GET /journal/timeline` |
 | `GET /api/journal/summary` | The doctor summary: each injury's notes and PDFs, by plain code | `GET /journal/summary` |
 | `POST /api/journal/summary/highlights` | Sentences of one injury by topic, quoted from 3 of its notes by the model, on demand | `POST /journal/summary/highlights` |
-| `POST /api/documents` | Upload a PDF; it is read, and the fields come back or the PDF is refused | `POST /documents` |
+| `POST /api/documents` | Upload a PDF; a worker reads it | `POST /documents` |
+| `GET /api/documents/jobs` | The uploads being read, saved or not saved | `GET /documents/jobs` |
 | `GET /api/documents` | List the saved documents with their fields | `GET /documents` |
 | `PUT /api/documents/:id/fields` | Correct a document's extracted fields | `PUT /documents/{document_id}/fields` |
 | `GET /api/documents/:id/file` | The saved PDF, to open at a cited page | `GET /documents/{document_id}/file` |
@@ -317,8 +318,9 @@ FastAPI answers on `:8000`. The page never calls it directly. FastAPI's own page
 | `GET /journal/timeline` | none | `200`, the list | TS API |
 | `GET /journal/summary` | optional `date_from`, `date_to`; `422` if backwards | `200`, `{injuries: [...]}` | TS API |
 | `POST /journal/summary/highlights` | `{body_part, date_from?, date_to?, skip?}`; `422` if invalid | `200`, `{status, highlights, ...}` | TS API |
-| `POST /documents` | multipart, one PDF in `file` | `200`, `{document, created, chunks, blank_pages}` | TS API |
+| `POST /documents` | multipart, one PDF in `file` | `202`, `{job_id}`; a file saved before: `200`, `{document, created, chunks, blank_pages}` | TS API |
 | `GET /documents` | none | `200`, `{documents: [...]}` | TS API |
+| `GET /documents/jobs` | none | `200`, `{jobs}` |
 | `PUT /documents/{document_id}/fields` | as `/api/documents/:id/fields` | `200`, the document | TS API |
 | `GET /documents/{document_id}/file` | none | `200`, the PDF bytes | TS API |
 | `DELETE /documents/{document_id}` | none | `204`, no body | TS API |
@@ -356,11 +358,18 @@ The document routes are designed here from the [PDF ingestion spec](pdf-ingestio
 ### `POST /api/documents` and `POST /documents`
 
 - **Request:** a multipart upload with one PDF in a field named `file`, and nothing else. The TS API counts the bytes as they arrive (10 MB) and checks the first bytes (`%PDF-`) before passing the file on; Python checks again.
-- **What it does:** everything inside the request, no queue: same-hash check, page count, text check, parse, chunk, extract the fields, embed, save (the steps in the spec's "The upload, step by step"). It can take up to the 2 minutes the system design allows for 50 pages, so the TS API's timeout for this route is longer than for the others (120 seconds, `DOCUMENT_UPLOAD_TIMEOUT_MS` in `api/src/config.ts`), and New entry shows "Reading this PDF… it can take up to 2 minutes" while it waits.
-- **Success:** `200`, `{"document": {...}, "created": true, "chunks": 9, "blank_pages": []}`. `blank_pages` lists the pages (from 1) of a partly scanned file that have no text, so are not searchable, and the page warns about them. A repeat upload (`created: false`) lists them again, found from the file just sent, so the warning is not lost when the first answer never arrived. `document` is the same object the list and the fix return (`id`, `title`, `page_count` and the 8 fields), so the page has one shape to read. `created` is false when the same file was already saved (found by its hash): the saved document comes back, only the text check runs again (for `blank_pages`), and nothing new is added. The exception is a document with no chunks for the current `EMBED_MODEL`: it is read and embedded again, and `created` is still false.
-- **Errors:** each refusal has a status, a `code` and a message, written once in the spec's "Refusals" (`not_pdf` 415, `too_large` 413, `too_many_pages` 422, `no_text` 422, `empty` 422, `unreadable` 422, `bad_upload` 400, `fields_failed` 503, `model_down` 503, `save_failed` 500). Python's body is `{"detail": {"code": "...", "message": "..."}}`, and the TS API passes it on only when it matches that shape. Python never answers `502` here: on the TS API `502` stays "the AI service is not available". No file, or more than one, is `bad_upload` `400` with the message "Upload exactly one PDF file." Python answers it in the same coded body (built). The TS API checks first and answers the same coded body as Python, so the page reads one shape. It also answers `not_pdf`, `too_large` and `empty` itself, with the coded body, before Python sees the file.
-- **Built:** Python's `POST /documents` runs the whole upload and saves the document (`app/ask_notes/ingest_document.py`). The TS API route (`api/src/documents/routes.ts`) reads the multipart body with Node's own `Response.formData()` over a stream that counts the bytes (no new dependency), checks one file in `file`, `%PDF-` and 10 MB, and sends a new form to Python. **Measured** (3 fake PDFs, real models, `injury_eval`): 39 pages 8.2 s, 2 pages 6.3 s, 1 page 3.5 s; the 120 s timeout is about 15 times the longest, because one model call alone may wait 60 s and retry once.
-- **Nothing is half saved:** every refusal leaves the database and `data/docs/` as they were.
+- **What it does:** the cheap checks (empty, not a PDF, over 10 MB) and the same-hash check, then a job in the `jobs` table and the file on disk. No model runs. The worker (`app/ask_notes/worker.py`) reads it: page count, text check, parse, chunk, extract the fields, embed, save (the steps in the spec's "The upload, step by step"). The TS API waits 30 s (`DOCUMENT_UPLOAD_TIMEOUT_MS` in `api/src/config.ts`).
+- **Success:** `202`, `{"job_id": 8}`: the file is saved and waits to be read. A file with an unfinished job answers with that job's id. A file that is already saved and searchable answers `200`, `{"document": {...}, "created": false, "chunks": 9, "blank_pages": []}`: only the text check runs again, so the warning about pages with no text is not lost. `document` is the same object the list and the fix return. A saved document with no chunks for the current `EMBED_MODEL` is queued and read again.
+- **Errors:** each refusal has a status, a `code` and a message, written once in the spec's "Refusals" (`not_pdf` 415, `too_large` 413, `too_many_pages` 422, `no_text` 422, `empty` 422, `unreadable` 422, `bad_upload` 400, `fields_failed` 503, `model_down` 503, `save_failed` 500). Python's body is `{"detail": {"code": "...", "message": "..."}}`, and the TS API passes it on only when it matches that shape. Python never answers `502` here: on the TS API `502` stays "the AI service is not available". No file, or more than one, is `bad_upload` `400` with the message "Upload exactly one PDF file." Python answers it in the same coded body (built). The TS API checks first and answers the same coded body as Python, so the page reads one shape. It also answers `not_pdf`, `too_large` and `empty` itself, with the coded body, before Python sees the file. The request itself answers only the refusals that need no parser or model (`empty`, `not_pdf`, `too_large`, `bad_upload`, `save_failed`, and `unreadable` for a saved file that can no longer be read); the others reach the job.
+- **Built:** `app/ask_notes/jobs.py` queues the upload and `app/ask_notes/ingest_document.py` reads and saves it. The TS API route (`api/src/documents/routes.ts`) reads the multipart body with Node's own `Response.formData()` over a stream that counts the bytes (no new dependency), checks one file in `file`, `%PDF-` and 10 MB, and sends a new form to Python.
+- **Nothing is half saved:** the document, its chunks, the `pdf_saved` audit row and the job's `done` are one transaction. A refused upload leaves no document and no file.
+
+### `GET /api/documents/jobs` and `GET /documents/jobs`
+
+- **Request:** none.
+- **Success:** `200`, `{"jobs": [{"id", "title", "state", "code", "message", "document_id", "chunks", "blank_pages", "tries", "created_at"}]}`, newest first: this user's unfinished jobs, those that ended in the last 24 hours, and `dead` ones for 30 days. `state` is `uploading`, `waiting`, `running`, `done`, `failed` or `dead`. `code` and `message` say why it was not saved: a refusal of the spec, or `file_missing`.
+- **Errors:** `503` when the database can't be reached. `502` on the TS API when Python fails in another way.
+- **The page** asks when New entry is opened, then every 2 seconds while a job is unfinished. A job it was watching that is no longer listed shows "Not saved. Upload it again."
 
 ### `GET /api/documents` and `GET /documents`
 
@@ -428,7 +437,7 @@ One list for the whole app. The page shows the `error` text as it is.
 | `422` | Python | The body fails the Pydantic model. The TS API checks the same rules first. The page never sees a `422`: the TS API turns it into `502` (on the agent stream, into an `error` event). The one exception is a PDF upload: its refusals (`too_many_pages`, `no_text`, `empty`, `unreadable`) are `422` with a `code`, passed through. | A bug in the schemas. The contract test (`api/tests/python-contract.test.ts`) compares the main schema properties, not every validator, so drift can go unseen. |
 | `502` | TS API | Python can't be reached, failed, or answered something the schema does not allow. | Start the AI service, then try again. |
 | `504` | TS API | Python did not answer within the call's time limit: `{"error": "The AI service took too long to answer. Try again. If it happens again, restart the AI service."}`. Saving a note, Confirm and the highlights have their own text, above. | Try again. If it happens again, restart the AI service. |
-| `504` | TS API | A PDF upload took longer than 120 seconds. Python may still finish and save it. `{"error": "Reading this PDF took too long. It may still finish: check your documents, then try again."}` | Check the document list. Uploading the same file again says "already saved". |
+| `504` | TS API | A PDF upload took longer than 30 seconds. Python may still queue it. `{"error": "Uploading this PDF took too long. It may still be read: check your documents, then try again."}` | Check the document list. Uploading the same file again gives the same job, or says "already saved". |
 | `503` | TS API, Python | The database can't be reached (`The journal is unavailable. Is the database running? Try again.`), Ollama is down or too slow, a model is not installed (`The embedding model is not installed. Run: ollama pull nomic-embed-text`, with the real name), a confirmed write failed (nothing saved), or a PDF's file could not be removed (nothing deleted). The TS API passes Python's message on as `{"error": ...}`, on every route above that lists a `502`, and the page shows it. A PDF upload also gives `fields_failed` and `model_down` with a `code`. | Start the database or Ollama, or run the `ollama pull` command, whichever the message names, or press Confirm again. It can't save twice. |
 | `500` | Python | An unexpected bug. The TS API turns it into `502`, except `save_failed` on a PDF upload, which keeps its `500` and its `code`. | Report it, with the `X-Request-ID` if there is one. |
 | `error` event | Agent stream | The run failed after the stream started. | Ask again. |
@@ -475,12 +484,9 @@ The routes of #220 are built: see [`/api/auth/...`](#accounts-apiauth). #235 add
 
 **An invite for an email that has an account** answers `409`: "This email already has an account. Log in, or ask for a reset link." The invite stays unused. Only someone holding a valid invite can learn this, and each try counts against the limit for links (#235).
 
-### PDF jobs (#222, #224)
+### PDF jobs (#224 and later)
 
-- `POST /api/documents`: `202` `{job_id}`. A file saved before still answers `200` as today; one with an unfinished job answers `202` with that job's id. Cheap refusals (`415`, `413`, `422` `empty`) as today; `409` `library_full`; `403` `demo` (uploads are off for demo accounts, #238); `429`.
-- `GET /api/documents/jobs`: `200` `{jobs: [{id, title, state, code, document_id, chunks, blank_pages, hidden_pages, tries, created_at}]}`. `hidden_pages` not empty: the page says "This PDF has hidden text on page N." (#280). This user's unfinished jobs, those of the last 24 hours, and dead ones (30 days).
-- A job the page was watching that is no longer listed (its first upload failed) shows "Not saved. Upload it again."
-- **The page asks every 2 seconds** while a job is unfinished, and again after a reload. It shows Waiting, Waiting to try again, Reading, Saved, or Not saved with the reason.
+The queue and the job list are built (see "Document endpoints"). Still planned: a job tried again after a temporary failure ("Waiting to try again", #224), `hidden_pages` (#280), and on the upload `409` `library_full`, `403` `demo` (#238) and `429` (#235).
 
 ### A changed PDF file (#280)
 

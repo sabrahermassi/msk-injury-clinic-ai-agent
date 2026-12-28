@@ -34,6 +34,16 @@ describe("the Python client for documents", () => {
     expect(new Uint8Array(await file.arrayBuffer())).toEqual(new Uint8Array([37, 80, 68, 70, 45]));
   });
 
+  it("reads a 202 as the job that will read the file", async () => {
+    stub(reply(202, { job_id: 8 }));
+    expect(await documentsClient.upload("a.pdf", new Uint8Array([37]))).toEqual({ job_id: 8 });
+  });
+
+  it("rejects a job in a state it does not know", async () => {
+    stub(reply(200, { jobs: [{ id: 1, title: "a.pdf", state: "lost" }] }));
+    await expect(documentsClient.jobs()).rejects.toThrow();
+  });
+
   it("turns a known coded refusal into UploadRefused", async () => {
     stub(reply(422, { detail: { code: "no_text", message: "No text." } }));
     const error = await documentsClient.upload("a.pdf", new Uint8Array([37])).catch((e: unknown) => e);

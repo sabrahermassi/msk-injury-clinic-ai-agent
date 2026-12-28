@@ -323,7 +323,7 @@ the migration may differ in detail, and its pull request lists each difference.
 | `deleted_users` | Ids of deleted accounts | none | #220, built |
 | `proposals` | Saves waiting for Confirm | `user_id` | #221, built |
 | `audit_log` | Who did what | `user_id`, may be null | #221, built |
-| `jobs` | PDF jobs | `user_id` | #222 |
+| `jobs` | PDF jobs | `user_id` | #222, built |
 | `chunks.generation`, `documents.active_generation` | Generations | through `documents` | #225 |
 | `query_steps` | The steps of a question or job | `user_id` | #229 |
 | `worker_reports` | A worker is alive | none | #234 |
@@ -380,6 +380,8 @@ the writer may run them: `delete_audit_of` (a deleted account's rows; it refuses
 - The owner reads it with `app.core.audit_report`, 50 rows at a time. Its dates and times are in the computer's timezone.
 
 ### Jobs and generations
+
+`jobs` is built (`009_jobs.sql`), with the `refuse_deleted_user` trigger. It has the columns below except `kind`, `next_try_at`, `lease_until`, `token` and `hidden_pages`, which #224, #225, #227 and #280 add; `chunks` and `documents` have no generations yet (#225). `tries` is added to by each take. The index on waiting jobs is `(state, created_at)`. It holds no text from a PDF, only the file's hash and name, and the refusal code. Today `failed` also covers a model that is down (retries come in #224).
 
 ```sql
 CREATE TABLE jobs (

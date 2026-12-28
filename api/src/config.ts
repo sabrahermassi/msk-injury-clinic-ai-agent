@@ -13,13 +13,12 @@ function fromSetting(value: string | undefined, fallback: string[]): string[] {
 export const ALLOWED_HOSTS = fromSetting(process.env.ALLOWED_HOSTS, ["localhost", "127.0.0.1"]);
 export const ALLOWED_ORIGINS = fromSetting(process.env.ALLOWED_ORIGINS, ["http://localhost:5173", "http://127.0.0.1:5173"]);
 
-// The upload does everything in one request. 120 s: system-design.md's 2 minutes for 50 pages, about 15 times a 39-page fake PDF
-// (8.2 s), because one model call alone may wait 60 s and retry once.
-export const DOCUMENT_UPLOAD_TIMEOUT_MS = 120_000;
+// The upload saves the file and a job; no model runs. Like a plain read.
+export const DOCUMENT_UPLOAD_TIMEOUT_MS = 30_000;
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // the same 10 MB as Python's check
 
 // Each batch of summary quotes is one model call, and a second if no quote passed the check.
-// A call reads 3 notes and takes a few seconds. 90 s leaves room for one slow call (up to 60 s), under the upload's 120 s.
+// A call reads 3 notes and takes a few seconds. 90 s leaves room for one slow call (up to 60 s).
 export const HIGHLIGHTS_TIMEOUT_MS = 90_000;
 
 // How long the other calls to Python may take. Without a limit, a stuck Python service leaves the page waiting for minutes.

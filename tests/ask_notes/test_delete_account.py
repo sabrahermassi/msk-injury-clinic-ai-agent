@@ -71,6 +71,9 @@ def fill(user_id: str, hashes: tuple[str, ...]) -> None:
                      " VALUES (%s, %s, 'addNote', 'x', 'running', %s)", (user_id, str(uuid.uuid4()), str(uuid.uuid4())))
         conn.execute("INSERT INTO query_log (request_id, feature, user_id, outcome) VALUES (%s, 'agent', %s, 'answered')",
                      (str(uuid.uuid4()), user_id))
+    with connect(with_vectors=False) as conn:
+        conn.execute("INSERT INTO jobs (user_id, file_hash, original_name, state) VALUES (%s, %s, 'made-up.pdf', 'waiting')",
+                     (user_id, hashes[0]))
     proposals.save(user_id, str(uuid.uuid4()), str(uuid.uuid4()), "addNote", {"text": "made up"}, "made up")
     accounts.make_reset(user_id)
 

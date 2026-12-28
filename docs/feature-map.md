@@ -12,7 +12,7 @@ What the app does, in the user's words, and where each part lives. Every web rou
 | **New entry** | Write a note, then correct the fields that were read from it (injury, body part, cause, pain level, date). The latest notes are below, and you can edit their fields or delete one. | "+ New entry" | `web/src/journal/NewEntryPage.tsx`, `AddNote.tsx` | `POST /api/notes` |
 | **Search your journal** | See your latest entries, or find notes by text, body part, lowest pain level and dates. Without text or a lowest pain level, documents show too. Edit a note's fields or delete it from the list. | "Search your journal" in the sidebar | `web/src/journal/JournalPage.tsx`, `NoteList.tsx` | `POST /api/journal` |
 | **Timeline** | See your pain level over time for one body part, as a chart or a table. | "Your progress", under "How you've been feeling" | `web/src/journal/Timeline.tsx` | `GET /api/journal/timeline` |
-| **PDFs** | Upload medical PDFs, correct the fields that were read, and open or delete a saved PDF. | "New entry", under "Upload a PDF" | `web/src/documents/` | `POST /api/documents` |
+| **PDFs** | Upload medical PDFs and see each one wait, be read, and be saved or not saved; correct the fields that were read, and open or delete a saved PDF. | "New entry", under "Upload a PDF" | `web/src/documents/` | `POST /api/documents` |
 | **Doctor summary** | Choose pain areas and get one sheet by topic, with the source of every line; remove a wrong line, and print it. | "Doctor summary" | `web/src/journal/SummaryPage.tsx` | `GET /api/journal/summary`, `POST /api/journal/summary/highlights` |
 
 - **The agent** is what answers on the Ask page. It is never called an assistant.

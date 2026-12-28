@@ -317,6 +317,7 @@ def save_rows(conn: psycopg.Connection, user: str, text_hash: str) -> None:
     conn.execute("INSERT INTO write_requests (user_id, idempotency_key, tool, args_hash, status) VALUES (%s, gen_random_uuid(), 'addNote', 'x', 'done')", (user,))
     conn.execute("INSERT INTO proposals (user_id, key, conversation_id, tool, args, expires_at)"
                  " VALUES (%s, gen_random_uuid(), gen_random_uuid(), 'addNote', '{}', now())", (user,))
+    conn.execute("INSERT INTO jobs (user_id, file_hash, original_name, state) VALUES (%s, %s, 'x', 'waiting')", (user, text_hash))
     conn.execute("INSERT INTO memory_facts (user_id, fact, content_hash, embedding, embed_model) VALUES (%s, 'SECRET', %s, %s::vector, 'x')",
                  (user, text_hash, str([0.0] * 768)))
 

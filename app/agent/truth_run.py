@@ -1,6 +1,7 @@
 """Are the answers true? Ask questions with known answers, the way the Ask page does, and report every wrong one.
 
-It runs only on an _eval database, as the account you name, over made-up notes and PDFs. --load uploads the PDFs.
+It runs only on an _eval database, as the account you name, over made-up notes and PDFs. --load uploads the PDFs; --queue
+saves them as jobs, which a running worker reads.
 The checks are words the answer must and must not hold: read each failure, and each "unsupported" number, by hand.
 
     uv run --env-file .env.eval python -m app.agent.truth_run --email you@example.com --load
@@ -27,6 +28,7 @@ from app.agent.tools import default_registry
 from app.agent.writes import confirm_write
 from app.ask_notes import answer as ask_notes
 from app.ask_notes.ingest_document import ingest_document, list_documents
+from app.ask_notes.jobs import submit
 from app.core import query_log
 from app.core.accounts import terminal_user
 from app.core.database_guard import require_eval_database
@@ -289,10 +291,19 @@ def load_pdfs(user_id: str, paths: list[Path]) -> None:
         print(f"{path.name}: {'saved' if saved.created else 'already there'}")
 
 
+def queue_pdfs(user_id: str, paths: list[Path]) -> None:
+    """Upload the PDFs as jobs, the way the page does: the worker reads them."""
+    model = require_env("EMBED_MODEL")
+    for path in paths:
+        taken = submit(path.read_bytes(), path.name, model, user_id)
+        print(f"{path.name}: {'queued' if isinstance(taken, int) else 'already there'}")
+
+
 def main(argv: list[str] | None = None, ask: AskFn = ask_agent) -> None:
     parser = argparse.ArgumentParser(description="Ask questions with known answers and report the wrong ones.")
     parser.add_argument("--email", required=True, help="the account on the _eval database that holds the notes and PDFs")
     parser.add_argument("--load", action="store_true", help="upload the PDFs into that account, then stop")
+    parser.add_argument("--queue", action="store_true", help="save the PDFs as jobs for the worker, then stop")
     parser.add_argument("--runs", type=int, default=3, help="how many times each question is asked")
     parser.add_argument("--only", help="one kind of question, for a try-out")
     parser.add_argument("--numbers", type=lambda text: {int(n) for n in text.split(",")},
@@ -304,6 +315,9 @@ def main(argv: list[str] | None = None, ask: AskFn = ask_agent) -> None:
     user_id = terminal_user(args.email, "--email")
     if args.load:
         load_pdfs(user_id, pdfs_for(args.questions))
+        return
+    if args.queue:
+        queue_pdfs(user_id, pdfs_for(args.questions))
         return
     setup = run_record([args.questions])  # before the first question: what the run starts with
     titles = {d.id: d.title for d in list_documents(user_id)}
