@@ -130,8 +130,10 @@ def check_worker_reach(conn: psycopg.Connection, user: str) -> None:
         "SELECT c.relname, p.privilege FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
         " CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) AS p(privilege)"
         " WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'f')"
-        " AND has_table_privilege(%s, c.oid, p.privilege) ORDER BY 1, 2",
-        (user,),
+        # A grant on one column counts too. DELETE can't be granted on a column, and asking about one is an error.
+        " AND CASE p.privilege WHEN 'DELETE' THEN has_table_privilege(%(user)s, c.oid, p.privilege)"
+        "     ELSE has_any_column_privilege(%(user)s, c.oid, p.privilege) END ORDER BY 1, 2",
+        {"user": user},
     ).fetchall()
     extra = [f"{privilege} on {table}" for table, privilege in rows if privilege not in WORKER_RIGHTS.get(table, "")]
     if extra:

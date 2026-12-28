@@ -99,3 +99,4 @@ def eval_database(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost/injury_eval")
     monkeypatch.setenv("READER_DATABASE_URL", "postgresql://r:p@localhost/injury_eval")
     monkeypatch.delenv("ADMIN_DATABASE_URL", raising=False)
+    monkeypatch.delenv("WORKER_DATABASE_URL", raising=False)

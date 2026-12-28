@@ -124,8 +124,11 @@ def check_within_memory(data: bytes) -> PdfText:
     import resource  # not on Windows
 
     used = next(line for line in Path("/proc/self/status").read_text(encoding="utf-8").splitlines() if line.startswith("VmSize:"))
+    cap = int(used.split()[1]) * 1024 + EXTRA_MEMORY_BYTES
     before = resource.getrlimit(resource.RLIMIT_AS)
-    resource.setrlimit(resource.RLIMIT_AS, (int(used.split()[1]) * 1024 + EXTRA_MEMORY_BYTES, before[1]))
+    if before[0] != resource.RLIM_INFINITY and before[0] <= cap:  # already tighter; over a lower hard limit, setrlimit raises
+        return check_pdf(data)
+    resource.setrlimit(resource.RLIMIT_AS, (cap, before[1]))
     try:
         return check_pdf(data)  # over the limit, the parser raises MemoryError, which is `unreadable`
     finally:

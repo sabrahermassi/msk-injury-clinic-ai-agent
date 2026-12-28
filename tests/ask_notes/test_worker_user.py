@@ -95,6 +95,14 @@ def test_a_worker_that_can_read_more_is_refused(worker_url: str) -> None:
         conn.rollback()
 
 
+def test_a_worker_that_can_read_one_column_through_public_is_refused(worker_url: str) -> None:
+    with psycopg.connect(admin_url()) as conn:  # noqa: TID251
+        conn.execute("GRANT SELECT (password_hash) ON users TO PUBLIC")
+        with pytest.raises(ValueError, match="SELECT on users"):
+            check_worker_reach(conn, WORKER)
+        conn.rollback()
+
+
 def test_the_url_is_used_only_when_set(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("WORKER_DATABASE_URL", raising=False)
     before = os.environ["DATABASE_URL"]

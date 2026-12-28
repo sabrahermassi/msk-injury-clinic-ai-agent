@@ -291,3 +291,15 @@ def test_every_page_is_freed_after_it_is_read(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(Page, "close", counted)
     assert len(check_pdf(dense_report(3)).pages) == 3
     assert freed[:3] == [1, 2, 3]
+
+
+@linux_only
+def test_a_tighter_limit_already_there_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    import resource  # not on Windows
+
+    def never(*args: Any) -> None:
+        raise AssertionError("the limit was changed")
+
+    monkeypatch.setattr(resource, "getrlimit", lambda which: (2**20, 2**20))
+    monkeypatch.setattr(resource, "setrlimit", never)
+    assert pdf_check.check_within_memory(read("01-knee-consultation.pdf")).pages
