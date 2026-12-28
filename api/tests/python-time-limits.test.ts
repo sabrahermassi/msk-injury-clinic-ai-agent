@@ -57,7 +57,7 @@ const TOO_SLOW = "The AI service took too long to answer. Try again. If it happe
 const SAVE = "Saving this note took too long. It may still finish. You can try again: the same note is not saved twice.";
 const CONFIRM = "This may still have been saved. Check your journal before you try again.";
 const HIGHLIGHTS = "The highlights could not be made right now. Try again.";
-const UPLOAD = "Reading this PDF took too long. It may still finish: check your documents, then try again.";
+const UPLOAD = "Uploading this PDF took too long. It may still be read: check your documents, then try again.";
 const FIELDS = { doc_date: null, doctor: null, clinic: null, diagnosis: null, medications: null, follow_ups: null, body_part: null, doc_type: null };
 const KEYS = { conversation_id: "11111111-1111-4111-8111-111111111111", key: "22222222-2222-4222-8222-222222222222" };
 
@@ -73,6 +73,7 @@ const CALLS: [string, number, string, () => request.Test][] = [
   ["saving a note", SAVE_TIMEOUT_MS, SAVE, () => fromPage(app).post("/api/notes").send({ text: "knee sore" })],
   ["fixing a note", READ_TIMEOUT_MS, TOO_SLOW, () => fromPage(app).put("/api/notes/5/fields").send({ injury: null, body_part: null, cause: null, severity: null, note_date: null })],
   ["deleting a note", READ_TIMEOUT_MS, TOO_SLOW, () => fromPage(app).delete("/api/notes/5")],
+  ["the upload jobs", READ_TIMEOUT_MS, TOO_SLOW, () => fromPage(app).get("/api/documents/jobs")],
   ["the documents", READ_TIMEOUT_MS, TOO_SLOW, () => fromPage(app).get("/api/documents")],
   ["fixing a document", READ_TIMEOUT_MS, TOO_SLOW, () => fromPage(app).put("/api/documents/3/fields").send(FIELDS)],
   ["a document's file", READ_TIMEOUT_MS, TOO_SLOW, () => fromPage(app).get("/api/documents/3/file")],

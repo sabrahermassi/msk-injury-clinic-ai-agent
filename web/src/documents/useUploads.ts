@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { uploadDocument, UploadFailed, type UploadResult } from "./api";
+import { fetchJobs, uploadDocument, UploadFailed, type Job } from "./api";
 
-export type Status = "waiting" | "reading" | "saved" | "already" | "refused" | "unsure";
-export type Upload = { key: number; name: string; status: Status; message: string };
+// "sending": not yet on the server. "waiting" and "reading": a job the worker has not finished.
+export type Status = "sending" | "waiting" | "reading" | "saved" | "already" | "refused" | "unsure";
+export type Upload = { key: number; name: string; status: Status; message: string; jobId?: number };
+
+const POLL_MS = 2000;
 
 // What to tell the user about a PDF that was read. A page with no text (a scan) is saved but can't be searched.
 function blankPagesNote(pages: number[]): string {
@@ -10,17 +13,27 @@ function blankPagesNote(pages: number[]): string {
   return ` ${pages.length === 1 ? `Page ${pages[0]} has` : `Pages ${pages.join(", ")} have`} no text, so ${pages.length === 1 ? "it is" : "they are"} not searchable.`;
 }
 
-function resultMessage(result: UploadResult): string {
-  const first = result.created ? `${result.chunks} sections made searchable.` : "This file was saved before.";
-  return first + blankPagesNote(result.blank_pages);
+function fromJob(job: Job): Pick<Upload, "status" | "message"> {
+  if (job.state === "uploading" || job.state === "waiting") return { status: "waiting", message: "" };
+  if (job.state === "running") return { status: "reading", message: "" };
+  if (job.state === "done") return { status: "saved", message: `${job.chunks} sections made searchable.` + blankPagesNote(job.blank_pages) };
+  return { status: "refused", message: job.message ?? "Upload it again." };
 }
 
-// Kept above the pages: an upload goes on while another page is shown. `finished` goes up as each batch ends.
-export function useUploads() {
+const unfinished = (upload: Upload) => upload.jobId !== undefined && (upload.status === "waiting" || upload.status === "reading");
+
+// Kept above the pages: an upload goes on while another page is shown. `finished` goes up as each file ends.
+export function useUploads(opened: boolean) {
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [finished, setFinished] = useState(0);
-  const busy = uploads.some((upload) => upload.status === "waiting" || upload.status === "reading");
+  const [listed, setListed] = useState(false); // the jobs from before this page load are shown
+  const [unreachable, setUnreachable] = useState(false);
+  const [poll, setPoll] = useState(0);
+  const busy = uploads.some((upload) => upload.status === "sending");
+  const watched = uploads.filter(unfinished).map((upload) => upload.jobId!);
+  const watching = watched.join(",");
   const nextKey = useRef(0);
+  const savedJobs = useRef(new Set<number>()); // counted in `finished` already
 
   // Leaving the app must stop the waiting files: they would be sent with the next person's session.
   const leftApp = useRef(false);
@@ -31,20 +44,63 @@ export function useUploads() {
     };
   }, []);
 
+  // Asks for the jobs once New entry is opened, then every 2 seconds while one is unfinished.
+  useEffect(() => {
+    if (!opened || (listed && !watching)) return;
+    let current = true;
+    // Only the jobs known before this ask can be missing from its answer.
+    const asked = new Set(watching.split(",").filter(Boolean).map(Number));
+    const timer = setTimeout(
+      () => {
+        fetchJobs()
+          .then((jobs) => {
+            if (!current) return;
+            setUnreachable(false);
+            setListed(true);
+            setUploads((all) => merge(all, jobs, asked, () => nextKey.current++));
+            const saved = jobs.filter((job) => job.state === "done" && !savedJobs.current.has(job.id));
+            for (const job of saved) savedJobs.current.add(job.id);
+            const gone = [...asked].some((id) => !jobs.some((job) => job.id === id)); // it may have been saved
+            if (saved.length > 0 || gone) setFinished((n) => n + 1);
+          })
+          .catch(() => {
+            if (current) setUnreachable(true); // said on the page, and asked again
+          })
+          .finally(() => {
+            if (current) setPoll((n) => n + 1);
+          });
+      },
+      listed || unreachable ? POLL_MS : 0,
+    );
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [opened, listed, unreachable, watching, poll]);
+
   function change(key: number, change: Partial<Upload>) {
     setUploads((all) => all.map((upload) => (upload.key === key ? { ...upload, ...change } : upload)));
   }
 
-  // One file at a time: the AI service reads one PDF with the one local model.
+  // One file at a time: each is up to 10 MB.
   async function uploadAll(files: File[]) {
     const added = files.map((file) => ({ key: nextKey.current++, file }));
-    setUploads((all) => [...added.map(({ key, file }) => ({ key, name: file.name, status: "waiting" as Status, message: "" })), ...all]);
+    setUploads((all) => [...added.map(({ key, file }) => ({ key, name: file.name, status: "sending" as Status, message: "" })), ...all]);
     for (const { key, file } of added) {
       if (leftApp.current) return;
-      change(key, { status: "reading" });
       try {
         const result = await uploadDocument(file);
-        change(key, { status: result.created ? "saved" : "already", message: resultMessage(result) });
+        if ("job_id" in result) {
+          // The same file chosen again is the same job: one row for it.
+          setUploads((all) =>
+            all
+              .filter((upload) => upload.key === key || upload.jobId !== result.job_id)
+              .map((upload) => (upload.key === key ? { ...upload, status: "waiting", jobId: result.job_id } : upload)),
+          );
+          continue;
+        }
+        const first = result.created ? `${result.chunks} sections made searchable.` : "This file was saved before.";
+        change(key, { status: result.created ? "saved" : "already", message: first + blankPagesNote(result.blank_pages) });
       } catch (failure) {
         const unsure = failure instanceof UploadFailed && failure.uncertain;
         change(key, { status: unsure ? "unsure" : "refused", message: failure instanceof UploadFailed ? failure.message : "Uploading failed. Try again in a moment." });
@@ -53,5 +109,19 @@ export function useUploads() {
     }
   }
 
-  return { uploads, busy, finished, uploadAll };
+  return { uploads, busy, finished, unreachable: unreachable && (!listed || watched.length > 0), uploadAll };
+}
+
+// The jobs the server lists, put into the rows. A watched job no longer listed may be saved: a done job is listed for a day.
+function merge(uploads: Upload[], jobs: Job[], asked: Set<number>, newKey: () => number): Upload[] {
+  const byId = new Map(jobs.map((job) => [job.id, job]));
+  const shown = new Set(uploads.map((upload) => upload.jobId));
+  const rows = uploads.map((upload): Upload => {
+    if (upload.jobId === undefined) return upload;
+    const job = byId.get(upload.jobId);
+    if (job) return { ...upload, ...fromJob(job) };
+    return asked.has(upload.jobId) ? { ...upload, status: "unsure", message: "Look in your saved documents before uploading it again." } : upload;
+  });
+  const others = jobs.filter((job) => !shown.has(job.id));
+  return [...rows, ...others.map((job) => ({ key: newKey(), name: job.title, jobId: job.id, ...fromJob(job) }))];
 }

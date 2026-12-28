@@ -1,6 +1,7 @@
 """Project 4.2, Medical PDFs: the document routes.
 
-POST /documents                      the upload: check, read, extract the fields, chunk, embed, save (ingest_document.py)
+POST /documents                      the upload: check, save the file and a job (jobs.py); the worker reads it
+GET  /documents/jobs                 this user's uploads: waiting, being read, saved or not saved
 GET  /documents                      this user's documents with their 8 fields
 PUT  /documents/{id}/fields          correct the 8 fields (all required, null = unknown)
 GET  /documents/{id}/file            the saved PDF, to open at a cited page
@@ -16,7 +17,7 @@ from typing import Annotated, Literal
 import anyio
 import anyio.to_thread
 from fastapi import APIRouter, HTTPException, Path, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, field_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.datastructures import UploadFile
@@ -30,9 +31,9 @@ from app.ask_notes.ingest_document import (
     document_file,
     fix_document_fields,
     get_document,
-    ingest_document,
     list_documents,
 )
+from app.ask_notes.jobs import Job, list_jobs, submit
 from app.ask_notes.pdf_check import MAX_BYTES, MAX_CHILDREN, REFUSALS, PdfRefused
 from app.ask_notes.router import reject_nul
 from app.core.auth_router import CurrentUser
@@ -47,8 +48,8 @@ UPLOAD_BODY_BYTES = MAX_BYTES + 100_000
 UPLOAD_LIMIT = (UPLOAD_BODY_BYTES, {"code": "too_large", "message": REFUSALS["too_large"][1]})
 
 
-# At most MAX_CHILDREN PDFs are read at once; the others wait here, in the event loop. A wait inside the server's shared
-# thread pool would use up its threads (40) and stop other routes, such as the agent's, from starting their own work.
+# At most MAX_CHILDREN uploads run at once, because a saved file is checked in a child process. The others wait here, in the
+# event loop: a wait inside the shared thread pool would use up its 40 threads and stop other routes, such as the agent's.
 PDF_READS = anyio.CapacityLimiter(MAX_CHILDREN)
 
 
@@ -86,6 +87,10 @@ class DocumentList(BaseModel):
     documents: list[Document]
 
 
+class JobList(BaseModel):
+    jobs: list[Job]
+
+
 DocumentId = Annotated[int, Path(ge=1)]
 
 
@@ -112,20 +117,27 @@ async def read_one_file(request: Request) -> tuple[str | None, bytes]:
         await form.close()
 
 
-@router.post("/documents")
-async def upload_document(request: Request, user: CurrentUser) -> UploadResult:
+@router.post("/documents", response_model=UploadResult)
+async def upload_document(request: Request, user: CurrentUser) -> UploadResult | JSONResponse:
+    """200 with the document when this file is already saved; else 202 with the id of the job that will read it."""
     name, data = await read_one_file(request)
     embed_model = require_env("EMBED_MODEL")
     try:
-        # the whole pipeline waits for a child process and for the model: not on the event loop
-        return await anyio.to_thread.run_sync(partial(ingest_document, data, name, embed_model, user.id), limiter=PDF_READS)
+        # it can wait for a child process and for the database: not on the event loop
+        taken = await anyio.to_thread.run_sync(partial(submit, data, name, embed_model, user.id), limiter=PDF_READS)
     except PdfRefused as error:
         raise refusal(error.code) from error
+    return JSONResponse(status_code=202, content={"job_id": taken}) if isinstance(taken, int) else taken
 
 
 @router.get("/documents")
 def list_documents_endpoint(user: CurrentUser) -> DocumentList:
     return DocumentList(documents=list_documents(user.id))
+
+
+@router.get("/documents/jobs")
+def list_jobs_endpoint(user: CurrentUser) -> JobList:
+    return JobList(jobs=list_jobs(user.id))
 
 
 @router.put("/documents/{document_id}/fields")

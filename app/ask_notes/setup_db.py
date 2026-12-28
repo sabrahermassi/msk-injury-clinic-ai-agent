@@ -26,7 +26,7 @@ def setup_db() -> None:
 # The tables the service reads and writes. A new table is added here, then setup_db is run again.
 WRITER_TABLES = ("notes", "chunks", "documents", "query_log", "memory_facts", "write_requests",
                  "users", "sessions", "login_links", "deleted_users",
-                 "proposals")
+                 "proposals", "jobs")
 
 
 def user_of(url_name: str) -> tuple[str, str] | None:
@@ -208,7 +208,7 @@ def check_admin_only_functions(conn: psycopg.Connection) -> None:
 def main() -> None:
     setup_db()
     print("Database ready: tables notes, documents, chunks, query_log, write_requests, memory_facts, "
-          "users, sessions and login_links, view journal.")
+          "users, sessions, login_links and jobs, view journal.")
     if not os.environ.get("ADMIN_DATABASE_URL"):  # noqa: TID251 - may be unset
         print("ADMIN_DATABASE_URL is not set: no writer user, so the service still runs as DATABASE_URL's user, "
               "which can also change the schema. Set it to the admin user and DATABASE_URL to a new writer user.")

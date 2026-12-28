@@ -2,15 +2,16 @@ import type { Status, useUploads } from "./useUploads";
 import "./UploadPage.css";
 
 const LABELS: Record<Status, string> = {
+  sending: "Waiting",
   waiting: "Waiting",
-  reading: "Reading this PDF… it can take up to 2 minutes",
+  reading: "Reading",
   saved: "Saved",
   already: "Already saved",
   refused: "Not saved",
-  unsure: "Check your documents", // the wait ran out: the PDF may still finish saving
+  unsure: "Check your documents", // the result is not known: the PDF may be saved
 };
 
-export default function PdfUpload({ uploads, busy, uploadAll }: ReturnType<typeof useUploads>) {
+export default function PdfUpload({ uploads, busy, unreachable, uploadAll }: ReturnType<typeof useUploads>) {
   return (
     <section className="upload-card">
       <label className={busy ? "file-pick busy" : "file-pick"}>
@@ -26,10 +27,15 @@ export default function PdfUpload({ uploads, busy, uploadAll }: ReturnType<typeo
             if (files.length > 0) void uploadAll(files);
           }}
         />
-        <span className="file-pick-button">{busy ? "Reading…" : "Choose PDFs"}</span>
+        <span className="file-pick-button">{busy ? "Uploading…" : "Choose PDFs"}</span>
         <span className="file-pick-hint">Up to 10 MB and 50 pages each</span>
       </label>
 
+      {unreachable && (
+        <p className="upload-message error" role="alert">
+          Could not check on your uploads. Trying again.
+        </p>
+      )}
       {uploads.length > 0 && (
         <ul className="upload-status" aria-live="polite">
           {uploads.map((upload) => (

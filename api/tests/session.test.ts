@@ -51,6 +51,7 @@ const ROUTES: [string, () => request.Test][] = [
   ["fixing a document", () => fromPage(app).put("/api/documents/3/fields").send(FIELDS)],
   ["a document's file", () => fromPage(app).get("/api/documents/3/file")],
   ["deleting a document", () => fromPage(app).delete("/api/documents/3")],
+  ["the upload jobs", () => fromPage(app).get("/api/documents/jobs")],
   ["an upload", () => fromPage(app).post("/api/documents").attach("file", Buffer.from("%PDF-1.4"), "a.pdf")],
   ["the facts", () => fromPage(app).get("/api/facts")],
   ["deleting a fact", () => fromPage(app).delete("/api/facts/4")],

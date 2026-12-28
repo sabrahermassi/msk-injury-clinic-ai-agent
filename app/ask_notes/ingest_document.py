@@ -3,7 +3,7 @@
 `ingest_document` is the upload, step by step, from docs/redesign/pdf-ingestion-spec.md ("The upload, step by step"): the
 cheap checks, the same-hash check, the text check and layout (in a child process), the chunks, the 8 fields, the vectors, then one
 transaction for the document and its chunks, and the file renamed to its final name after the commit. Running it twice on the same
-file changes nothing. Nothing is half saved: every refusal leaves the database and data/docs/ as they were.
+file changes nothing. The worker (worker.py) runs it for each job. Nothing is half saved: every refusal leaves the database and data/docs/ as they were.
 
 The file's name and text are never logged or put in an error: logs hold ids and counts only. The original file name is stored as
 text (the title) and never used as a path; the path is always built from the hash.
@@ -14,7 +14,7 @@ import logging
 import os
 import secrets
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
@@ -44,6 +44,9 @@ TITLE_MAX = 200  # the stored title (the original file name) is cut here
 NO_TITLE = "document.pdf"
 
 DocType = Literal["report", "letter", "lab_result"]
+
+# Run inside the save's transaction with (conn, document id, chunks, blank pages): if it raises, nothing is saved.
+Finish = Callable[[psycopg.Connection, int, int, list[int]], None]
 
 
 class Document(BaseModel):
@@ -100,6 +103,12 @@ def final_path(sha: str) -> Path:
     return DOCS_DIR / f"{sha}.pdf"
 
 
+def queued_path(conn: psycopg.Connection, sha: str) -> Path:
+    """Where a job's file waits to be read."""
+    # A folder per database: the real and eval databases share DOCS_DIR, and neither can see the other's jobs.
+    return DOCS_DIR / "queue" / conn.info.dbname / f"{sha}.pdf"
+
+
 def stored_path(sha: str) -> str:
     return f"data/docs/{sha}.pdf"  # relative to the project folder, as `documents.file_path` says
 
@@ -126,7 +135,7 @@ def saved_document(sha: str, embed_model: str, user_id: str) -> tuple[Document, 
 
 def write_file(path: Path, data: bytes) -> None:
     """Write `data` to `path` through a private temporary name, then rename: a rename is atomic, so a reader never sees half a file."""
-    DOCS_DIR.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f"{path.stem}.{secrets.token_hex(8)}.tmp")
     try:
         temporary.write_bytes(data)
@@ -148,7 +157,7 @@ def remove_leftover_temporary_files(now: float | None = None) -> None:
     LEFTOVER_AGE_S go, so a second process starting never deletes a temporary file of an upload that is still running."""
     if DOCS_DIR.is_dir():
         cutoff = (time.time() if now is None else now) - LEFTOVER_AGE_S
-        for leftover in DOCS_DIR.glob("*.tmp"):
+        for leftover in [*DOCS_DIR.glob("*.tmp"), *DOCS_DIR.glob("queue/*/*.tmp")]:
             try:
                 old = leftover.stat().st_mtime < cutoff
             except FileNotFoundError:  # another process starting at the same time already removed it
@@ -210,32 +219,52 @@ def read_and_embed(data: bytes, embed_model: str) -> tuple[int, list[int], Docum
 
 
 @logged
-def ingest_document(data: bytes, original_name: str | None, embed_model: str, user_id: str) -> UploadResult:
-    """The upload. Raises PdfRefused (a refusal from the spec's table); returns the document and whether it is new."""
-    check_bytes(data)  # empty, not a PDF, over 10 MB: no parser, no database
-    sha = file_hash(data)
-    path = final_path(sha)
+def saved_again(data: bytes, sha: str, embed_model: str, user_id: str) -> UploadResult | None:
+    """The answer for a file that is already saved and searchable, or None when it still has to be read.
 
+    Only the text check runs: no model, nothing new saved."""
     try:
         already = saved_document(sha, embed_model, user_id)
     except psycopg.Error as error:
         logger.error("document lookup failed: %s", type(error).__name__)
         raise PdfRefused("save_failed") from error
+    if already is None or already[1] == 0:
+        return None
+    document, saved_chunks = already
     try:  # the file is missing after a crash between the commit and the rename
-        complete = already is not None and already[1] > 0 and restore_file(already[0].id, sha, data, user_id)
+        if not restore_file(document.id, sha, data, user_id):
+            return None
     except (psycopg.Error, OSError) as error:
         logger.error("document file not written: %s", type(error).__name__)
         raise PdfRefused("save_failed") from error
-    if already is not None and complete:  # only the text check runs again: no model, nothing new saved
-        document, saved_chunks = already
-        # Blank pages are not saved, so they are found again: the first upload's answer, with its warning, may never have arrived.
-        # If this check fails, the document is still saved, so the answer is the document without the list.
-        try:
-            blank_pages = check_pdf_isolated(data).blank_pages
-        except PdfRefused as error:
-            logger.warning("blank pages of a saved document not checked: %s", error.code)
-            blank_pages = []
-        return UploadResult(document=document, created=False, chunks=saved_chunks, blank_pages=blank_pages)
+    # Blank pages are not saved, so they are found again: the first upload's answer, with its warning, may never have arrived.
+    # If this check fails, the document is still saved, so the answer is the document without the list.
+    try:
+        blank_pages = check_pdf_isolated(data).blank_pages
+    except PdfRefused as error:
+        logger.warning("blank pages of a saved document not checked: %s", error.code)
+        blank_pages = []
+    return UploadResult(document=document, created=False, chunks=saved_chunks, blank_pages=blank_pages)
+
+
+@logged
+def ingest_document(data: bytes, original_name: str | None, embed_model: str, user_id: str,
+                    finish: Finish | None = None) -> UploadResult:
+    """Read and save one PDF. Raises PdfRefused (a refusal from the spec's table); returns the document and whether it is new."""
+    check_bytes(data)  # empty, not a PDF, over 10 MB: no parser, no database
+    sha = file_hash(data)
+    path = final_path(sha)
+
+    again = saved_again(data, sha, embed_model, user_id)
+    if again is not None:
+        if finish is not None:
+            try:
+                with connect() as conn:
+                    finish(conn, again.document.id, again.chunks, again.blank_pages)
+            except psycopg.Error as error:
+                logger.error("job not finished: %s", type(error).__name__)
+                raise PdfRefused("save_failed") from error
+        return again
 
     page_count, blank_pages, fields, chunks = read_and_embed(data, embed_model)
 
@@ -272,10 +301,15 @@ def ingest_document(data: bytes, original_name: str | None, embed_model: str, us
             saved = conn.execute(f"SELECT {COLUMNS} FROM documents d WHERE d.id = %s AND d.user_id = %s", (document_id, user_id)).fetchone()
             assert saved is not None
             document = to_document(saved)
+            if finish is not None:  # last: the save has locked the user by now, the order an account delete takes
+                finish(conn, document_id, len(chunks), blank_pages)
     except (psycopg.Error, OSError) as error:  # before the commit: nothing was saved
         discard(temporary)  # only this upload's own temporary name
         logger.error("document not saved: %s", type(error).__name__)
         raise PdfRefused("save_failed") from error
+    except BaseException:  # `finish` refused: nothing was saved either
+        discard(temporary)
+        raise
     try:
         with still_saved(document_id, sha, user_id) as saved_now:
             if saved_now and (created or not path.exists()):
@@ -322,15 +356,50 @@ def fix_document_fields(document_id: int, fields: DocumentFieldValues, user_id: 
     return to_document(row) if row else None
 
 
+def file_in_use(conn: psycopg.Connection, sha: str) -> bool:
+    """Whether a saved document needs the file with this hash. Ask while holding lock_file."""
+    # Every user on purpose: the file is shared by all documents with this hash. Only whether one exists is read.
+    return conn.execute("SELECT 1 FROM documents WHERE file_hash = %s LIMIT 1", (sha,)).fetchone() is not None
+
+
+def job_needs_file(conn: psycopg.Connection, sha: str) -> bool:
+    """Whether a job still has to read the waiting file with this hash. Ask while holding lock_file."""
+    # Every user on purpose: jobs with this hash share the file. Only whether one exists is read.
+    query = "SELECT 1 FROM jobs WHERE file_hash = %s AND state IN ('uploading', 'waiting', 'running', 'dead') LIMIT 1"
+    return conn.execute(query, (sha,)).fetchone() is not None
+
+
+def release_queued(conn: psycopg.Connection, sha: str) -> None:
+    """Let go of a waiting file that no job needs: it becomes the file of a saved document that lacks one, else it is removed."""
+    lock_file(conn, sha)
+    if job_needs_file(conn, sha):
+        return
+    waiting = queued_path(conn, sha)
+    # A rename that failed, or a process that died, after a save: the waiting copy may be the only one left.
+    if waiting.is_file() and file_in_use(conn, sha) and not final_path(sha).exists():
+        os.replace(waiting, final_path(sha))
+    else:
+        waiting.unlink(missing_ok=True)
+
+
+def remove_unused(sha: str) -> None:
+    """release_queued in its own transaction. A failure leaves the file, and is only logged."""
+    try:
+        with connect(with_vectors=False) as conn:
+            release_queued(conn, sha)
+    except (psycopg.Error, OSError) as error:
+        logger.error("file of a job not removed: %s", type(error).__name__)
+
+
 class FileNotDeleted(Exception):
     """The PDF's file could not be removed, so nothing was deleted."""
 
 
 @logged
 def delete_document(document_id: int, user_id: str) -> bool:
-    """Delete one of this user's documents, its chunks (ON DELETE CASCADE) and its file. False if it isn't theirs.
+    """Delete one of this user's documents, its chunks (ON DELETE CASCADE), its jobs and its file. False if it isn't theirs.
 
-    The file goes before the commit: if it can't be removed, the row comes back (FileNotDeleted), so no PDF stays on disk
+    The files go before the commit: if one can't be removed, the rows come back (FileNotDeleted), so no PDF stays on disk
     without a row. If the commit fails after that, deleting again works, because a missing file is not an error."""
     with connect() as conn:
         audit.lock_user(conn, user_id)
@@ -340,15 +409,15 @@ def delete_document(document_id: int, user_id: str) -> bool:
         forget_card_questions(conn, user_id)
         audit.record(conn, "pdf_deleted", user_id, document_id)
         sha = str(row[0])
+        conn.execute("DELETE FROM jobs WHERE user_id = %s AND file_hash = %s", (user_id, sha))
         lock_file(conn, sha)  # else two users deleting it together would each see the other's row, and both keep the file
-        # Every user on purpose: the file is shared by all documents with this hash. Only whether one exists is read.
-        shared = conn.execute("SELECT 1 FROM documents WHERE file_hash = %s LIMIT 1", (sha,)).fetchone()
-        if shared is None:
-            try:
+        try:
+            release_queued(conn, sha)
+            if not file_in_use(conn, sha):
                 final_path(sha).unlink(missing_ok=True)
-            except OSError as error:
-                logger.error("document %s not deleted, its file could not be removed: %s", document_id, type(error).__name__)
-                raise FileNotDeleted from error
+        except OSError as error:
+            logger.error("document %s not deleted, its file could not be removed: %s", document_id, type(error).__name__)
+            raise FileNotDeleted from error
     logger.info("document %s deleted", document_id)
     return True
 

@@ -216,8 +216,11 @@ To test a server for hosting, with made-up data only: [server test](docs/redesig
 | 2        | `uv run --env-file .env fastapi dev app/api.py` | Python AI, port 8000 |
 | 3        | `cd api && npm run dev`                         | TS API, port 3000    |
 | 4        | `cd web && npm run dev`                         | React, port 5173     |
+| 5        | `uv run --env-file .env python -m app.ask_notes.worker` | The PDF worker |
 
 Open http://localhost:5173.
+
+An uploaded PDF waits until the worker reads it, so without terminal 5 it stays on "Waiting". Run one worker only.
 
 ### Update the database
 

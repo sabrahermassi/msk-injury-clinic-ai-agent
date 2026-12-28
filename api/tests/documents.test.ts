@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { UploadRefused, type DocumentsClient } from "../src/documents/python-client.js";
 import { FieldTooLong } from "../src/python-errors.js";
-import type { Document, DocumentFieldsRequest, RefusalCode } from "../src/documents/schemas.js";
+import type { Document, DocumentFieldsRequest, Job, RefusalCode } from "../src/documents/schemas.js";
 import { MAX_UPLOAD_BYTES } from "../src/config.js";
 import { fromPage } from "./from-page.js";
 
@@ -18,6 +18,18 @@ const DOCUMENT: Document = {
   follow_ups: null,
   body_part: "left knee",
   doc_type: "report",
+};
+const JOB: Job = {
+  id: 8,
+  title: "knee.pdf",
+  state: "waiting",
+  code: null,
+  message: null,
+  document_id: null,
+  chunks: null,
+  blank_pages: [],
+  tries: 0,
+  created_at: "2024-03-12T10:00:00Z",
 };
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n");
 const FIELDS: DocumentFieldsRequest = {
@@ -46,6 +58,9 @@ function fakePython(overrides: Partial<DocumentsClient> = {}): Fake {
     async list() {
       return [DOCUMENT];
     },
+    async jobs() {
+      return [JOB];
+    },
     async fixFields(id, fields) {
       fixed.push([id, fields]);
       return id === 3 ? { ...DOCUMENT, ...fields } : null;
@@ -64,6 +79,13 @@ function fakePython(overrides: Partial<DocumentsClient> = {}): Fake {
 const app = (python: DocumentsClient) => createApp({ documents: python });
 
 describe("POST /api/documents", () => {
+  it("answers 202 with the job's id when the file is queued", async () => {
+    const python = fakePython({ upload: async () => ({ job_id: 8 }) });
+    const response = await fromPage(app(python)).post("/api/documents").attach("file", PDF, "knee.pdf");
+    expect(response.status).toBe(202);
+    expect(response.body).toEqual({ job_id: 8 });
+  });
+
   it("sends one PDF to Python with its name and bytes, and returns Python's answer", async () => {
     const python = fakePython();
     const response = await fromPage(app(python)).post("/api/documents").attach("file", PDF, "knee.pdf");
@@ -186,7 +208,7 @@ describe("a slow upload", () => {
     });
     const response = await fromPage(app(python)).post("/api/documents").attach("file", PDF, "a.pdf");
     expect(response.status).toBe(504);
-    expect(response.body.error).toContain("may still finish");
+    expect(response.body.error).toContain("may still be read");
   });
 });
 
@@ -304,5 +326,23 @@ describe("DELETE /api/documents/:id", () => {
     const python = fakePython({ remove: async (asking) => asked.push(asking) > 0 });
     expect((await fromPage(app(python)).delete(`/api/documents/${id}`)).status).toBe(400);
     expect(asked).toEqual([]);
+  });
+});
+
+describe("GET /api/documents/jobs", () => {
+  it("returns this user's jobs", async () => {
+    const response = await fromPage(app(fakePython())).get("/api/documents/jobs");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ jobs: [JOB] });
+  });
+
+  it("is a 502 when Python can't be read", async () => {
+    const python = fakePython({
+      jobs: async () => {
+        throw new Error("down");
+      },
+    });
+    const response = await fromPage(app(python)).get("/api/documents/jobs");
+    expect(response.status).toBe(502);
   });
 });

@@ -5,9 +5,12 @@ import { errorBody, failed, refuseTooLong } from "../python-errors.js";
 import {
   Document,
   DocumentList,
+  JobList,
   PythonRefusal,
+  Queued,
   UploadResult,
   type DocumentFieldsRequest,
+  type Job,
   type RefusalCode,
 } from "./schemas.js";
 
@@ -25,7 +28,8 @@ type DocumentFile = { bytes: Uint8Array } | { missing: "document" | "file" };
 
 // Project 4.2: the calls to the Python service for documents. An interface, so tests can pass a fake.
 export interface DocumentsClient {
-  upload(name: string, bytes: Uint8Array): Promise<UploadResult>; // throws UploadRefused
+  upload(name: string, bytes: Uint8Array): Promise<UploadResult | Queued>; // throws UploadRefused
+  jobs(): Promise<Job[]>;
   list(): Promise<Document[]>;
   fixFields(id: number, fields: DocumentFieldsRequest): Promise<Document | null>; // null: not this user's document
   file(id: number): Promise<DocumentFile>;
@@ -39,12 +43,18 @@ export const documentsClient: DocumentsClient = {
     const response = await callPython(`/documents`, {
       method: "POST",
       body: form,
-      signal: AbortSignal.timeout(DOCUMENT_UPLOAD_TIMEOUT_MS), // reading 50 pages takes much longer than any other call
+      signal: AbortSignal.timeout(DOCUMENT_UPLOAD_TIMEOUT_MS), // a 10 MB file to pass on and write
     });
+    if (response.status === 202) return Queued.parse(await response.json());
     if (response.ok) return UploadResult.parse(await response.json());
     const refusal = PythonRefusal.safeParse(await errorBody(response.clone()));
     if (refusal.success) throw new UploadRefused(refusal.data.detail.code, refusal.data.detail.message);
     return failed(response, "/documents");
+  },
+  async jobs() {
+    const response = await callPython(`/documents/jobs`, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+    if (!response.ok) return failed(response, "/documents/jobs");
+    return JobList.parse(await response.json()).jobs;
   },
   async list() {
     const response = await callPython(`/documents`, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
