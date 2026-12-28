@@ -6,6 +6,7 @@ first removes the jobs left in the test database.
 
 import logging
 import os
+import sys
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -25,6 +26,7 @@ from app.ask_notes.setup_db import setup_db
 from app.core.db import connect
 from app.core.model_call import ModelUnavailableError
 from tests.ask_notes.test_ingest_document import MODEL, Models, models, pdf  # noqa: F401 - `models` is a fixture
+from tests.ask_notes.test_pdf_check import heavy_pdf
 from tests.conftest import TEST_USER
 
 pytestmark = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
@@ -286,3 +288,13 @@ def test_a_failed_job_never_removes_a_saved_pdf_that_another_database_may_list(m
     upload()
     run_all()
     assert listed()[0]["state"] == "failed" and saved.read_bytes() == pdf()
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the memory limit is Linux only; CI runs it")
+def test_the_worker_goes_on_after_a_pdf_that_needs_too_much_memory(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.ask_notes.pdf_check.check_pdf_isolated.__wrapped__.__defaults__", (60.0,))
+    upload(heavy_pdf(), "heavy.pdf")
+    upload()
+    run_all()
+    assert [(job["title"], job["state"], job["code"]) for job in listed()] == [
+        ("knee.pdf", "done", None), ("heavy.pdf", "failed", "unreadable")]

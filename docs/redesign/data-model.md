@@ -285,6 +285,7 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 | `injury` | `POSTGRES_USER` in `docker-compose.yml`, a superuser | Everything. Owns the tables. | `setup_db` and the benchmark's role setup (`ADMIN_DATABASE_URL`). Also the AI service, until `ADMIN_DATABASE_URL` is set. |
 | `injury_writer` | `DATABASE_URL`, made by `setup_db` when `ADMIN_DATABASE_URL` is set | Log in; `SELECT`, `INSERT`, `UPDATE`, `DELETE` on the tables in `WRITER_TABLES`, `SELECT` and `INSERT` on `audit_log`; use their sequences. Nothing else. | The AI service for every read and write. |
 | `injury_reader` | `READER_DATABASE_URL`, made by `setup_db` | Log in, and `SELECT` on the `journal` view, which shows the user set for the query. Nothing else. | The agent's SQL tool (`askDatabase`). |
+| `injury_worker` | `WORKER_DATABASE_URL`, made by `setup_db` | Log in; `SELECT`, `UPDATE`, `DELETE` on `jobs`; `SELECT`, `INSERT` on `documents` and `chunks`; `INSERT` on `audit_log`; their sequences; the upload lock. | The PDF worker. |
 | `redesign_eval` | Made by `app/redesign/compare.py`, `NOLOGIN` | Reads one temporary copy of one user's rows. | The re-architecture benchmark, for the model's untrusted SQL. |
 
 **`injury_reader` in detail**
@@ -308,6 +309,14 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 - **Opt in.** With `ADMIN_DATABASE_URL` unset, `setup_db` makes no writer and `DATABASE_URL` does both jobs, as before, so the service still runs as the superuser. `setup_db` prints a reminder when it is unset.
 - A new table (for example `documents`) is added to `WRITER_TABLES`; `setup_db` is run again to grant it.
 - **Tested:** `tests/ask_notes/test_writer.py` makes a writer, checks it can insert, update and delete, and that `DROP`, `ALTER`, `CREATE TABLE`, `TRUNCATE`, `CREATE ROLE` and `CREATE TRIGGER` are all refused. The whole Python suite also passes with `DATABASE_URL` set to the writer.
+
+**`injury_worker` in detail** (built in `setup_worker`, `app/ask_notes/setup_db.py`)
+
+- Optional: with `WORKER_DATABASE_URL` unset, the worker uses `DATABASE_URL`.
+- It cannot be the admin, the writer, the reader or a superuser, and it must name the same database.
+- `setup_db` stops if it can reach more than the rights above, also through `PUBLIC` or another role.
+- The `refuse_deleted_user` trigger function is `SECURITY DEFINER` with a fixed `search_path`, so a save by this user is checked without a right on `users`.
+- **Tested:** `tests/ask_notes/test_worker_user.py` has it save a PDF, and be refused everything else.
 
 ## Planned for Project 4.2
 

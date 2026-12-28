@@ -9,8 +9,10 @@ in an error: the message is fixed text.
 import io
 import logging
 import multiprocessing
+import sys
 from dataclasses import dataclass
 from multiprocessing.connection import Connection
+from pathlib import Path
 
 import pdfplumber
 
@@ -36,6 +38,9 @@ CHECK_SECONDS = 5.0
 # 2 is enough for one user on a laptop, and each child can use gigabytes for up to CHECK_SECONDS.
 # documents_router.py enforces it: the wait must come before a thread of the server's shared pool is taken.
 MAX_CHILDREN = 2
+# The largest fake PDF adds 36.7 MB while it is read (measured on Linux, python:3.12-slim): three times that. Linux only,
+# because macOS does not enforce an address space limit.
+EXTRA_MEMORY_BYTES = 110 * 1024 * 1024
 
 # code: (status, message). The same table as "Refusals" in the spec; the model and disk refusals are made by ingest_document.py.
 REFUSALS: dict[str, tuple[int, str]] = {
@@ -108,10 +113,25 @@ def check_pdf(data: bytes) -> PdfText:
     return PdfText(pages=pages, blank_pages=[number for number, text in enumerate(pages, start=1) if not text], layout=layout)
 
 
+def check_within_memory(data: bytes) -> PdfText:
+    """check_pdf with this process's address space capped at what it uses now plus EXTRA_MEMORY_BYTES (Linux only)."""
+    if sys.platform != "linux":
+        return check_pdf(data)
+    import resource  # not on Windows
+
+    used = next(line for line in Path("/proc/self/status").read_text(encoding="utf-8").splitlines() if line.startswith("VmSize:"))
+    before = resource.getrlimit(resource.RLIMIT_AS)
+    resource.setrlimit(resource.RLIMIT_AS, (int(used.split()[1]) * 1024 + EXTRA_MEMORY_BYTES, before[1]))
+    try:
+        return check_pdf(data)  # over the limit, the parser raises MemoryError, which is `unreadable`
+    finally:
+        resource.setrlimit(resource.RLIMIT_AS, before)  # the answer still has to be sent
+
+
 def run_check_in_child(connection: Connection, data: bytes) -> None:
     """The child process: run the check and send back the text, or the refusal's code. Nothing else leaves it."""
     try:
-        connection.send(("text", check_pdf(data)))
+        connection.send(("text", check_within_memory(data)))
     except PdfRefused as error:
         connection.send(("refused", error.code))
     finally:

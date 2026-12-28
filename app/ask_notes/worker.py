@@ -2,10 +2,12 @@
 
     uv run --env-file .env python -m app.ask_notes.worker
 
+It runs as WORKER_DATABASE_URL's user when that is set (setup_db creates it), else as DATABASE_URL's.
 Run one only. When it starts, it puts a job left `running` back to `waiting`.
 """
 
 import logging
+import os
 import time
 from dataclasses import dataclass
 
@@ -121,7 +123,14 @@ def run_next(embed_model: str) -> bool:
     return job is not None
 
 
+def use_own_database_user() -> None:
+    """Every connection this process opens from here on is the worker's user, when one is set."""
+    if url := os.environ.get("WORKER_DATABASE_URL"):  # noqa: TID251 - optional
+        os.environ["DATABASE_URL"] = url  # noqa: TID251 - connect() reads it, and this process does nothing else
+
+
 def main() -> None:
+    use_own_database_user()
     install_log_redaction()
     step_log.setup()
     embed_model = require_env("EMBED_MODEL")
