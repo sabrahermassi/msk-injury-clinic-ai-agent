@@ -362,14 +362,17 @@ def file_in_use(conn: psycopg.Connection, sha: str) -> bool:
     return conn.execute("SELECT 1 FROM documents WHERE file_hash = %s LIMIT 1", (sha,)).fetchone() is not None
 
 
+def job_needs_file(conn: psycopg.Connection, sha: str) -> bool:
+    """Whether a job still has to read the waiting file with this hash. Ask while holding lock_file."""
+    # Every user on purpose: jobs with this hash share the file. Only whether one exists is read.
+    query = "SELECT 1 FROM jobs WHERE file_hash = %s AND state IN ('uploading', 'waiting', 'running', 'dead') LIMIT 1"
+    return conn.execute(query, (sha,)).fetchone() is not None
+
+
 def release_queued(conn: psycopg.Connection, sha: str) -> None:
     """Let go of a waiting file that no job needs: it becomes the file of a saved document that lacks one, else it is removed."""
     lock_file(conn, sha)
-    # Every user on purpose: jobs with this hash share the file. Only whether one exists is read.
-    needed = conn.execute(
-        "SELECT 1 FROM jobs WHERE file_hash = %s AND state IN ('uploading', 'waiting', 'running', 'dead') LIMIT 1", (sha,)
-    ).fetchone()
-    if needed is not None:
+    if job_needs_file(conn, sha):
         return
     waiting = queued_path(conn, sha)
     # A rename that failed, or a process that died, after a save: the waiting copy may be the only one left.

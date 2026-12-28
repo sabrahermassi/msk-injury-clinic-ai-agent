@@ -163,27 +163,64 @@ def test_a_file_that_cannot_be_removed_keeps_every_row_and_every_file(folder: Pa
     assert delete(session).status_code == 204 and not list(folder.iterdir())
 
 
+def waiting_file(sha: str) -> Path:
+    with connect(with_vectors=False) as conn:
+        path = ingest_document.queued_path(conn, sha)
+    ingest_document.write_file(path, b"%PDF-1.4")
+    return path
+
+
 def test_a_waiting_file_that_cannot_be_removed_keeps_every_row_and_every_file(folder: Path,
                                                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two waiting files of one user: the first can be removed, the second can't."""
+    user, session = account()
+    fill(user, (SHARED, OWN))
+    with connect(with_vectors=False) as conn:
+        conn.execute("INSERT INTO jobs (user_id, file_hash, original_name, state) VALUES (%s, %s, 'made-up.pdf', 'waiting')",
+                     (user, OWN))
+    waiting = [waiting_file(SHARED), waiting_file(OWN)]
+    before = rows_of(user)
+    rename = Path.rename
+
+    def refuse_the_second(self: Path, target: Path) -> Path:
+        if self == waiting[1]:
+            raise PermissionError
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", refuse_the_second)
+    answer = delete(session)
+    assert (answer.status_code, answer.json()["detail"]["code"]) == (503, "file_not_deleted")
+    assert rows_of(user) == before and all(path.exists() for path in waiting)
+    assert not list(folder.rglob("*.deleting"))
+    monkeypatch.setattr(Path, "rename", rename)
+    assert delete(session).status_code == 204 and not [path for path in folder.rglob("*") if path.is_file()]
+
+
+def test_a_waiting_copy_left_by_a_finished_job_goes_with_the_account(folder: Path) -> None:
+    """The worker stopped after the save and before it removed the waiting copy."""
     user, session = account()
     fill(user, (OWN,))
     with connect(with_vectors=False) as conn:
-        waiting = ingest_document.queued_path(conn, OWN)
-    ingest_document.write_file(waiting, b"%PDF-1.4")
-    before = rows_of(user)
-    unlink = Path.unlink
+        conn.execute("UPDATE jobs SET state = 'done', finished_at = now(),"
+                     " document_id = (SELECT id FROM documents WHERE user_id = %s) WHERE user_id = %s", (user, user))
+    copy = waiting_file(OWN)
+    assert delete(session).status_code == 204
+    assert not copy.exists() and not list(folder.rglob("*.deleting"))
 
-    def refuse(self: Path, missing_ok: bool = False) -> None:
-        if self == waiting:
-            raise PermissionError
-        unlink(self, missing_ok=missing_ok)
 
-    monkeypatch.setattr(Path, "unlink", refuse)
-    answer = delete(session)
-    assert (answer.status_code, answer.json()["detail"]["code"]) == (503, "file_not_deleted")
-    assert rows_of(user) == before and waiting.exists() and ingest_document.final_path(OWN).exists()
-    monkeypatch.setattr(Path, "unlink", unlink)
-    assert delete(session).status_code == 204 and not waiting.exists()
+@pytest.mark.parametrize("state", ["kept", "deleted"])
+def test_startup_settles_a_waiting_file_left_by_a_delete_that_died(folder: Path, state: str) -> None:
+    user, session = account()
+    fill(user, (OWN,))
+    copy = waiting_file(OWN)
+    if state == "deleted":
+        assert delete(session).status_code == 204
+        ingest_document.write_file(copy, b"%PDF-1.4")
+    aside = copy.rename(copy.with_name(f"{copy.name}.{user}.deleting"))
+    deleting.settle_leftovers()
+    assert not aside.exists() and copy.exists() == (state == "kept")
+    if state == "kept":
+        assert delete(session).status_code == 204  # else its document keeps this hash in use for the tests after it
 
 
 def test_a_password_changed_in_between_deletes_nothing(two: tuple[str, str, str], monkeypatch: pytest.MonkeyPatch) -> None:

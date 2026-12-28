@@ -7,7 +7,9 @@ import psycopg
 from psycopg import sql
 
 from app.ask_notes import ingest_document
-from app.ask_notes.ingest_document import FileNotDeleted, file_in_use, final_path, lock_file, release_queued
+from app.ask_notes.ingest_document import (
+    FileNotDeleted, file_in_use, final_path, job_needs_file, lock_file, queued_path, release_queued,
+)
 from app.core import accounts, audit
 from app.core.db import connect
 
@@ -50,13 +52,10 @@ def delete_account(user_id: str, password: str) -> None:
             for sha in sorted(saved):
                 if not file_in_use(conn, sha):
                     move_aside(final_path(sha), user_id, moved)
-            # Last: a removed waiting file can't be put back, and its job would then ask for the upload again.
-            for sha in sorted(waiting):
-                try:
-                    release_queued(conn, sha)
-                except OSError as error:
-                    logger.error("account not deleted, a file could not be removed: %s", type(error).__name__)
-                    raise FileNotDeleted from error
+            # A saved document's hash too: its job went with the document, and a waiting copy can still be there.
+            for sha in sorted(saved | waiting):
+                if not job_needs_file(conn, sha):
+                    move_aside(queued_path(conn, sha), user_id, moved)
     finally:
         settle(moved)  # after a failure too: a commit can succeed and still report an error
     logger.info("an account was deleted")
@@ -77,6 +76,7 @@ def move_aside(path: Path, user_id: str, moved: list[Path]) -> None:
 
 def settle(moved: list[Path]) -> None:
     """Put each renamed file back if a document or a job still needs it, else remove it: the database says which, not the error.
+    A waiting file goes back to its queue folder, and release_queued decides.
 
     A database that doesn't know the account leaves the file alone: the app or a test started on another database shares
     data/docs/, and finds no document for a real user's file."""
@@ -88,8 +88,10 @@ def settle(moved: list[Path]) -> None:
                 known = "SELECT 1 FROM users WHERE id = %s UNION ALL SELECT 1 FROM deleted_users WHERE id = %s"
                 if conn.execute(known, (user_id, user_id)).fetchone() is None:
                     continue
-                kept = file_in_use(conn, sha)
-                if kept and not final_path(sha).exists():
+                if aside.parent != ingest_document.DOCS_DIR:
+                    aside.replace(aside.with_name(f"{sha}.pdf"))
+                    release_queued(conn, sha)
+                elif file_in_use(conn, sha) and not final_path(sha).exists():
                     aside.replace(final_path(sha))
                 else:
                     aside.unlink(missing_ok=True)
@@ -101,4 +103,5 @@ def settle(moved: list[Path]) -> None:
 
 def settle_leftovers() -> None:
     """At startup: a process that died during an account delete leaves its renamed files."""
-    settle(list(ingest_document.DOCS_DIR.glob("*.deleting")))
+    docs = ingest_document.DOCS_DIR
+    settle([*docs.glob("*.deleting"), *docs.glob("queue/*/*.deleting")])
