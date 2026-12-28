@@ -77,6 +77,9 @@ flowchart LR
   - A sum is such a number. For the agent only, a total, a difference or days between is not refused: a second, small call picks the values, code checks each is in a quoted line, and the agent's `calculator` works it out. The Ask My Notes page still refuses it.
 - **Dates**: each passage starts with its note's date, and the prompt says the newest date wins when notes
   disagree.
+- **Diaries and logs**: a PDF passage with dated entries reaches the model with each entry in its own `<entry date="...">` block
+  (`with_entry_blocks`), so a line is not read under the wrong date. One date line on its own, as in a letter, is left as it is.
+  Numbers: [the fix](../agent/slo-performance.md#fix-each-dated-diary-entry-in-its-own-block).
 - **Documents**: saved medical PDFs are searched with the notes (`documents=True`). Each passage is labelled with its
   title, date, page and section, and a PDF citation opens the file at that page (`/api/documents/:id/file#page=N`).
   The small model often writes a file name or a section title where the passage number belongs. Plain code

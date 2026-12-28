@@ -636,3 +636,35 @@ def test_the_doctor_summary_keeps_the_strict_quote() -> None:
 def test_a_quote_may_not_drop_a_break_that_changes_the_meaning(said: str, passage: str) -> None:
     chunks = [chunk(1, passage)]
     assert find_bad_quotes(place_quotes([quote(1, said)], chunks, fix_wrong_number=True), chunks) != []
+
+
+def log_chunk(text: str, section: str | None) -> RetrievedChunk:
+    return RetrievedChunk(
+        chunk_id=1, document_id=3, position=0, text=text, score=0.9, body_part=None, severity=None,
+        note_date=date(2021, 6, 13), page=1, section_title=section, title="diary.pdf",
+    )
+
+
+def test_each_dated_entry_of_a_log_reaches_the_model_in_its_own_block() -> None:
+    text = "Rest day.\n8 April 2021\nRunning drills.\nSession 14: 9 April 2021\nFirst run of 5 km."
+    sent = build_messages("When?", [log_chunk(text, "7 April 2021")])[1]["content"]
+    assert '<entry date="7 April 2021">\nRest day.\n</entry>' in sent
+    assert '<entry date="8 April 2021">\n8 April 2021\nRunning drills.\n</entry>' in sent
+    assert '<entry date="9 April 2021">\nSession 14: 9 April 2021\nFirst run of 5 km.\n</entry>' in sent
+
+
+def test_a_passage_with_no_dated_entry_is_sent_as_it_is() -> None:
+    text = "Seen on 8 April 2021 for the hip."
+    assert "<entry" not in build_messages("When?", [log_chunk(text, "Findings, 8 April 2021")])[1]["content"].split("Passages:")[1]
+    assert "<entry" not in build_messages("When?", [chunk(1, "8 April 2021\nRan.")])[1]["content"].split("Passages:")[1]
+
+
+def test_a_letter_with_one_date_line_is_not_split_into_entries() -> None:
+    sent = build_messages("When?", [log_chunk("Dear Dr Hale,\n8 April 2021\nThe hip is better.", None)])[1]["content"]
+    assert "<entry" not in sent.split("Passages:")[1]
+
+
+def test_a_quote_copied_with_its_entry_markers_is_still_found() -> None:
+    chunks = [log_chunk("8 April 2021\nRunning drills.\n9 April 2021\nFirst run of 5 km.", None)]
+    said = '<entry date="9 April 2021">\nFirst run of 5 km.\n</entry>'
+    assert find_bad_quotes(place_quotes([quote(1, said)], chunks, fix_wrong_number=True), chunks) == []

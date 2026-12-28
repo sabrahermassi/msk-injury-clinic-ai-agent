@@ -296,6 +296,21 @@ One run each. The `qwen3.5:4b` runs are from 2026-12-28; the `qwen2.5:3b` number
   the clinic). Result file: `eval/truth/results/truth-2026-12-28T13-21-36-872491.json`.
 - The 39 golden questions: 32 passed, as before. Result file: `eval/agent/results/golden-2026-12-28T13-22-18-golden-3cfca726.json`.
 
+### Fix: each dated diary entry in its own block
+
+- The model read a line of a diary under the wrong date. Each dated entry of a PDF passage is now in its own block, and the
+  prompt says a line belongs only to its block.
+- Only some story questions were rerun, 3 runs each, not all 100. Times a question passed:
+
+| Question | Baseline | With the fix |
+| --- | --- | --- |
+| 15, 16 | 0 of 3 | 3 of 3 |
+| 12, 14, 17, 58 | 3 of 3 | 3 of 3 |
+| 11, 51, 97 (still wrong) | 0 of 3 | 0 of 3 |
+
+- Result files: `eval/truth/results/truth-2026-12-28T15-42-16-339936.json` and `truth-2026-12-28T15-44-56-542919.json`.
+- Not run for this change: the other story questions, the 39 golden questions and the PDF golden run.
+
 ### Memory
 
 On the Mac, Ollama holds `qwen3.5:4b` in 12 GB at 16,384 context, `llama-guard3:8b` in 5.3 GB and `nomic-embed-text` in 0.3 GB
