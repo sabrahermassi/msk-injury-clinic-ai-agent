@@ -69,6 +69,7 @@ class Seen(BaseModel):
 
     scopes: list[str] = []
     searched: list[str] = []  # the questions askNotes was given
+    opening_searches: int | None = None  # with a follow-up: how many of them the first question made
     passages: list[str] = []  # what the answering model was given
     replies: list[str] = []  # the model's raw replies
     retries: list[str] = []  # why a check sent a reply back
@@ -223,6 +224,7 @@ def run_question(number: int, run: int, question: Question, user_id: str, titles
             result, shown = asking(question.q)
             if question.then:
                 first, first_shown = result, shown
+                seen.opening_searches = len(seen.searched)
                 result, shown = asking(question.then)
                 result.steps = first.steps + result.steps
                 result.citations, shown = first.citations + result.citations, f"{first_shown}\n{shown}"
