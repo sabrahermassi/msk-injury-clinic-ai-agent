@@ -367,7 +367,7 @@ The document routes are designed here from the [PDF ingestion spec](pdf-ingestio
 ### `GET /api/documents/jobs` and `GET /documents/jobs`
 
 - **Request:** none.
-- **Success:** `200`, `{"jobs": [{"id", "title", "state", "code", "message", "document_id", "chunks", "blank_pages", "tries", "created_at"}]}`, newest first: this user's unfinished jobs, those that ended in the last 24 hours, and `dead` ones for 30 days. `state` is `uploading`, `waiting`, `running`, `done`, `failed` or `dead`. `code` and `message` say why it was not saved: a refusal of the spec, or `file_missing`.
+- **Success:** `200`, `{"jobs": [{"id", "title", "state", "code", "message", "document_id", "chunks", "blank_pages", "tries", "created_at"}]}`, newest first: this user's unfinished jobs, those that ended in the last 24 hours, and `dead` ones for 30 days. `state` is `uploading`, `waiting`, `running`, `done`, `failed` or `dead`. `code` and `message` say why it was not saved: a refusal of the spec, `file_missing` or `model_missing`. Both are empty unless the job is `failed` or `dead`. A `waiting` job with `tries` above 0 is waiting to be tried again.
 - **Errors:** `503` when the database can't be reached. `502` on the TS API when Python fails in another way.
 - **The page** asks when New entry is opened, then every 2 seconds while a job is unfinished. A job it was watching that is no longer listed shows "Not saved. Upload it again."
 
@@ -486,7 +486,7 @@ The routes of #220 are built: see [`/api/auth/...`](#accounts-apiauth). #235 add
 
 ### PDF jobs (#224 and later)
 
-The queue and the job list are built (see "Document endpoints"). Still planned: a job tried again after a temporary failure ("Waiting to try again", #224), `hidden_pages` (#280), and on the upload `409` `library_full`, `403` `demo` (#238) and `429` (#235).
+The queue and the job list are built (see "Document endpoints"). A temporary failure is tried again ("Waiting to try again" on the page). Still planned: `hidden_pages` (#280), and on the upload `409` `library_full`, `403` `demo` (#238) and `429` (#235).
 
 ### A changed PDF file (#280)
 

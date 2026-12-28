@@ -30,6 +30,7 @@ export type Job = {
   title: string;
   state: "uploading" | "waiting" | "running" | "done" | "failed" | "dead";
   message: string | null; // why it was not saved
+  tries: number; // above 0 on a waiting job: it is waiting to try again
   chunks: number | null;
   blank_pages: number[];
 };

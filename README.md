@@ -222,6 +222,14 @@ Open http://localhost:5173.
 
 An uploaded PDF waits until the worker reads it, so without terminal 5 it stays on "Waiting". Run one worker only.
 
+A PDF that fails for a temporary reason (the model or the database is down) is tried 4 times. After that it is a dead job, kept 30 days. Fix the cause, then list the dead jobs and start them again:
+
+```bash
+uv run --env-file .env python -m app.ask_notes.dead_jobs list
+uv run --env-file .env python -m app.ask_notes.dead_jobs start 12
+uv run --env-file .env python -m app.ask_notes.dead_jobs start --code model_down
+```
+
 ### Update the database
 
 After an update that adds a migration (a new file in `app/core/migrations/`), stop the app, make a backup, then run the setup command again. It applies only what is missing.

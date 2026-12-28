@@ -3,8 +3,8 @@ import { answerToday } from "./first-page.ts";
 
 // The API is answered here with made-up data: no Python, no database, no worker.
 type State = "waiting" | "running" | "done" | "failed";
-const job = (id: number, title: string, state: State, message: string | null = null) =>
-  ({ id, title, state, message, chunks: state === "done" ? 4 : null, blank_pages: [] });
+const job = (id: number, title: string, state: State, message: string | null = null, tries = 0) =>
+  ({ id, title, state, message, tries, chunks: state === "done" ? 4 : null, blank_pages: [] });
 
 async function openUpload(page: Page, jobs: () => object[]) {
   await page.route("**/api/**", (route) => route.abort());
@@ -42,6 +42,15 @@ test("an upload shows Waiting, then Reading, then Saved", async ({ page }) => {
 test("jobs are shown again after a reload, and a refused one says why", async ({ page }) => {
   await openUpload(page, () => [job(2, "scan.pdf", "failed", "Made-up reason."), job(1, "made-up.pdf", "running")]);
   await expect(page.locator(".upload-status li")).toHaveText([/scan\.pdfNot savedMade-up reason\./, /made-up\.pdfReading/]);
+});
+
+test("a job waiting to try again says so, and is asked about until it is saved", async ({ page }) => {
+  let state: State = "waiting";
+  await openUpload(page, () => [job(1, "made-up.pdf", state, null, 1)]);
+  const row = page.locator(".upload-status li");
+  await expect(row).toHaveText("made-up.pdfWaiting to try again");
+  state = "done";
+  await expect(row).toContainText("4 sections made searchable.");
 });
 
 test("a watched job that is no longer listed was not saved", async ({ page }) => {
