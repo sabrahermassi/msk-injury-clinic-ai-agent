@@ -280,17 +280,17 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
     return result
 
 
-def event_month(first: str, registry: ToolRegistry, history: list[Any]) -> date | None:
+def event_month(first: str, registry: ToolRegistry, history: list[Any], typed: str) -> date | None:
     """When the first question's event happened, from a checked notes answer. The lookup shows nothing on the page,
     and never runs the agent."""
     when = when_question(first)
-    if not when or not goes_to_notes(when):
+    if not when or not goes_to_notes(when, part=True):
         return None
     with collecting_citations(), reporting_reads(None):  # its quotes and pages are not sources of the answer
-        looked = run_hybrid(when, None, registry, no_agent, history=history, rewritten=True)
+        looked = run_hybrid(when, None, registry, no_agent, history=history, rewritten=True, part=True)
     if not looked.direct or looked.result.steps[0].result.startswith(NOT_ANSWERED):
         return None
-    return written_date(looked.result.answer)
+    return written_date(looked.result.answer, typed)
 
 
 def no_agent(*args: Any, **options: Any) -> AgentResult:
@@ -302,17 +302,17 @@ def answer_parts(parts: list[str], typed: list[str], registry: ToolRegistry, his
     """Each part searched and checked on its own, joined by code. A part with no answer is named in the user's words.
     A second part that points at a time ("the next month") is searched with the date of the first one's event.
     None when a part needs the agent or none is answered: the whole question then runs as usual."""
-    if not all(goes_to_notes(part) for part in parts):
+    if not all(goes_to_notes(part, part=True) for part in parts):
         return None
     answers, memories, steps, cited, answered, model_calls = [], [], [], [], False, 0
     for part, half in zip(parts, typed, strict=True):
         if answered and counts_time(half):
             model_calls += 1
-            if then := event_month(parts[0], registry, history):
+            if then := event_month(parts[0], registry, history, half):
                 part = dated(part, half, then)
         with collecting_citations() as found:
             routed = run_hybrid(part, None, registry, history=history, on_event=emit, stream=llm.chat_with_tools_stream,
-                                rewritten=True)
+                                rewritten=True, part=True)
         emit({"type": "reset"})  # this part's draft: the next one must not be written onto its end
         if not routed.direct:  # askNotes failed and the agent took over: its card or question can't be joined
             return None

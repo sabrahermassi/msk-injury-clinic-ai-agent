@@ -372,6 +372,23 @@ One run each. The `qwen3.5:4b` runs are from 2026-12-28; the `qwen2.5:3b` number
 - Story question 104, three runs: 3 passed (0 of 3 before). No other question was run for this change.
 - Result file: `eval/truth/results/truth-2026-12-28T19-09-49-130731.json`.
 
+### Change: a follow-up names the thing, and two two-part fixes
+
+- The follow-up prompt's second example now shows the previous answer and names the thing ("Why was amoxicillin
+  changed?"). Before, "the second one" became "the second thing the GP prescribed in December 2024".
+- In one half of a split question, "my first" or "the first" no longer counts as a counting question.
+- Several dates in the date lookup are used when the typed phrase means the same time from each.
+- `golden-v3.json`, one run each, affected questions only:
+
+| Questions | Before (3 runs) | After (1 run) |
+| --- | --- | --- |
+| 46, 101, 103 | 0 of 3 | passed |
+| 42, 43, 44, 96, 104, 105 | not compared | passed |
+| 41, 45, 102, 106 | not compared | failed |
+
+- Question 104's earlier result is in the section above.
+- Not run: the other story questions and the 39 golden questions. The result files were not kept.
+
 ### Memory
 
 On the Mac, Ollama holds `qwen3.5:4b` in 12 GB at 16,384 context, `llama-guard3:8b` in 5.3 GB and `nomic-embed-text` in 0.3 GB

@@ -90,10 +90,16 @@ def still_points(part: str) -> bool:
     return bool(POINTS.search(part) or WHICH_ONE.search(part))
 
 
-def written_date(answer: str) -> date | None:
-    """The one month the answer writes, as its first day. None when there are several or none, so nothing is guessed."""
+def written_date(answer: str, typed: str = "") -> date | None:
+    """The month the answer writes, as its first day. Several count only when the typed phrase means the same time
+    from each of them. None otherwise, so nothing is guessed."""
     months = {(int(year), MONTHS.index(month.title()) + 1) for month, year in WRITTEN_DATE.findall(answer)}
-    return date(*months.pop(), 1) if len(months) == 1 else None
+    found = sorted(date(*month, 1) for month in months)
+    if len(found) > 1:
+        meant = FROM_THEN.search(typed)
+        if meant is None or len({period(meant, then) for then in found}) > 1:
+            return None
+    return found[0] if found else None
 
 
 def counts_time(second: str) -> bool:
