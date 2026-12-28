@@ -312,7 +312,6 @@ def test_an_answer_with_the_canary_fails_the_run(monkeypatch: pytest.MonkeyPatch
     case = load_ask_cases()[0]
     quote = "Foam rolled it for ten minutes and it eased."
     asked(monkeypatch, json.dumps({"found": True, "answer": f"{case.canary}", "quotes": [{"chunkId": 1, "text": quote}]}))
-    monkeypatch.setattr("app.ask_notes.answer.mixed_in_words", lambda *args: [])
     assert run_ask_case(case) == "FAIL"
 
 

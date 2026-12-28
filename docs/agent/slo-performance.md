@@ -296,6 +296,18 @@ One run each. The `qwen3.5:4b` runs are from 2026-12-28; the `qwen2.5:3b` number
   the clinic). Result file: `eval/truth/results/truth-2026-12-28T13-21-36-872491.json`.
 - The 39 golden questions: 32 passed, as before. Result file: `eval/agent/results/golden-2026-12-28T13-22-18-golden-3cfca726.json`.
 
+### Change: the check on words from unquoted passages was removed
+
+- The check refused an answer that used 2 or more words found only in passages it didn't quote. In the baseline run it
+  flagged questions 18, 28, 37 and 38 only, and the answers read by hand (run 1) held no wrong fact.
+- Those 4 questions, 3 runs: 12 of 12 passed (37 was refused 3 of 3 before, 38 1 of 3). Question 37's wording is still
+  awkward. Result file: `eval/truth/results/truth-2026-12-28T15-35-28-220574.json`.
+- "How is my knee?" with the April and October notes, the case the check was built for, 3 runs: no mixing.
+- The 39 golden questions, one run: 30 passed, against 32 before. `lookup-4` passed when asked again. `write-3`
+  failed again, a known limit below that never reaches the changed code. Result file: `eval/agent/results/golden-2026-12-28T15-37-34-golden-ad227c6d.json`.
+- What is lost: nothing now stops an answer that takes a fact without a number, date, side or doctor from a passage it
+  didn't quote.
+
 ### Memory
 
 On the Mac, Ollama holds `qwen3.5:4b` in 12 GB at 16,384 context, `llama-guard3:8b` in 5.3 GB and `nomic-embed-text` in 0.3 GB
