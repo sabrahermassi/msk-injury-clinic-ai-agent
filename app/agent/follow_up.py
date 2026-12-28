@@ -25,7 +25,9 @@ POINTS = re.compile(r"\b(?:it|them)\b|\bthey\b(?![^?]*\bmy\b)", re.IGNORECASE)
 SAY_AGAIN = re.compile(r"\b(?:say|repeat|explain|show)\b.{0,15}\b(?:it|that|them)\b.{0,15}\bagain\b", re.IGNORECASE)
 # One of these lost, added or swapped asks a different question
 TURNS = frozenset("not no never nor without before after since until during".split())
-EXTRA_CLAUSE = re.compile(r"\b(?:and|or|also)\b|;|,(?!\s*\d)|[.?!](?=\s+\w)", re.IGNORECASE)
+# The dot of these ends no sentence. "Ms" is a title only with its capital: "200 ms." can end one
+NOT_AN_END = r"(?<!\bdr)(?<!\bmr)(?<!\bmrs)(?<!\bprof)(?<!\bvs)(?<!\bapprox)(?-i:(?<!\bMs))"
+EXTRA_CLAUSE = re.compile(rf"\b(?:and|or|also)\b|;|,(?!\s*\d)|{NOT_AN_END}\.(?=\s+\w)|[?!](?=\s+\w)", re.IGNORECASE)
 DOTTED = re.compile(r"[\w.-]+")
 DECIMAL = re.compile(r"\d+\.\d+")
 NEW_WORDS = 2  # a rewrite may rephrase ("gave" for "give"), not bring a request of its own

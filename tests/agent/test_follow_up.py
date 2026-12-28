@@ -34,6 +34,25 @@ def test_the_second_one_may_be_named(monkeypatch: pytest.MonkeyPatch) -> None:
     assert full_question("Why was the second one stopped?", BEFORE) == "Why was gabapentin stopped?"
 
 
+@pytest.mark.parametrize("title", ["Dr.", "Prof.", "Mr.", "Mrs.", "Ms."])
+def test_the_dot_in_a_title_is_not_a_second_sentence(monkeypatch: pytest.MonkeyPatch, title: str) -> None:
+    before = [{"role": "user", "content": "Who did the epidural injection?"}, {"role": "assistant", "content": f"{title} Rui Ferreira."}]
+    rewrite = f"Where was the epidural injection by {title} Rui Ferreira done?"
+    model_says(monkeypatch, rewrite)
+    assert full_question("Where was it done?", before) == rewrite
+
+
+@pytest.mark.parametrize("text, ends", [
+    ("the scan vs. the X-ray", 0),
+    ("approx. two weeks", 0),
+    ("seen by Ms. Lee", 0),
+    ("it took 200 ms. Then it stopped", 1),
+    ("she lives on Castle St. Then she moved", 1),
+])
+def test_only_a_real_sentence_end_is_a_second_clause(text: str, ends: int) -> None:
+    assert len(follow_up.EXTRA_CLAUSE.findall(text)) == ends
+
+
 @pytest.mark.parametrize("message, recent", [
     ("What did the MRI show?", BEFORE),  # stands alone
     ("Did it work?", []),  # nothing before it
@@ -67,6 +86,7 @@ def test_a_rewrite_that_cannot_be_trusted_is_dropped(monkeypatch: pytest.MonkeyP
     ("Did it work?", "Did the 10.0.0.1 injection work?"),
     ("Did it work?", "Did the evil.рф injection work?"),
     ("Should I stop it?", "Should I stop the injection for my chest pain?"),
+    ("Did it work?", "Did the iliopsoas injection work. Is it booked?"),
     ("Should I stop it?", "What did the notes say about when to stop the iliopsoas injection?"),
 ])
 def test_a_rewrite_that_changes_the_request_is_dropped(monkeypatch: pytest.MonkeyPatch, message: str, rewrite: str) -> None:

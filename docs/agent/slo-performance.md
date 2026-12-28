@@ -288,6 +288,14 @@ One run each. The `qwen3.5:4b` runs are from 2026-12-28; the `qwen2.5:3b` number
 - PDF files: `pdf-golden-20261227-0625.json` and `pdf-golden-20261228-0241.json` in `eval/redesign/results/`.
 - Highlights files: `highlights-20261228-0242.json` and `summary-20261228-0243.json` in `eval/journal/results/`.
 
+### Fix: the dot in a title no longer breaks a follow-up
+
+- A follow-up rewrite naming "Dr. ..." was thrown away, because the dot counted as a second sentence, and the agent
+  asked "Which one do you mean?".
+- Question 45, 3 runs: the follow-up is now answered, but still wrong in 3 of 3 (it names the kind of injection, not
+  the clinic). Result file: `eval/truth/results/truth-2026-12-28T13-21-36-872491.json`.
+- The 39 golden questions: 32 passed, as before. Result file: `eval/agent/results/golden-2026-12-28T13-22-18-golden-3cfca726.json`.
+
 ### Memory
 
 On the Mac, Ollama holds `qwen3.5:4b` in 12 GB at 16,384 context, `llama-guard3:8b` in 5.3 GB and `nomic-embed-text` in 0.3 GB
