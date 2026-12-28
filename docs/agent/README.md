@@ -408,7 +408,7 @@ run on 2026-12-26 (`truth-2026-12-26T22-42-48.json`, not committed because of it
 - Version 2 (`golden-v2.json`) accepts two right answers that v1 failed (questions 5 and 67). The same saved answers score
   **157 of 300** on it. Compare it only with other v2 scores.
 - Version 3 (`golden-v3.json`) adds six questions whose second half depends on when the first happened (101 to 106).
-  It has not been run as a whole set.
+  It is the set of the [current baseline](slo-performance.md#current-baseline).
 
 On 2026-12-27 four routing fixes were run on the questions they touch, 3 times each, not on all 100. "Before" is
 the run above, graded by v1. The words in `UNNAMED_WORDS` come from these questions, so their passing shows the
@@ -429,7 +429,9 @@ check existed), and treating "when did I" as in scope (question 16 then gave a w
 #### Search on its own
 
 How often search brings the passages the truth test needs, with no answering model: 47 questions with an answer, 65 facts
-marked in `eval/truth/passages.json`. A two-fact question with one fact found counts half.
+marked in `eval/truth/passages.json`. A two-fact question with one fact found counts half. The tool, `app.agent.search_run`,
+also reports hit@k, MRR and search time; the story questions' numbers are in the
+[current baseline](slo-performance.md#search-on-the-story-questions).
 
 |             | Questions | Top 1 | Top 3 | Top 5 | Given to the model | Without whole short PDFs |
 | ----------- | --------: | ----: | ----: | ----: | -----------------: | -----------------------: |

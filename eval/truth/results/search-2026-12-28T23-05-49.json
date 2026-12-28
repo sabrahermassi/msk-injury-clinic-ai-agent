@@ -1,0 +1,1270 @@
+{
+  "setup": {
+    "question_files": {
+      "eval/truth/story/golden-v3.json": "a90eba9c9aebbac23394ed9c36f1962cccb1104905ddc4670dc4fd300d38e1cb",
+      "eval/truth/story/passages.json": "986d8abe6f456b5061f267086929851a2657a35e30aae45e769cba38abe0b978"
+    },
+    "git_commit": "789a7f66d21153542d54195fdef79995da09f7f3",
+    "uncommitted_changes": true,
+    "models": {
+      "LLM_MODEL": "qwen3.5:4b",
+      "EMBED_MODEL": "nomic-embed-text",
+      "GUARD_MODEL": "llama-guard3:8b"
+    },
+    "model_digests": {
+      "llama-guard3:8b": "46f211c3d8662823ea4956d1a9e92b2924f84cbd0a0f88b64eaadb59fe58b99d",
+      "nomic-embed-text": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+      "qwen3.5:4b": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13"
+    },
+    "rerankers": {}
+  },
+  "found": [
+    {
+      "number": 1,
+      "question": "What did my March 2019 lumbar MRI show?",
+      "group": "PDFs",
+      "ranked": [
+        2
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 2,
+      "ms": 126
+    },
+    {
+      "number": 2,
+      "question": "What did the X-ray of my pelvis and hips show in 2018?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 7,
+      "ms": 160
+    },
+    {
+      "number": 3,
+      "question": "How much shorter is my left leg?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 6,
+      "ms": 126
+    },
+    {
+      "number": 4,
+      "question": "What was the Cobb angle of the curve in my spine?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 9,
+      "ms": 126
+    },
+    {
+      "number": 5,
+      "question": "At what angle did raising my straight left leg bring on leg pain in November 2026?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 3,
+      "ms": 78
+    },
+    {
+      "number": 6,
+      "question": "When is my next review with the sports doctor?",
+      "group": "PDFs",
+      "ranked": [
+        null
+      ],
+      "given": [
+        false
+      ],
+      "given_without_whole": [
+        false
+      ],
+      "passages": 10,
+      "ms": 117
+    },
+    {
+      "number": 7,
+      "question": "Who reported my MRI scans?",
+      "group": "PDFs",
+      "ranked": [
+        2
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 8,
+      "ms": 122
+    },
+    {
+      "number": 8,
+      "question": "What solution was used for my first prolotherapy?",
+      "group": "PDFs",
+      "ranked": [
+        null
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        false
+      ],
+      "passages": 7,
+      "ms": 139
+    },
+    {
+      "number": 9,
+      "question": "Which medicine was put into my epidural?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 3,
+      "ms": 123
+    },
+    {
+      "number": 10,
+      "question": "How long did the flare-up after my first attempt at sprinting take to settle?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 6,
+      "ms": 122
+    },
+    {
+      "number": 11,
+      "question": "Did the trigger point injection into my left quadratus lumborum help?",
+      "group": "PDFs",
+      "ranked": [
+        1,
+        null
+      ],
+      "given": [
+        true,
+        false
+      ],
+      "given_without_whole": [
+        true,
+        false
+      ],
+      "passages": 5,
+      "ms": 124
+    },
+    {
+      "number": 12,
+      "question": "How long did the lidocaine injection into my gluteus medius help in autumn 2020?",
+      "group": "PDFs",
+      "ranked": [
+        1,
+        1
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 7,
+      "ms": 129
+    },
+    {
+      "number": 13,
+      "question": "What was fitted after my standing X-ray?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 6,
+      "ms": 121
+    },
+    {
+      "number": 14,
+      "question": "How long did the trigger point injection into my left piriformis help in 2023?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 5,
+      "ms": 127
+    },
+    {
+      "number": 15,
+      "question": "When did I first run 5 km without pain?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 5,
+      "ms": 123
+    },
+    {
+      "number": 16,
+      "question": "When did I play my first full football match again?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 5,
+      "ms": 122
+    },
+    {
+      "number": 17,
+      "question": "What happened to my left calf in March 2021?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 5,
+      "ms": 146
+    },
+    {
+      "number": 18,
+      "question": "How strong was my left hip abduction compared with the right in March 2026?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 2,
+      "ms": 69
+    },
+    {
+      "number": 19,
+      "question": "What was my left hip internal rotation at the reassessment?",
+      "group": "PDFs",
+      "ranked": [
+        2
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 6,
+      "ms": 122
+    },
+    {
+      "number": 20,
+      "question": "How far do I need to hop before hopping is added to my exercises?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 3,
+      "ms": 123
+    },
+    {
+      "number": 21,
+      "question": "What exercises were added in March 2026?",
+      "group": "PDFs",
+      "ranked": [
+        2,
+        2
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 2,
+      "ms": 69
+    },
+    {
+      "number": 22,
+      "question": "How many single leg bridges could I do at the start of my first physiotherapy course?",
+      "group": "PDFs",
+      "ranked": [
+        2
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 6,
+      "ms": 142
+    },
+    {
+      "number": 23,
+      "question": "How long did the flare-up from moving house take to settle?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 6,
+      "ms": 120
+    },
+    {
+      "number": 24,
+      "question": "When did I take amitriptyline from?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 3,
+      "ms": 116
+    },
+    {
+      "number": 25,
+      "question": "How did my sitting tolerance change during the third course of physiotherapy?",
+      "group": "PDFs",
+      "ranked": [
+        null
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        false
+      ],
+      "passages": 6,
+      "ms": 128
+    },
+    {
+      "number": 26,
+      "question": "Which cortisone injections have I had?",
+      "group": "PDFs",
+      "ranked": [
+        3,
+        5,
+        5,
+        5,
+        2,
+        5
+      ],
+      "given": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "passages": 7,
+      "ms": 123
+    },
+    {
+      "number": 27,
+      "question": "How many courses of prolotherapy have I had?",
+      "group": "PDFs",
+      "ranked": [
+        2,
+        2,
+        3
+      ],
+      "given": [
+        true,
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true,
+        true
+      ],
+      "passages": 5,
+      "ms": 123
+    },
+    {
+      "number": 28,
+      "question": "How has my L5/S1 disc changed over time?",
+      "group": "PDFs",
+      "ranked": [
+        1,
+        1,
+        1
+      ],
+      "given": [
+        true,
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true,
+        true
+      ],
+      "passages": 10,
+      "ms": 127
+    },
+    {
+      "number": 29,
+      "question": "Which doctors have given me injections?",
+      "group": "PDFs",
+      "ranked": [
+        1,
+        null
+      ],
+      "given": [
+        true,
+        false
+      ],
+      "given_without_whole": [
+        true,
+        false
+      ],
+      "passages": 9,
+      "ms": 137
+    },
+    {
+      "number": 30,
+      "question": "How did my longest run change from the end of my first physiotherapy course to the end of the second?",
+      "group": "PDFs",
+      "ranked": [
+        3,
+        null
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        false
+      ],
+      "passages": 6,
+      "ms": 117
+    },
+    {
+      "number": 31,
+      "question": "What did the nerve study show, and what did the epidural a few months later do?",
+      "group": "PDFs",
+      "ranked": [
+        1,
+        1
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 5,
+      "ms": 120
+    },
+    {
+      "number": 32,
+      "question": "How many physiotherapy sessions have I had across all three courses?",
+      "group": "PDFs",
+      "ranked": [
+        5,
+        4,
+        2
+      ],
+      "given": [
+        true,
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true,
+        true
+      ],
+      "passages": 8,
+      "ms": 121
+    },
+    {
+      "number": 33,
+      "question": "Which of my MRI scans came first, the one of my back or the one of my pelvis?",
+      "group": "PDFs",
+      "ranked": [
+        2,
+        2
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 11,
+      "ms": 123
+    },
+    {
+      "number": 34,
+      "question": "Which cortisone injection did I have between the two 2019 injections and my first prolotherapy?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 7,
+      "ms": 149
+    },
+    {
+      "number": 35,
+      "question": "How many sessions did my first course of prolotherapy have?",
+      "group": "PDFs",
+      "ranked": [
+        null
+      ],
+      "given": [
+        false
+      ],
+      "given_without_whole": [
+        false
+      ],
+      "passages": 6,
+      "ms": 128
+    },
+    {
+      "number": 36,
+      "question": "What nerve pain medicine am I on now?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 8,
+      "ms": 121
+    },
+    {
+      "number": 37,
+      "question": "Is my L5/S1 disc still pushing on the left nerve root?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 10,
+      "ms": 132
+    },
+    {
+      "number": 38,
+      "question": "Is there still fluid in my left trochanteric bursa?",
+      "group": "PDFs",
+      "ranked": [
+        2
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 9,
+      "ms": 135
+    },
+    {
+      "number": 39,
+      "question": "How long could I sit at the end of 2025?",
+      "group": "PDFs",
+      "ranked": [
+        2
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 7,
+      "ms": 134
+    },
+    {
+      "number": 40,
+      "question": "How bad does my leg pain get now when I sit, and after how long?",
+      "group": "PDFs",
+      "ranked": [
+        null
+      ],
+      "given": [
+        false
+      ],
+      "given_without_whole": [
+        false
+      ],
+      "passages": 8,
+      "ms": 139
+    },
+    {
+      "number": 41,
+      "question": "When was my second trochanteric injection? And how long did it help?",
+      "group": "PDFs",
+      "ranked": [
+        4,
+        4
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 7,
+      "ms": 159
+    },
+    {
+      "number": 42,
+      "question": "What did the January 2025 scan show at L4/L5? And was it touching a nerve?",
+      "group": "PDFs",
+      "ranked": [
+        1,
+        1
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 4,
+      "ms": 96
+    },
+    {
+      "number": 43,
+      "question": "When did I have the iliopsoas injection? Did it work?",
+      "group": "PDFs",
+      "ranked": [
+        4,
+        4
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 8,
+      "ms": 148
+    },
+    {
+      "number": 44,
+      "question": "What was injected into my left ischial bursa? How long did it help?",
+      "group": "PDFs",
+      "ranked": [
+        3,
+        1
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 6,
+      "ms": 121
+    },
+    {
+      "number": 45,
+      "question": "Who did my epidural injection? Where was it done?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 4,
+      "ms": 136
+    },
+    {
+      "number": 46,
+      "question": "What did the GP prescribe in December 2024? Why was the second one stopped?",
+      "group": "PDFs",
+      "ranked": [
+        1,
+        null
+      ],
+      "given": [
+        true,
+        false
+      ],
+      "given_without_whole": [
+        true,
+        false
+      ],
+      "passages": 1,
+      "ms": 74
+    },
+    {
+      "number": 47,
+      "question": "What is causing the pain around my iliolumbar ligament?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 8,
+      "ms": 174
+    },
+    {
+      "number": 48,
+      "question": "What did the scans of my backside tendons show?",
+      "group": "PDFs",
+      "ranked": [
+        2
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 6,
+      "ms": 191
+    },
+    {
+      "number": 49,
+      "question": "Has there ever been inflammation in my sacroiliac joints?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 8,
+      "ms": 126
+    },
+    {
+      "number": 50,
+      "question": "wat did the 2019 mri say bout my hips",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 6,
+      "ms": 123
+    },
+    {
+      "number": 51,
+      "question": "that needle in my butt bone, did it do anything",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 2,
+      "ms": 123
+    },
+    {
+      "number": 52,
+      "question": "prolotherapy 2023, worth it or not??",
+      "group": "PDFs",
+      "ranked": [
+        1,
+        1
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 5,
+      "ms": 127
+    },
+    {
+      "number": 53,
+      "question": "Did any scan ever show a torn tendon or labrum?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 9,
+      "ms": 122
+    },
+    {
+      "number": 54,
+      "question": "When did my pain come back, both times?",
+      "group": "PDFs",
+      "ranked": [
+        3,
+        3
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 7,
+      "ms": 120
+    },
+    {
+      "number": 55,
+      "question": "What did the GP tell me to do in October 2018?",
+      "group": "PDFs",
+      "ranked": [
+        3
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 4,
+      "ms": 69
+    },
+    {
+      "number": 56,
+      "question": "What caused the relapse in September 2022?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 2,
+      "ms": 77
+    },
+    {
+      "number": 57,
+      "question": "What injections did I have in 2019?",
+      "group": "PDFs",
+      "ranked": [
+        1,
+        1
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 7,
+      "ms": 147
+    },
+    {
+      "number": 58,
+      "question": "What happened to my back in 2021?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 5,
+      "ms": 115
+    },
+    {
+      "number": 59,
+      "question": "Which treatment helped me the most in 2020?",
+      "group": "PDFs",
+      "ranked": [
+        null
+      ],
+      "given": [
+        false
+      ],
+      "given_without_whole": [
+        false
+      ],
+      "passages": 5,
+      "ms": 138
+    },
+    {
+      "number": 91,
+      "question": "What did the April 2026 referral letter say?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 1,
+      "ms": 70
+    },
+    {
+      "number": 93,
+      "question": "How many more kilograms can my right leg push out to the side than my left?",
+      "group": "PDFs",
+      "ranked": [
+        2
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 6,
+      "ms": 146
+    },
+    {
+      "number": 94,
+      "question": "How many MRI scans of my lower back have I had?",
+      "group": "PDFs",
+      "ranked": [
+        3,
+        1,
+        2
+      ],
+      "given": [
+        true,
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true,
+        true
+      ],
+      "passages": 10,
+      "ms": 131
+    },
+    {
+      "number": 95,
+      "question": "How many days were there between my two cortisone injections in 2019?",
+      "group": "PDFs",
+      "ranked": [
+        1,
+        1
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 6,
+      "ms": 152
+    },
+    {
+      "number": 96,
+      "question": "What did my GP prescribe after my second relapse, and what did the MRI the next month show?",
+      "group": "PDFs",
+      "ranked": [
+        1,
+        5
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 8,
+      "ms": 162
+    },
+    {
+      "number": 97,
+      "question": "How long did the epidural help my leg, and how much did the prolotherapy the year after help my back?",
+      "group": "PDFs",
+      "ranked": [
+        1,
+        1
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 5,
+      "ms": 134
+    },
+    {
+      "number": 101,
+      "question": "What did the sports doctor prescribe at my first relapse, and what did the MRI the next month show?",
+      "group": "PDFs",
+      "ranked": [
+        null,
+        null
+      ],
+      "given": [
+        true,
+        false
+      ],
+      "given_without_whole": [
+        false,
+        false
+      ],
+      "passages": 9,
+      "ms": 129
+    },
+    {
+      "number": 102,
+      "question": "What medicine was in my third trochanteric injection, and what did the X-ray two months later show?",
+      "group": "PDFs",
+      "ranked": [
+        4,
+        1
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 8,
+      "ms": 142
+    },
+    {
+      "number": 103,
+      "question": "When was my second trochanteric injection, and what did the injection the following February do?",
+      "group": "PDFs",
+      "ranked": [
+        4,
+        4
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 7,
+      "ms": 124
+    },
+    {
+      "number": 104,
+      "question": "Who gave me the epidural injection, and what set off my flare-up two months later?",
+      "group": "PDFs",
+      "ranked": [
+        3,
+        null
+      ],
+      "given": [
+        true,
+        false
+      ],
+      "given_without_whole": [
+        true,
+        false
+      ],
+      "passages": 7,
+      "ms": 122
+    },
+    {
+      "number": 105,
+      "question": "When did I have the nerve conduction study, and what injection did I have three months later?",
+      "group": "PDFs",
+      "ranked": [
+        1,
+        1
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 6,
+      "ms": 138
+    },
+    {
+      "number": 106,
+      "question": "What did my first X-ray show, and how many sessions did the physiotherapy course I started the next month have?",
+      "group": "PDFs",
+      "ranked": [
+        null,
+        2
+      ],
+      "given": [
+        false,
+        true
+      ],
+      "given_without_whole": [
+        false,
+        true
+      ],
+      "passages": 6,
+      "ms": 127
+    }
+  ]
+}
