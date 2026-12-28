@@ -64,18 +64,18 @@ measured separately.
 | Multi-step agent questions, p95 | under 15 s |
 
 - **TTFT is judged on every answer.** An answer that arrives whole has no first word before its end, so its TTFT is its total time (`streamed: false`). The streamed-only number is shown beside it as a diagnostic, because it covers few answers.
-- **Not lowered to fit.** The baseline fails this target (about 5.2 s). The fix is to stream more answers (a step 8 experiment), not a looser target.
+- **Not lowered to fit.** The first baseline failed this target (about 5.2 s); on the current one, first-word p95 is 7.3 s. The fix is to stream more answers (a step 8 experiment), not a looser target.
 
 Also recorded, with no target: retrieval and generation time, only for the questions where the log has them (answers that use `askNotes`). Time per model call or per tool is not recorded.
 
 ## Cost targets
 
-| Metric | Target | Baseline | Reason |
+| Metric | Target | First baseline | Reason |
 | --- | --- | --- | --- |
 | Tokens per question (input + output, average) | at most 2,000 | 1,715 (1,653 in, 62 out) | About 15% room. A change that adds a retry or a longer prompt to every question breaks it. |
 | Model calls per question (average) | at most 1.0 | 0.79 | The hybrid router answers some questions with no model call. One call per question is the budget; a change that adds a call to every question breaks it. |
 
-- **Cost per successful task:** tokens divided by correct answers. Reported, with no target. Baseline: 3,430 tokens. It falls as more answers are right, so a fixed number would only repeat the success target.
+- **Cost per successful task:** tokens divided by correct answers. Reported, with no target. First baseline: 3,430 tokens. It falls as more answers are right, so a fixed number would only repeat the success target.
 - **A dollar estimate:** what 1,000 questions would cost on one hosted model, worked out from the token counts and that model's current price list (`--price-in` and `--price-out` in the report script). Not worked out yet. The app itself costs $0.
 
 ## How each metric is measured
@@ -263,6 +263,9 @@ One run, automatic scores only: nobody has graded the answers by hand.
 | Asked before saving | 4/5 |
 | Total time p50, simple and multi-step | 3.5 s, 7.4 s |
 | Total time p95, simple and multi-step | 8.1 s, 9.3 s |
+| First word p95, all 39 | 7.3 s |
+| Tokens per question, average | 3,747 |
+| Model calls per question, average | 1.23 |
 
 - Total time over all 39: p50 3.2 s, p95 8.1 s, p99 9.3 s. With 39 questions, p99 is the slowest one.
 - Failed: lookup-4, lookup-5, multi-1, multi-3, multi-4, multi-5, db-1, db-2 and write-3.
