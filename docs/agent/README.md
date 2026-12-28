@@ -72,14 +72,16 @@ flowchart TB
   list, which is note text). A statement about yourself is not rewritten. Code keeps your own words if the rewrite drops
   one of their main words, changes a "not", "before" or "after", adds a second request, a web address, more than two new
   words or a number that is in neither your message nor the last exchange, changes whether it asks for advice, or asks to
-  save. This is a word check: it narrows what a rewrite can change, it does not prove the meaning is the same. When a short question still names nothing, the agent asks "Which one do you mean?". The terminal chat does not do this.
+  save. The rewrite names what "the second one" means and may drop the earlier question's date, so with two
+  treatments of the same name it could find the wrong one. This is a word check: it narrows what a rewrite can change, it does not prove the meaning is the same. When a short question still names nothing, the agent asks "Which one do you mean?". The terminal chat does not do this.
 - **Two questions in one** (only with `AGENT_ROUTER=hybrid`): when "and" is followed by a question word ("What did X say,
   and what did Y show?"), the model writes each part as a full question and each is searched and checked on its own. Code
   joins the two answers and names a part it found nothing for. A "later" may be rewritten as "after" the first thing. When
   the second part counts from the first ("the next month", "two months later"), one more checked search asks when the first
   event happened, and code writes the month or year into the rewritten second part. An "after" that names its own event ("two months after
-  surgery") is left alone. With no single clear date, the second part is
-  searched as typed. A document's own date is never used: a summary is written years after what it describes. The
+  surgery") is left alone. Several dates are used
+  only when they all lead to the same time ("the following February" after September and November 2019); otherwise, or
+  with no date, the second part is searched as typed. A document's own date is never used: a summary is written years after what it describes. The
   whole question runs as usual if a rewrite drops a word or adds a number or a link, moves a date to the other part or
   leaves an "it" in one, if a part needs the agent (a count, a sum, a write), if askNotes fails, or if neither part is
   answered. Lists and comparisons ("difference", "between") are not split.
@@ -174,6 +176,7 @@ flowchart TB
   or a follow-up ("is it…", "what about…") goes to the agent. Only the agent can propose a write, use the
   calculator, write SQL, combine tools or use the conversation. A follow-up already rewritten as a full question, or one
   half of a split question, goes to askNotes instead, unless another rule or a word such as "notes" or "severity" sends it elsewhere.
+  In one half of a split question, "my first" or "the first" is not counting, unless it also says "entry" or "log".
 - **Then embeddings**: body parts are replaced by "body part" in the question and the examples, so the
   router compares what is asked, not the topic. The question is compared by cosine with labelled example
   questions per route. A direct route needs a searchNotes or askNotes example as the best match, a score

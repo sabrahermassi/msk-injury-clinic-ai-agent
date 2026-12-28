@@ -149,3 +149,11 @@ def test_nothing_is_guessed_from_two_months_or_none() -> None:
 def test_only_a_when_question_is_looked_up(monkeypatch: pytest.MonkeyPatch, reply: str, asked: str) -> None:
     monkeypatch.setattr("app.agent.split.chat", lambda *args, **options: reply)
     assert when_question("How long did the epidural help?") == asked
+
+
+@pytest.mark.parametrize("answer,expected", [
+    ("24 September 2019, reviewed on 12 November 2019.", date(2019, 9, 1)),
+    ("24 September 2019, then 12 March 2020.", None),
+])
+def test_several_months_count_only_when_the_typed_time_is_the_same_from_each(answer: str, expected: date | None) -> None:
+    assert written_date(answer, "what did the injection the following February do?") == expected

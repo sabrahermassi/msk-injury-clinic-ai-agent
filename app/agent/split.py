@@ -51,7 +51,9 @@ Reply with JSON only, with the keys "first" and "second", as in the example."""
 
 WHEN_SYSTEM = """You get one question about an event. Write the question that asks when that event happened.
 Name the event in the words of the message. Do not answer. Do not add facts.
+The answer must start with "When", also when the question asks who, what or where.
 Example: "How long did the second ankle brace help?" gives {"question": "When was the second ankle brace?"}
+Example: "Who put the cast on my wrist?" gives {"question": "When was the cast put on my wrist?"}
 Reply with JSON only, with the key "question"."""
 
 
@@ -88,10 +90,16 @@ def still_points(part: str) -> bool:
     return bool(POINTS.search(part) or WHICH_ONE.search(part))
 
 
-def written_date(answer: str) -> date | None:
-    """The one month the answer writes, as its first day. None when there are several or none, so nothing is guessed."""
+def written_date(answer: str, typed: str = "") -> date | None:
+    """The month the answer writes, as its first day. Several count only when the typed phrase means the same time
+    from each of them. None otherwise, so nothing is guessed."""
     months = {(int(year), MONTHS.index(month.title()) + 1) for month, year in WRITTEN_DATE.findall(answer)}
-    return date(*months.pop(), 1) if len(months) == 1 else None
+    found = sorted(date(*month, 1) for month in months)
+    if len(found) > 1:
+        meant = FROM_THEN.search(typed)
+        if meant is None or len({period(meant, then) for then in found}) > 1:
+            return None
+    return found[0] if found else None
 
 
 def counts_time(second: str) -> bool:

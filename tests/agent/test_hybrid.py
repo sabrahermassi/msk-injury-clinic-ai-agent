@@ -445,3 +445,14 @@ def test_a_rewritten_follow_up_about_typed_notes_is_left_to_the_router() -> None
     question = "What was the severity of the wrist note?"
     routed = run_hybrid(question, router_for({question: 5}), registry([]), fake_agent([]), rewritten=True)
     assert routed.decision.reason != "rewritten follow-up"
+
+
+@pytest.mark.parametrize("question,alone,as_part", [
+    ("What did my first X-ray show?", False, True),
+    ("What was prescribed at the first relapse?", False, True),
+    ("When did I first see the physio?", False, False),
+    ("How many sessions did my first course have?", False, False),
+    ("When did I log my first knee entry?", False, False),
+])
+def test_first_naming_an_event_counts_nothing_in_a_two_part_question(question: str, alone: bool, as_part: bool) -> None:
+    assert (hybrid.goes_to_notes(question), hybrid.goes_to_notes(question, part=True)) == (alone, as_part)
