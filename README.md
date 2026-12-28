@@ -115,7 +115,7 @@ Hit rate@5 and MRR: 80 golden questions over 20 test notes, top 5. Faithfulness 
 ```bash
 uv run --env-file .env.eval python -m app.rag_evals.compare --modes bm25 vector hybrid weighted-0.7+minilm --save final
 ollama pull qwen2.5:3b                                                  # the judge behind the results above
-uv run --env-file .env.eval python -m app.rag_evals.judge --mode hybrid --judge-model qwen2.5:3b --limit 20   # once per mode
+LLM_MODEL=qwen2.5:3b uv run --env-file .env.eval python -m app.rag_evals.judge --mode hybrid --judge-model qwen2.5:3b --limit 20   # once per mode; LLM_MODEL writes the answers
 uv run python -m app.rag_evals.chart --results final                    # draws the chart, prints this table
 uv run streamlit run app/rag_evals/ui.py                                # the demo, on http://localhost:8501
 ```

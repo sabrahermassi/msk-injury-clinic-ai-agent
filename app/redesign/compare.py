@@ -93,6 +93,7 @@ def load_golden(path: Path = GOLDEN_PATH) -> list[GoldenCase]:
 ORDINAL = re.compile(r"(?<=\d)(?:st|nd|rd|th)\b")
 # Shorter words take no ending: "not" would match "noting".
 ENDS_IN_A_WORD = re.compile(r"[a-z]{4}$")
+SIDES = {"left", "right"}  # "patient rights" does not name a hand
 
 
 def matches(answer: str, expect: list[list[str]], forbid: list[str] | None = None) -> bool:
@@ -109,7 +110,7 @@ def word_pattern(word: str) -> str:
     start = r"(?<!\w)" if word[0].isalnum() else ""
     end = r"(?!\w)" if word[-1].isalnum() else ""
     body = re.escape(word)
-    if ENDS_IN_A_WORD.search(word):
+    if ENDS_IN_A_WORD.search(word) and word.split()[-1] not in SIDES:
         body = re.escape(word[:-1]) + "(?:e|es|ed|ing)" if word.endswith("e") else body + "(?:s|es|ed|ing)?"
     return start + body + end
 

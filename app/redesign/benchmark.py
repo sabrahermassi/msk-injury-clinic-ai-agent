@@ -128,6 +128,9 @@ def main() -> None:
         ("Written by `uv run python -m app.redesign.benchmark` from the files in `eval/redesign/results/`. "
          "Don't edit by hand: run it again after a new compare run. What the runs mean: [benchmark.md](benchmark.md)."),
         "",
+        ("\"Right\" is the checker's verdict at the time of the run; the checker accepts word endings from 2026-12-28, "
+         "so don't compare runs from before and after as like for like."),
+        "",
         *tables(runs),
         "",
     ])

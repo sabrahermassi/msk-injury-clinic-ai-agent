@@ -36,6 +36,8 @@ from app.redesign.compare import (
         ("In April.", [["april"], ["3"]], False),  # every group must match
         ("A volar plate sprain.", [["volar plate"]], True),
         ("Time: 1:52:40", [["1:52"]], True),
+        ("It was your right hand.", [["right"]], True),
+        ("The notes discuss patient rights.", [["right"]], False),
     ],
 )
 def test_matches(answer: str, expect: list[list[str]], ok: bool) -> None:

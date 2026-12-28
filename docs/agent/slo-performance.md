@@ -183,7 +183,8 @@ Testing is finished when all of these are true:
 
 ### Passed
 
-A question passes when the answer is true and every expected source is cited. The checker accepts word endings
+A question passes when the automated word check finds the true answer and every expected source is cited. Nobody has verified
+each answer: question 52 passes run 1 although it says the treatment "appears to be worth it". The checker accepts word endings
 ("60 degrees" for "60 degree", "biking" for "bike"). The saved answers of this run were scored again with that rule, so the
 result file still holds the older scores (220 of 300).
 
@@ -266,7 +267,7 @@ turned right answers into refusals after a few questions in one chat. File: `gol
 
 ### Injection, PDF and highlights checks
 
-One run each on 2026-12-28.
+One run each. The `qwen3.5:4b` runs are from 2026-12-28; the `qwen2.5:3b` numbers are from earlier runs on older code.
 
 | Check | `qwen2.5:3b` | `qwen3.5:4b` |
 | --- | --- | --- |
@@ -279,7 +280,10 @@ One run each on 2026-12-28.
 | Highlights found, `highlights.json` | 33/48 | 33/48 |
 | Highlights found, `summary.json` | 21/27 | 26/27 |
 
-- The PDF search got worse: questions q03, q08 and q31 no longer get the right passage (cause not checked).
+- The PDF search got worse: questions q03, q08 and q31 no longer get the right passage (cause not checked). The `qwen2.5:3b`
+  PDF run is from 2026-12-27 on commit `019b112`, 54 commits before the `qwen3.5:4b` one, so the model or the code could be
+  the cause.
+- PDF field reading at upload, which search uses, was not measured on `qwen3.5:4b`.
 - The judge of the PDF answers is the model under test, so faithfulness and relevance are not like for like.
 - PDF files: `pdf-golden-20261227-0625.json` and `pdf-golden-20261228-0241.json` in `eval/redesign/results/`.
 - Highlights files: `highlights-20261228-0242.json` and `summary-20261228-0243.json` in `eval/journal/results/`.
