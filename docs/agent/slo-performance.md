@@ -316,6 +316,21 @@ One run each. The `qwen3.5:4b` runs are from 2026-12-28; the `qwen2.5:3b` number
 - Story questions 32, 93 and 95 (the sums), 3 runs each: 9 of 9 true. Result file: `eval/truth/results/truth-2026-12-28T16-04-23-668018.json`.
 - The picker alone, on two counting questions and three sums, 3 runs: no sum for either count, the right values for every sum.
 
+### Fix: each dated diary entry in its own block
+
+- The model read a line of a diary under the wrong date. Each dated entry of a PDF passage is now in its own block, and the
+  prompt says a line belongs only to its block.
+- Only some story questions were rerun, 3 runs each, not all 100. Times a question passed:
+
+| Question | Baseline | With the fix |
+| --- | --- | --- |
+| 15, 16 | 0 of 3 | 3 of 3 |
+| 12, 14, 17, 58 | 3 of 3 | 3 of 3 |
+| 11, 51, 97 (still wrong) | 0 of 3 | 0 of 3 |
+
+- Result files: `eval/truth/results/truth-2026-12-28T15-42-16-339936.json` and `truth-2026-12-28T15-44-56-542919.json`.
+- Not run for this change: the other story questions, the 39 golden questions and the PDF golden run.
+
 ### Memory
 
 On the Mac, Ollama holds `qwen3.5:4b` in 12 GB at 16,384 context, `llama-guard3:8b` in 5.3 GB and `nomic-embed-text` in 0.3 GB

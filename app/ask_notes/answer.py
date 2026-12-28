@@ -63,7 +63,9 @@ Speak to the person as "you" and "your". Never write "the user" or "their".
 If a quote says something did NOT happen, the answer must say it did not happen.
 Every quote must appear exactly in its passage.
 Each passage starts with its date. Passages can disagree: for how something is now, the newest date wins.
-Every fact in the answer must come from a passage you quote: quote each passage you use."""
+Every fact in the answer must come from a passage you quote: quote each passage you use.
+A passage from a diary or log is split into <entry date="..."> blocks. A line belongs only to the block it is in: that date, not
+the document's date, is when it happened."""
 
 
 class Quote(BaseModel):
@@ -179,6 +181,15 @@ def without_label(quote: Quote, chunks: list[RetrievedChunk]) -> Quote:
     return quote
 
 
+ENTRY_TAG = re.compile(r"</?entry\b[^>\n]*>")
+
+
+def without_entry_tags(quote: Quote) -> Quote:
+    """The quote without the entry markers of the prompt, which the model can copy along with a line."""
+    rest = ENTRY_TAG.sub("", quote.text).strip()
+    return quote.model_copy(update={"text": rest}) if rest != quote.text and len(rest) >= 5 else quote
+
+
 def split_across_passages(quote: Quote, chunks: list[RetrievedChunk]) -> list[Quote]:
     """A quote the model joined from several lines, as one quote per line. Only when every line of it is word for word
     in exactly one passage: otherwise it stays whole and is rejected."""
@@ -268,7 +279,7 @@ def place_quotes(
     leave it as it is: find_bad_quotes then rejects it. Nothing here accepts a quote that is not word for word in a passage:
     the check after it is unchanged."""
     placed = []
-    quotes = [without_date_line(quote, chunks) for quote in quotes]
+    quotes = [without_date_line(without_entry_tags(quote), chunks) for quote in quotes]
     if fix_wrong_number:
         quotes = [without_label(quote, chunks) for quote in quotes]
         if not one_each:
@@ -402,9 +413,43 @@ def passage_label(chunk: RetrievedChunk) -> str:
     return f'document "{chunk.title}", dated {dated(chunk.note_date)}, page {chunk.page}{section}'
 
 
+# A line that is only a date, or a numbered label and a date ("Session 12: 19 May 2020"), starts a new diary or log entry.
+ENTRY_LINE = re.compile(
+    r"^(?:[A-Z][a-z]+ \d+: )?(\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December)"
+    r" \d{4})[ \t]*$",
+    re.MULTILINE,
+)
+
+
+# A short line with no number after a finished sentence, such as "Summary": the last entry ends there.
+HEADING_LINE = re.compile(r"(?<=[.!?:]\n)[A-Z][^\W\d]*(?:[ -][^\W\d]+){0,3}[ \t]*$", re.MULTILINE)
+
+
+def with_entry_blocks(chunk: RetrievedChunk) -> str:
+    """A PDF passage's text with each dated entry in its own block, so a line isn't read under the wrong date."""
+    if chunk.document_id is None:
+        return chunk.text
+    first = ENTRY_LINE.fullmatch(chunk.section_title or "")  # the first entry's heading is the section, not in the text
+    starts = [(0, first.group(1))] if first else []
+    starts += [(found.start(), found.group(1)) for found in ENTRY_LINE.finditer(chunk.text)]
+    if not starts or (not first and len(starts) < 2):
+        return chunk.text  # one bare date line is a letter's date, not a diary entry
+    ends = [start for start, _ in starts[1:]] + [len(chunk.text)]
+    blocks = []
+    for (start, day), end in zip(starts, ends):
+        heading = HEADING_LINE.search(chunk.text, start, end)
+        stop = heading.start() if heading else end
+        if body := chunk.text[start:stop].strip():
+            blocks.append(f'<entry date="{day}">\n{body}\n</entry>')
+        if rest := chunk.text[stop:end].strip():
+            blocks.append(rest)  # no date of its own
+    before = chunk.text[: starts[0][0]].strip()
+    return "\n".join([before, *blocks] if before else blocks)
+
+
 def build_messages(question: str, chunks: list[RetrievedChunk]) -> list[dict[str, str]]:
     """The system rules, then the numbered passages, each with its note's date, and the question last."""
-    passages = "\n\n".join(f"[{number}] ({passage_label(chunk)}) {chunk.text}" for number, chunk in enumerate(chunks, start=1))
+    passages = "\n\n".join(f"[{number}] ({passage_label(chunk)}) {with_entry_blocks(chunk)}" for number, chunk in enumerate(chunks, start=1))
     return [
         {"role": "system", "content": SYSTEM},
         {"role": "user", "content": f"Passages:\n\n{passages}\n\nQuestion: {question}"},
