@@ -7,7 +7,7 @@ import psycopg
 from psycopg import sql
 
 from app.ask_notes import ingest_document
-from app.ask_notes.ingest_document import FileNotDeleted, file_in_use, final_path, lock_file, remove_unused
+from app.ask_notes.ingest_document import FileNotDeleted, file_in_use, final_path, lock_file, release_queued
 from app.core import accounts, audit
 from app.core.db import connect
 
@@ -43,14 +43,22 @@ def delete_account(user_id: str, password: str) -> None:
             conn.execute("SELECT delete_audit_of(%s)", (user_id,))  # it refuses while the users row exists
             conn.execute("INSERT INTO deleted_users (id) VALUES (%s)", (user_id,))  # refuses a save still running
             audit.record(conn, "account_deleted", None, user_id)
-            for sha in sorted({str(found[0]) for found in rows}):  # one order, so two deletes can't wait for each other
+            saved = {str(found[0]) for found in rows}
+            waiting = {str(found[0]) for found in queued}
+            for sha in sorted(saved | waiting):  # one order, so two deletes can't wait for each other
                 lock_file(conn, sha)
+            for sha in sorted(saved):
                 if not file_in_use(conn, sha):
                     move_aside(final_path(sha), user_id, moved)
+            # Last: a removed waiting file can't be put back, and its job would then ask for the upload again.
+            for sha in sorted(waiting):
+                try:
+                    release_queued(conn, sha)
+                except OSError as error:
+                    logger.error("account not deleted, a file could not be removed: %s", type(error).__name__)
+                    raise FileNotDeleted from error
     finally:
         settle(moved)  # after a failure too: a commit can succeed and still report an error
-    for sha in {str(found[0]) for found in queued}:
-        remove_unused(sha)
     logger.info("an account was deleted")
 
 

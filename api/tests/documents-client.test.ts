@@ -40,7 +40,13 @@ describe("the Python client for documents", () => {
   });
 
   it("rejects a job in a state it does not know", async () => {
-    stub(reply(200, { jobs: [{ id: 1, title: "a.pdf", state: "lost" }] }));
+    const job = {
+      id: 1, title: "a.pdf", state: "waiting", code: null, message: null, document_id: null,
+      chunks: null, blank_pages: [], tries: 0, created_at: "2026-01-01T00:00:00Z",
+    };
+    stub(reply(200, { jobs: [job] }));
+    await expect(documentsClient.jobs()).resolves.toBeDefined();
+    stub(reply(200, { jobs: [{ ...job, state: "lost" }] }));
     await expect(documentsClient.jobs()).rejects.toThrow();
   });
 

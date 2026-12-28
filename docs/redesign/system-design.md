@@ -295,14 +295,19 @@ sequenceDiagram
     W->>T: PDF file
     T->>F: checked upload
     F->>DB: same hash?
+    F->>DB: save a job
+    F-->>T: job id (202)
+    T-->>W: job id
+    Note over F,O: the worker
     F->>F: text check
     F->>F: parse sections
     F->>F: chunk sections
     F->>O: extract fields
     F->>O: embed chunks
     F->>DB: one commit
-    F-->>T: fields/refusal
-    T-->>W: confirm fields
+    W->>T: job states?
+    T->>F: job states?
+    F-->>W: saved/refused
 ```
 
 - The same file twice stops after the hash check: only the text check runs again. After an `EMBED_MODEL` change, the file is read and embedded again.
@@ -317,9 +322,10 @@ The Project 4.1 boxes, plus the upload path. `U1` to `U6` mark where an upload c
 flowchart TB
     W["Web"] -->|U1| T["TS API"]
     T --> F["FastAPI"]
-    F --> I["Ingest"]
-    I -->|U2| TC["Text check"]
-    TC -->|U3| PS["Parse, chunk"]
+    F -->|U2| Q["Jobs"]
+    Q --> I["Worker"]
+    I -->|U3| TC["Text check"]
+    TC --> PS["Parse, chunk"]
     PS -->|U4| O["Ollama"]
     I -->|U5| DB["Postgres"]
     I -->|U6| D["PDF files"]
@@ -344,18 +350,18 @@ flowchart TB
     RP --> DB
 ```
 
-**One upload** (a 3-page lab report, file 03): the page sends the file, and the answer is the fields or one refusal.
+**One upload** (a 3-page lab report, file 03): the page sends the file and gets a job id, the worker reads it, and the page asks for the job's state until it is saved or refused.
 
 | Point | Step | It stops when | The user sees |
 | --- | --- | --- | --- |
 | U1 | The TS API reads the file: type, size, one file. | Not a PDF, over 10 MB, or more than one file. | `not_pdf` 415, `too_large` 413, `empty` 422, or `bad_upload` 400, all with the coded body. |
-| U2 | Python: same hash, page count, text check. | A repeat is not a failure (`200`, `created: false`). Over 50 pages, an empty file, a scan. | `too_many_pages`, `empty`, `no_text` (all 422). |
-| U3 | Parse sections and tables, then chunk. | A broken or locked PDF. | `unreadable` 422. |
-| U4 | Extract the 8 fields, embed the chunks (Ollama). | The model answers wrongly twice, or Ollama is down or too slow, or a model is not installed. | `fields_failed` or `model_down` (503). |
-| U5 | One commit: the document row and its chunks. | The database fails. Everything is rolled back and the temporary file deleted. | `save_failed` 500. |
-| U6 | The file is renamed to its final name. | The process dies after the commit: the document exists without its file. | Nothing now; the next upload of the same file writes it again, and opening the file says to upload it again. |
+| U2 | Python: same hash, then a job and the waiting file. | A saved file is not a failure (`200`, `created: false`). The database or disk fails. | `202` with the job's id, or `save_failed` 500. |
+| U3 | Worker: page count, text check. | Over 50 pages, an empty file, a scan. | The job says `too_many_pages`, `empty` or `no_text`. |
+| U4 | Parse sections and tables, chunk, extract the 8 fields, embed (Ollama). | A broken or locked PDF. The model answers wrongly twice, is down or too slow, or is not installed. | The job says `unreadable`, `fields_failed` or `model_down`. |
+| U5 | One commit: the document, its chunks and the job's `done`. | The database fails. Everything is rolled back. | The job says `save_failed`. |
+| U6 | The file is renamed to its final name. | The rename fails, or the process dies after the commit. | Saved. The worker moves the waiting copy into place at its next cleanup. |
 
-- After U6 the fields go back to the page for the user to check. A fix goes through `PUT /api/documents/:id/fields` (`400`, `404`, `502`).
+- After U6 the fields are shown with the saved PDF for the user to check. A fix goes through `PUT /api/documents/:id/fields` (`400`, `404`, `502`).
 - A question asked while the worker reads a PDF may wait, because one Ollama serves one request at a time. The Ask page shows no message about it.
 
 **One question** (the answer is a value in a PDF table, q07): the question travels the main flow, and the sources can be notes and document pages.
@@ -573,7 +579,7 @@ small query and close:
 ### PDF jobs (#222 to #228)
 
 - Upload keeps the cheap checks, saves a job as `uploading`, writes the file, sets the job to `waiting`, and answers `202`.
-- A waiting file is kept apart from the saved ones, in a folder per database, because the real and eval databases share `data/docs/`. It is removed when no unfinished or `dead` job of that database needs it, checked under the file's lock, so a failed job never removes a saved PDF. Deleting an account or a PDF removes its jobs (#222).
+- A waiting file is kept apart from the saved ones, in a folder per database, because the real and eval databases share `data/docs/`. When no unfinished or `dead` job of that database needs it, it is removed, checked under the file's lock, so a failed job never removes a saved PDF. If a saved document has no final file (a rename that failed, or a process that died), the waiting copy is moved there instead. Deleting an account or a PDF removes its jobs and waiting files, or nothing if a file can't be removed (#222).
 - If the worker still finds no file, the job ends `failed` with `file_missing`, and the page says to upload it again.
 - **Built (#222):** the queue, one worker, the job list and the save. A job left `running` goes back to `waiting` when the worker starts. The save writes the document first and then marks the job `done` only if it is still `running`, else nothing is saved: this takes the user's lock before the job's, the order an account delete takes. Leases, retries and generations below are planned.
 - The worker takes the oldest `waiting` job (`FOR UPDATE SKIP LOCKED`), with a 2-minute lease renewed every 30 seconds.

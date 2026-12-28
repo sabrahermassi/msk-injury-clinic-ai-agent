@@ -362,17 +362,28 @@ def file_in_use(conn: psycopg.Connection, sha: str) -> bool:
     return conn.execute("SELECT 1 FROM documents WHERE file_hash = %s LIMIT 1", (sha,)).fetchone() is not None
 
 
+def release_queued(conn: psycopg.Connection, sha: str) -> None:
+    """Let go of a waiting file that no job needs: it becomes the file of a saved document that lacks one, else it is removed."""
+    lock_file(conn, sha)
+    # Every user on purpose: jobs with this hash share the file. Only whether one exists is read.
+    needed = conn.execute(
+        "SELECT 1 FROM jobs WHERE file_hash = %s AND state IN ('uploading', 'waiting', 'running', 'dead') LIMIT 1", (sha,)
+    ).fetchone()
+    if needed is not None:
+        return
+    waiting = queued_path(conn, sha)
+    # A rename that failed, or a process that died, after a save: the waiting copy may be the only one left.
+    if waiting.is_file() and file_in_use(conn, sha) and not final_path(sha).exists():
+        os.replace(waiting, final_path(sha))
+    else:
+        waiting.unlink(missing_ok=True)
+
+
 def remove_unused(sha: str) -> None:
-    """Remove a waiting file that no job needs. A failure leaves the file, and is only logged."""
+    """release_queued in its own transaction. A failure leaves the file, and is only logged."""
     try:
         with connect(with_vectors=False) as conn:
-            lock_file(conn, sha)
-            # Every user on purpose: jobs with this hash share the file. Only whether one exists is read.
-            needed = conn.execute(
-                "SELECT 1 FROM jobs WHERE file_hash = %s AND state IN ('uploading', 'waiting', 'running', 'dead') LIMIT 1", (sha,)
-            ).fetchone()
-            if needed is None:
-                queued_path(conn, sha).unlink(missing_ok=True)
+            release_queued(conn, sha)
     except (psycopg.Error, OSError) as error:
         logger.error("file of a job not removed: %s", type(error).__name__)
 
@@ -385,7 +396,7 @@ class FileNotDeleted(Exception):
 def delete_document(document_id: int, user_id: str) -> bool:
     """Delete one of this user's documents, its chunks (ON DELETE CASCADE), its jobs and its file. False if it isn't theirs.
 
-    The file goes before the commit: if it can't be removed, the row comes back (FileNotDeleted), so no PDF stays on disk
+    The files go before the commit: if one can't be removed, the rows come back (FileNotDeleted), so no PDF stays on disk
     without a row. If the commit fails after that, deleting again works, because a missing file is not an error."""
     with connect() as conn:
         audit.lock_user(conn, user_id)
@@ -397,13 +408,13 @@ def delete_document(document_id: int, user_id: str) -> bool:
         sha = str(row[0])
         conn.execute("DELETE FROM jobs WHERE user_id = %s AND file_hash = %s", (user_id, sha))
         lock_file(conn, sha)  # else two users deleting it together would each see the other's row, and both keep the file
-        if not file_in_use(conn, sha):
-            try:
+        try:
+            release_queued(conn, sha)
+            if not file_in_use(conn, sha):
                 final_path(sha).unlink(missing_ok=True)
-            except OSError as error:
-                logger.error("document %s not deleted, its file could not be removed: %s", document_id, type(error).__name__)
-                raise FileNotDeleted from error
-    remove_unused(sha)  # after the commit, which removed this user's jobs
+        except OSError as error:
+            logger.error("document %s not deleted, its file could not be removed: %s", document_id, type(error).__name__)
+            raise FileNotDeleted from error
     logger.info("document %s deleted", document_id)
     return True
 

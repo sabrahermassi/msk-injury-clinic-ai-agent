@@ -53,12 +53,15 @@ def submit(data: bytes, original_name: str | None, embed_model: str, user_id: st
     if again is not None:
         return again
     try:
-        job_id = new_job(sha, clean_title(original_name), user_id)
-        store_file(job_id, sha, data, user_id)
+        for _ in range(2):  # a second try: the job shared with another upload of this file can vanish or fail
+            job_id = new_job(sha, clean_title(original_name), user_id)
+            if store_file(job_id, sha, data, user_id):
+                return job_id
     except (psycopg.Error, OSError) as error:
         logger.error("upload not queued: %s", type(error).__name__)
         raise PdfRefused("save_failed") from error
-    return job_id
+    logger.error("upload not queued: its job is gone")
+    raise PdfRefused("save_failed")
 
 
 def new_job(sha: str, title: str, user_id: str) -> int:
@@ -75,18 +78,21 @@ def new_job(sha: str, title: str, user_id: str) -> int:
     return int(row[0])
 
 
-def store_file(job_id: int, sha: str, data: bytes, user_id: str) -> None:
-    """Write the file of an `uploading` job and make it `waiting`. If the file can't be written, the job is removed."""
+def store_file(job_id: int, sha: str, data: bytes, user_id: str) -> bool:
+    """Write the file of an `uploading` job and make it `waiting`. If the file can't be written, the job is removed.
+    False if the job is gone or ended without saving, so this upload needs another one."""
     try:
         with connect(with_vectors=False) as conn:
             uploading = conn.execute(
                 "SELECT 1 FROM jobs WHERE id = %s AND user_id = %s AND state = 'uploading' FOR UPDATE", (job_id, user_id)
             ).fetchone()
-            if uploading is None:  # already written by an earlier upload of this file
-                return
+            if uploading is None:  # an earlier upload of this file got here first
+                row = conn.execute("SELECT state FROM jobs WHERE id = %s AND user_id = %s", (job_id, user_id)).fetchone()
+                return row is not None and row[0] in ("waiting", "running", "done")
             lock_file(conn, sha)
             write_file(queued_path(conn, sha), data)
             conn.execute("UPDATE jobs SET state = 'waiting' WHERE id = %s AND user_id = %s", (job_id, user_id))
+        return True
     except (psycopg.Error, OSError):
         with connect(with_vectors=False) as conn:
             conn.execute("DELETE FROM jobs WHERE id = %s AND user_id = %s AND state = 'uploading'", (job_id, user_id))

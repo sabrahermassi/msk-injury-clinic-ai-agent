@@ -8,7 +8,7 @@ const LABELS: Record<Status, string> = {
   saved: "Saved",
   already: "Already saved",
   refused: "Not saved",
-  unsure: "Check your documents", // the wait ran out: the PDF may still finish saving
+  unsure: "Check your documents", // the result is not known: the PDF may be saved
 };
 
 export default function PdfUpload({ uploads, busy, unreachable, uploadAll }: ReturnType<typeof useUploads>) {

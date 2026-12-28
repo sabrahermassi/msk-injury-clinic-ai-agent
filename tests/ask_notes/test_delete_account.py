@@ -163,6 +163,29 @@ def test_a_file_that_cannot_be_removed_keeps_every_row_and_every_file(folder: Pa
     assert delete(session).status_code == 204 and not list(folder.iterdir())
 
 
+def test_a_waiting_file_that_cannot_be_removed_keeps_every_row_and_every_file(folder: Path,
+                                                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    user, session = account()
+    fill(user, (OWN,))
+    with connect(with_vectors=False) as conn:
+        waiting = ingest_document.queued_path(conn, OWN)
+    ingest_document.write_file(waiting, b"%PDF-1.4")
+    before = rows_of(user)
+    unlink = Path.unlink
+
+    def refuse(self: Path, missing_ok: bool = False) -> None:
+        if self == waiting:
+            raise PermissionError
+        unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", refuse)
+    answer = delete(session)
+    assert (answer.status_code, answer.json()["detail"]["code"]) == (503, "file_not_deleted")
+    assert rows_of(user) == before and waiting.exists() and ingest_document.final_path(OWN).exists()
+    monkeypatch.setattr(Path, "unlink", unlink)
+    assert delete(session).status_code == 204 and not waiting.exists()
+
+
 def test_a_password_changed_in_between_deletes_nothing(two: tuple[str, str, str], monkeypatch: pytest.MonkeyPatch) -> None:
     a, _, _ = two
     before = rows_of(a)
