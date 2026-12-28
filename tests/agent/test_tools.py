@@ -29,8 +29,8 @@ def test_schema_is_in_the_format_ollama_expects() -> None:
     assert "arithmetic" in function["description"]
     params = function["parameters"]
     assert params["type"] == "object"
-    assert set(params["required"]) == {"a", "op", "b"}
-    assert params["properties"]["op"]["enum"] == ["+", "-", "*", "/"]
+    assert set(params["required"]) == {"op"}  # a and b, or values
+    assert params["properties"]["op"]["enum"] == ["+", "-", "*", "/", "days_between"]
 
 
 @pytest.mark.parametrize(

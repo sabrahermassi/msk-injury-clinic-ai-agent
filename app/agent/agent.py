@@ -70,7 +70,7 @@ from ollama import Message  # noqa: TID251 - only the type of a message
 from pydantic import BaseModel, ValidationError
 
 from app.agent.database import searched_for
-from app.ask_notes.agrees import CURLY, numbers, unsupported
+from app.ask_notes.agrees import CURLY, numbers, spelled_numbers, unsupported
 from app.ask_notes.answer import Citation, content_stems
 from app.ask_notes.input_check import (
     ABOUT_MY_RECORDS,
@@ -99,10 +99,16 @@ from app.agent.tools import (
     ReadsGate,
     ToolRegistry,
     UnknownToolError,
+    SUM_VALUES,
+    CalculatorArgs,
+    calculate,
     collecting_citations,
     default_registry,
+    handed_call,
+    handing_over_sums,
     keep_citations,
     reporting_reads,
+    shown_sum,
 )
 from app.core import llm, query_log
 from app.core.accounts import terminal_user
@@ -123,8 +129,8 @@ SYSTEM_PROMPT = (
     "Use searchNotes to find or list notes, and askNotes to answer questions about what the notes say. "
     "Never invent what the notes say: if a tool finds nothing, say so. "
     "Use the calculator tool for any arithmetic, even simple sums. Never do the arithmetic yourself. "
-    "The calculator takes two numbers at a time: for a longer calculation, do one step per call "
-    "and use the previous result in the next call. "
+    "To add several numbers, or to count the days between two dates, give the calculator them in values. "
+    "Otherwise it takes a and b: one step per call, using the previous result in the next call. "
     "You may call tools several times, one after another, until you have what you need. "
     "Then answer in one or two full sentences. "
     "Earlier messages of this conversation come before the new question. Questions about the user or about "
@@ -645,6 +651,38 @@ def notes_refusal(steps: list[ToolStep], draft: str, remembered: str) -> str | N
     return refused[-1].result.removeprefix(NOT_ANSWERED)
 
 
+# askNotes returned values instead of an answer. Said only then, so no other run changes.
+SUM_NUDGE = ("askNotes found the values but did not work them out. Call the calculator with exactly {call}, then answer in "
+             "one sentence with its result.")
+SUM_RESULT = "The answer must give the calculator's result, {result}."
+
+
+def handed_sums(steps: list[ToolStep]) -> list[dict[str, Any]]:
+    """The calculator calls askNotes asked for in this run."""
+    return [handed_call(s.result) for s in steps if s.tool == "askNotes" and s.status == "ran" and s.result.startswith(SUM_VALUES)]
+
+
+def sum_problem(steps: list[ToolStep], draft: str) -> str | None:
+    """Why a draft can't stand after askNotes handed over values: the calculator wasn't run on them, or its result is missing."""
+    handed = handed_sums(steps)
+    if not handed:
+        return None
+    # the result, not the arguments: the model also adds a list up two numbers at a time
+    expected = calculate(CalculatorArgs.model_validate(handed[-1]))
+    if not any(s.tool == "calculator" and s.status == "ran" and s.result == expected for s in steps):
+        return SUM_NUDGE.format(call=json.dumps(handed[-1]))
+    said = numbers(draft) | spelled_numbers(draft)
+    return None if float(expected) in said else SUM_RESULT.format(result=expected)
+
+
+def with_sum(steps: list[ToolStep], answer: str) -> str:
+    """The answer with the calculation after it. Written by code: the model left it out."""
+    handed = handed_sums(steps)
+    if not handed:
+        return answer
+    return f"{answer} ({shown_sum(handed[-1], calculate(CalculatorArgs.model_validate(handed[-1])))})"
+
+
 def notes_unsearched(steps: list[ToolStep], failed: bool, ran: bool) -> bool:
     """A notes tool was tried and none succeeded, so no draft can stand. Memory can't either: an earlier
     "I found nothing" would be repeated for notes nobody searched.
@@ -1118,7 +1156,8 @@ def run_agent(
         if key in earlier:
             return f"You already called {name} with these arguments. The result was: {earlier[key]}", "repeated"
         try:
-            content = run_with_timeout(lambda: registry.run(name, arguments), tool_timeout)
+            with handing_over_sums():
+                content = run_with_timeout(lambda: registry.run(name, arguments), tool_timeout)
         except ToolTimeoutError:
             return f"The {name} tool timed out after {tool_timeout:g} seconds. No result.", "timed_out"
         except Exception as error:  # the model gets the error as the result; the loop goes on
@@ -1165,11 +1204,16 @@ def run_agent(
     repairs = 0  # answers sent back to the model by the validator
     swapped = False  # askNotes ran in place of askDatabase, so no check may ask for that query again
     started = clock()
+    told = 0  # sums already passed on to the model
 
     while result.model_calls - repairs < max_steps:  # at most max_steps + MAX_REPAIRS model calls
         if clock() - started > time_budget:
             result.stop_reason = "time_budget"
             return result
+
+        if len(handed := handed_sums(result.steps)) > told:
+            told = len(handed)
+            result.messages.append({"role": "user", "content": SUM_NUDGE.format(call=json.dumps(handed[-1]))})
 
         call_started = clock()
         try:
@@ -1222,6 +1266,8 @@ def run_agent(
             # not our own REPAIR or nudge messages: a number we quote back must not count as grounded
             problems = check_answer(draft, "\n".join([said, remembered, ran_so_far(), filters_chosen()]),
                                     user_text=said, sources=ran_so_far(), warned=warned, proof=proof)
+            if unsummed := sum_problem(result.steps, draft):
+                problems.insert(0, unsummed)
             if under_warning and undoes_warning(draft):  # the medical warning above it stays true
                 problems.insert(0, KEEPS_WARNING)
             if SHOWS_SQL.search(draft) and not any(s.tool == "askDatabase" and s.status == "ran" for s in result.steps):
@@ -1280,7 +1326,7 @@ def run_agent(
                 result.stop_reason = "answered"
                 return result
             if not problems:
-                result.answer = draft
+                result.answer = with_sum(result.steps, draft)
                 result.stop_reason = "answered"
                 return result
             clear_draft()  # failed the checks: the page never keeps it

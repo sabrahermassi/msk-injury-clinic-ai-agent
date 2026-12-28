@@ -35,6 +35,7 @@ from app.ask_notes.input_check import (
 from app.ask_notes.retrieve import RetrievedChunk, retrieve, with_whole_short_documents
 from app.core import query_log
 from app.ask_notes.stream_answer import AnswerField, AnswerStream
+from app.ask_notes.sums import ASKS_FOR_SUM, Calc, pick_values
 from app.core.links import passed_on_links
 from app.core.llm import chat, chat_stream
 from app.core.search_filters import SearchFilters
@@ -145,6 +146,8 @@ class AskResult(BaseModel):
     citations: list[Citation]
     refused: bool  # True when no checked answer could be given
     scope: Scope = "in_scope"  # out_of_scope (advice too) and urgent questions are never searched
+    calc: Calc | None = Field(default=None, exclude=True)  # a sum for the agent to work out: then there is no answer yet
+    sentence: str = Field(default="", exclude=True)  # with calc: the model's sentence, each unproven number blanked
 
 
 def normalize(text: str) -> str:
@@ -366,6 +369,31 @@ def without_pages(answer: str, quotes: list[Quote], chunks: list[RetrievedChunk]
     return re.sub(r"\bpage\s+(\d{1,4})\b", lambda m: "" if int(m[1]) in pages else m[0], answer, flags=re.IGNORECASE)
 
 
+def blanked(answer: str, wrong: list[str]) -> str:
+    """The answer with a gap for each claim the quotes don't hold. The rest passed the checks."""
+    for claim in wrong:
+        answer = re.sub(rf"(?<![\w-]){re.escape(claim)}(?![\w-])", "___", answer)
+    return answer
+
+
+def handed_over(
+    question: str, reply: ModelAnswer, wrong: list[str], chunks: list[RetrievedChunk], model: str | None
+) -> AskResult | None:
+    """For a reply rejected only for its numbers: the values for the calculator, or None when none can be proven."""
+    # a quote inside another one from the same note or PDF would have its numbers counted twice
+    source = [(chunks[q.chunk_id - 1].note_id, chunks[q.chunk_id - 1].document_id) for q in reply.quotes]
+    quotes = [q for i, q in enumerate(reply.quotes)
+              if not any(source[i] == source[j] and q.text != o.text and q.text in o.text for j, o in enumerate(reply.quotes))]
+    dates = [dated(chunks[q.chunk_id - 1].note_date) for q in quotes]
+    calc = pick_values(question, [q.text for q in quotes], dates, model)
+    if not calc:
+        return None
+    sentence = blanked(reply.answer, wrong)
+    if unsupported(sentence, proof(reply.quotes, chunks)):  # a claim written another way ("1,000") was not blanked
+        sentence = ""
+    return AskResult(answer="", citations=make_citations(reply.quotes, chunks), refused=False, calc=calc, sentence=sentence)
+
+
 def passage_label(chunk: RetrievedChunk) -> str:
     """What comes before a passage: a note's date, or for a PDF its title, date, page and section (the spec's fixed form)."""
     if chunk.document_id is None:
@@ -527,10 +555,12 @@ def ask(
     model: str | None = None,
     on_found: Callable[[list[RetrievedChunk]], None] | None = None,
     body_parts: Sequence[str] = (),
+    hand_over: bool = False,
 ) -> AskResult:
     """Check the question, retrieve passages, ask the model, check every quote. Retry once, then refuse.
 
     body_parts: the ones the question names; passages about another one are left out.
+    hand_over: for a sum the passages don't state, return the values to work out instead of refusing.
     model: the model for the scope check and the answer (default LLM_MODEL), so an eval can compare two."""
     forget_last_call()
     scope, chunks = scoped_chunks(question, embed_model, filters, top_k, user_id, model)
@@ -551,7 +581,7 @@ def ask(
         return log_result(AskResult(answer=NOT_FOUND, citations=[], refused=True))
     if on_found:  # before the model writes: the page can say what is being read
         on_found(chunks)
-    return answer_from_chunks(question, chunks, stream, model)
+    return answer_from_chunks(question, chunks, stream, model, hand_over)
 
 
 @logged
@@ -570,7 +600,8 @@ def generate(messages: list[dict[str, str]], stream: AnswerStream | None, model:
 
 @logged
 def answer_from_chunks(
-    question: str, chunks: list[RetrievedChunk], stream: AnswerStream | None = None, model: str | None = None
+    question: str, chunks: list[RetrievedChunk], stream: AnswerStream | None = None, model: str | None = None,
+    hand_over: bool = False,
 ) -> AskResult:
     """Ask the model to answer from these chunks, check every quote, that the answer's numbers, dates, sides and doctors are in the
     quoted passages, that they aren't about the other side from the one asked, and that it gives no medical advice of its own.
@@ -581,6 +612,7 @@ def answer_from_chunks(
     is cleared (stream.reset) before the second try, or before the refusal.
     """
     messages = build_messages(question, chunks)
+    may_hand_over = hand_over and bool(ASKS_FOR_SUM.search(question))  # once: the same lines give the same values
     for attempt in (1, 2):
         refusal = REFUSAL
         with query_log.timed("generation_ms"):
@@ -608,6 +640,12 @@ def answer_from_chunks(
                 citations = make_citations(result.quotes, chunks)
                 answered = AskResult(answer=result.answer, citations=citations, refused=False)
                 return log_result(answered, "passed" if attempt == 1 else "retried")
+            if may_hand_over and wrong and not side and not links and not advises:
+                may_hand_over = False  # before the second try: askNotes has a time limit, and a sum needs no retry
+                if handed := handed_over(question, result, wrong, chunks, model):
+                    if sent and stream is not None:
+                        stream.reset()
+                    return log_result(handed, "passed" if attempt == 1 else "retried")
             if links:
                 problem = "The answer has a link or email address the user didn't give. Never pass one on."
             elif advises:

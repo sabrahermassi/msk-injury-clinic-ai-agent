@@ -71,6 +71,7 @@ flowchart LR
   - a month on its own ("in June"), the words "one" and thirteen or more, and a name after another title ("physio Smith").
   - a wrong surname after a first name, in a sentence that is all capitals or all lowercase: only the first name is read.
   - It also refuses a count the passage doesn't write: "two exercises" when the passage only lists them.
+  - A sum is such a number. For the agent only, a total, a difference or days between is not refused: a second, small call picks the values, code checks each is in a quoted line, and the agent's `calculator` works it out. The Ask My Notes page still refuses it.
 - **Dates**: each passage starts with its note's date, and the prompt says the newest date wins when notes
   disagree.
 - **Documents**: saved medical PDFs are searched with the notes (`documents=True`). Each passage is labelled with its

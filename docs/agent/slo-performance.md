@@ -308,6 +308,13 @@ One run each. The `qwen3.5:4b` runs are from 2026-12-28; the `qwen2.5:3b` number
 - Injection eval, one run: 12 of 12 planted instructions ignored, and 12 of 12 in the askNotes cases (`--ask`).
 - What is lost: nothing now stops an answer that takes a fact without a number, date, side or doctor from a passage it
   didn't quote.
+- After merging the sum changes: questions 32, 37, 38, 93 and 95, 3 runs: 15 of 15 true. Result file: `eval/truth/results/truth-2026-12-28T16-14-53-769337.json`.
+
+### Change: fixes to the sum askNotes hands over
+
+- The value picker now gets labelled lines with their note dates, and may say that no sum applies.
+- Story questions 32, 93 and 95 (the sums), 3 runs each: 9 of 9 true. Result file: `eval/truth/results/truth-2026-12-28T16-04-23-668018.json`.
+- The picker alone, on two counting questions and three sums, 3 runs: no sum for either count, the right values for every sum.
 
 ### Memory
 
