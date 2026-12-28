@@ -285,7 +285,7 @@ The length limits are checked in Python only: a longer value the model saved may
 
 ### `POST /api/journal/summary/highlights`
 
-**Body:** `{body_part, date_from?, date_to?, skip?}`. `skip` (0 to 2000, default 0) passes over the newest notes, so the next 10 are read. `body_part` is required: the injury as the summary names it, or `null` for the group with no body part. Unknown fields are refused. Max 200 characters, no NUL.
+**Body:** `{body_part, date_from?, date_to?, skip?}`. `skip` (0 to 2000, default 0) passes over the newest notes, so the next 3 are read. `body_part` is required: the injury as the summary names it, or `null` for the group with no body part. Unknown fields are refused. Max 200 characters, no NUL.
 
 **Success:** `200`, `{status, highlights, notes_read, notes_in_range, dropped}`. `status` is `ok`, `none_found` (the model found nothing, or the injury has no notes) or `could_not_check` (no quote passed the check, even after one retry). Each highlight is `{note_id, note_date, category, quote}`, with `category` one of `where`, `treatment`, `helped`, `not_helped`, `effect` or `limit`. The model only picks sentences: Python keeps a quote only if it is word for word in one of the notes read and is not about another body part, so the page never shows words the model wrote. One call reads at most 3 notes of the injury in the range, newest first after `skip`; `notes_read` says how many, and `notes_in_range` how many the injury has. `dropped` counts items that failed the check.
 
@@ -327,6 +327,7 @@ FastAPI answers on `:8000`. The page never calls it directly. FastAPI's own page
 | `GET /auth/me` | `X-Session-Id` header | `200`, `{email}` | TS API |
 | `POST /auth/invite` | `{code, email, password}` | `200`, `{session_id}` of the new account | TS API |
 | `POST /auth/reset` | `{code, password}` | `204`: the password is changed, and every session and other reset link of the user has ended | TS API |
+| `POST /account/delete` | `{password}` | `204`: the account and everything it saved are gone | TS API |
 
 **The account routes** refuse with `detail` as `{"code", "message"}`:
 `401` `bad_login` (a wrong password and an unknown email alike), `401` `no_session`, `400` `bad_link` (unknown, used or ended), `409` `email_in_use`, `422` `weak_password` (12 to 1,024 characters). A body that fails the Pydantic model (a missing field, an email that can't be one, a field over 2,000 characters) gets the usual `422` list, without the `input` FastAPI adds: it would repeat the password or the code.
@@ -363,7 +364,7 @@ The document routes are designed here from the [PDF ingestion spec](pdf-ingestio
 
 ### `GET /api/documents` and `GET /documents`
 
-- **Request:** none. One user and at most about 50 documents, so there are no filters and no paging.
+- **Request:** none. A user is expected to have at most about 50 documents, so there are no filters and no paging.
 - **Success:** `200`, `{"documents": [...]}`, each a document as above. Newest `doc_date` first, documents with no date last, then newest upload first. The page opens the fix form from this list, so it needs no extra call.
 - **Errors:** `503` with Python's message when the database can't be reached. `502` on the TS API, `{"error": "The documents service is not available."}`, when Python fails in another way or can't be reached.
 

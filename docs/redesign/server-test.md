@@ -57,8 +57,6 @@ ollama pull llama-guard3:8b
 uv sync
 ```
 
-Before the pull request that adds this test is merged, also run `git switch task/217-system-design`.
-
 4. Start an empty database for made-up data. The password is only for this test: Postgres listens inside the server only.
 Use a test server with its own Postgres: this setup sets the password of `injury_reader`, which would break another database that uses that login.
 
@@ -122,7 +120,7 @@ One run on 2026-12-24, M4 with 24 GB, `AGENT_ROUTER=hybrid`, to compare a server
 
 ## Send back
 
-Paste the last printed block and the results file into `/work-next resume 217`. No address, user name or key.
+Paste the last printed block and the results file as a comment on the deployment issue (#238). No address, user name or key.
 
 Also check by hand:
 

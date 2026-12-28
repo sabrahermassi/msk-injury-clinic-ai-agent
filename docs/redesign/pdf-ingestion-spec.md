@@ -7,8 +7,8 @@ The numbers marked *measured later* were decided on test PDFs, not guessed here.
 
 ## Scope
 
-- **In:** text PDFs from doctors (reports, letters, lab results), English, one user, one laptop. The upload runs inside the request.
-- **Out:** scans and photos, other languages, other file types, other users, a background job (Project 4.2 wraps the same `ingest()` in one).
+- **In:** text PDFs from doctors (reports, letters, lab results), English, one laptop; each user sees only their own documents. The upload runs inside the request.
+- **Out:** scans and photos, other languages, other file types, a background job (Project 4.2 wraps the same `ingest()` in one).
 - **Test data:** fake PDFs only, in `data/docs/` and `eval/`. A real report never goes in git.
 
 ## The upload, step by step
@@ -53,9 +53,9 @@ Eight fields, one per column of the `documents` table in the [data model](data-m
 | `body_part` | text | Every body part the PDF names, in the same words notes use (`left knee, lower back`), so a search or the journal filter finds the PDF under each. A list of several is used only for finding: a passage is judged by its own section and text (one that names no part counts for the first listed), a side is proof only where the list gives that part one and the passage names that part or none, and the doctor summary lists the PDF under the parts its diagnosis, file name, medicines or follow-ups name. |
 | `doc_type` | text | One of `report`, `letter`, `lab_result`, or null. |
 
-- **The patient's name is never extracted or stored.** There is one user, so it adds nothing, and it is one more piece of private data.
+- **The patient's name is never extracted or stored.** The account already says whose document it is, and the name is one more piece of private data.
 - **Lists stay text.** Medications and follow-ups are one text field each, not a table of rows. A question about a drug is answered from the chunks, not from SQL.
-- **How:** the same method as note fields. The model (`qwen2.5:3b`) answers in JSON, Pydantic validates it, and a wrong answer is sent back once with the exact error. A second failure raises `FieldsFailed`, which the upload turns into `fields_failed` (see "Refusals"). The pattern is in `app/semantic_search/extraction/extract.py`. The answer is cut at 600 tokens (the longest answer written by hand for the fake PDFs is about 500 characters): without a limit the model sometimes kept adding to a list until the 60 s timeout.
+- **How:** the same method as note fields. The model (`LLM_MODEL`) answers in JSON, Pydantic validates it, and a wrong answer is sent back once with the exact error. A second failure raises `FieldsFailed`, which the upload turns into `fields_failed` (see "Refusals"). The pattern is in `app/semantic_search/extraction/extract.py`. The answer is cut at 600 tokens (the longest answer written by hand for the fake PDFs is about 500 characters): without a limit the model sometimes kept adding to a list until the 60 s timeout.
 - **Checked in code, not trusted.** As with notes, a rule checks the model's answer against the text, and a value the text does not support becomes null (a missing value is better than a wrong one). A value must not stop inside a word ("Dr. Marta Kowals" for "Kowalski" is dropped), and accented letters count as letters:
   - `doc_date`: a date the text writes in a form we read (`12 March 2024`, `2024-09-18`, `3/4/22` either way round), the same date.
   - `doctor`, `clinic`: the words are in one line of the text, as printed. A clinic that runs on into the next line ("St. Aldwin General Hospital" and "Emergency department") is not one clinic. A clinic given with its address after a comma or "·" keeps the name alone when the name is in one line, reads like a clinic ("Clinic", "Hospital", "Physio" and so on), has no number, and the address has one. A doctor the text only names after "Referred by" or "Referral from" is who sent the patient, and is dropped. The same name elsewhere, with or without the title, keeps it.
@@ -159,7 +159,7 @@ By field, first 2 pages, after the code checks:
 - **The file is written under a temporary name first**, unique to each upload (`data/docs/<sha256>.<random>.tmp`). After the commit succeeds, it is renamed to `<sha256>.pdf` (a rename is atomic, and both files hold the same bytes). If the commit fails, only that upload's own temporary file is deleted. A failed upload can therefore never delete the final file that a saved document points to.
 - **If the process dies between the commit and the rename,** a document exists without its final file. The next upload of the same file finds the saved document, sees the final file is missing, and writes it. Leftover `.tmp` files older than one hour (`LEFTOVER_AGE_S`) are removed at startup, so a second process never deletes the file of an upload that is still running. **Built.**
 - **The same file twice adds nothing.** Two uploads with the same hash return the saved document with `created: false`. Only the text check runs again, to find the pages with no text: that list is not saved, and the warning about them must not be lost when the first answer never arrived. No model runs, so nothing is extracted or embedded again. The exception: a saved document with no chunks for the current `EMBED_MODEL` is read and embedded again, the new chunks are added to it, and the answer is still `created: false`.
-- **Two uploads of the same file at the same moment** both pass the hash check, because neither has committed yet. Both do the work, and the unique rule `(user_id, file_hash)` lets exactly one commit (`INSERT ... ON CONFLICT DO NOTHING`). The other sees that no row was inserted, deletes its temporary file, and returns the saved document with `created: false`. The cost is one wasted extraction and embedding on a rare double click, which one local user can afford.
+- **Two uploads of the same file at the same moment** both pass the hash check, because neither has committed yet. Both do the work, and the unique rule `(user_id, file_hash)` lets exactly one commit (`INSERT ... ON CONFLICT DO NOTHING`). The other sees that no row was inserted, deletes its temporary file, and returns the saved document with `created: false`. The cost is one wasted extraction and embedding on a rare double click, which one local machine can afford.
 - **Re-reading a document with a better parser is not built.** Uploading the same file again adds chunks only when it has none for the current `EMBED_MODEL`. To re-read a PDF, delete it and upload it again, but **deleting is destructive**: your field corrections are lost, old citation links stop working (the new document gets a new id), and if the upload fails there is no saved record. Before you delete, note your corrections and make sure you still have the PDF. Generations (a new version live beside the old) are planned for Project 4.2 ([#225](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/225)).
 - **The original file name is stored as text and never used as a path.** The path is always built from the hash.
 - **Deleting a document** (`DELETE /documents/{id}`) removes its row, its chunks (`ON DELETE CASCADE`) and its file, for good. **Built.**
@@ -594,7 +594,7 @@ Short answers from the study of the fake PDFs and their first 15 questions. The 
 
 ## Requirements
 
-One user on one laptop. The build steps are checked against this list; the detail lives in the sections above.
+One laptop. The build steps are checked against this list; the detail lives in the sections above.
 
 ### What the user can do
 
