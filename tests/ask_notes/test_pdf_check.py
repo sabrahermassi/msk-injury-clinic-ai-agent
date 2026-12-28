@@ -3,6 +3,7 @@ import multiprocessing
 import os
 import random
 import struct
+import sys
 import time
 import zlib
 from pathlib import Path
@@ -10,9 +11,10 @@ from typing import Any
 
 import pdfplumber
 import pytest
+from pdfplumber.page import Page
 
 from app.ask_notes import pdf_check
-from app.ask_notes.pdf_check import CHECK_SECONDS, MAX_BYTES, REFUSALS, PdfRefused, check_pdf, check_pdf_isolated, looks_like_scan
+from app.ask_notes.pdf_check import CHECK_SECONDS, MAX_BYTES, MAX_PAGES, REFUSALS, PdfRefused, check_pdf, check_pdf_isolated, looks_like_scan
 
 FAKE_PDFS = Path(__file__).parents[2] / "eval" / "redesign" / "documents"  # the 15 invented PDFs, no real patient
 
@@ -220,3 +222,91 @@ def dies_half_way_through_answering(connection: Any, data: bytes) -> None:
 def test_a_child_that_dies_half_way_through_answering_is_unreadable(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pdf_check, "run_check_in_child", dies_half_way_through_answering)
     assert refused_isolated(read("01-knee-consultation.pdf")).code == "unreadable"  # the OSError, not the EOFError
+
+
+def made_pdf(content: bytes, pages: int = 1) -> bytes:
+    """A PDF whose pages all draw the same content, in Helvetica."""
+    stream = zlib.compress(content)
+    kids = b" ".join(b"%d 0 R" % (5 + number) for number in range(pages))
+    page = b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 4 0 R >> >> /Contents 3 0 R >>"
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [" + kids + b"] /Count %d >>" % pages,
+        b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(stream) + stream + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        *[page] * pages,
+    ]
+    out, offsets = bytearray(b"%PDF-1.4\n"), []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % number + body + b"\nendobj\n"
+    start = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, start)
+    return bytes(out)
+
+
+def heavy_pdf(lines: int = 30_000) -> bytes:
+    """A small file whose one page holds 300,000 characters, which takes the parser hundreds of MB."""
+    return made_pdf(b"BT /F1 10 Tf " + b"10 10 Td (abcdefghij) Tj " * lines + b"ET")
+
+
+def dense_report(pages: int = MAX_PAGES) -> bytes:
+    """The most a real report holds: every page full of lines of text."""
+    line = b"0 -16 Td (The left knee was stiff in the morning and eased after walking for a while.) Tj "
+    return made_pdf(b"BT /F1 10 Tf 50 780 Td " + line * 45 + b"ET", pages)
+
+
+linux_only = pytest.mark.skipif(sys.platform != "linux", reason="the memory limit is Linux only; CI runs it")
+
+
+@linux_only
+def test_a_pdf_that_needs_too_much_memory_is_stopped_by_the_limit(caplog: pytest.LogCaptureFixture) -> None:
+    started = time.monotonic()
+    with pytest.raises(PdfRefused) as refusal:
+        check_pdf_isolated(heavy_pdf(), seconds=60)
+    assert refusal.value.code == "unreadable" and time.monotonic() - started < 60  # the limit stopped it, not the clock
+
+
+@linux_only
+@pytest.mark.parametrize("name", ["11-knee-long-report.pdf", "16-lumbar-rehabilitation.pdf", "18-hip-letter-long.pdf"])
+def test_the_largest_fake_pdfs_fit_under_the_memory_limit(name: str) -> None:
+    assert check_pdf_isolated(read(name), seconds=60).pages
+
+
+@linux_only
+def test_a_full_report_of_the_most_pages_fits_under_the_memory_limit() -> None:
+    assert len(check_pdf_isolated(dense_report(), seconds=60).pages) == MAX_PAGES
+
+
+def test_every_page_is_freed_after_it_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    done: list[tuple[str, int]] = []
+    extract, close = Page.extract_text, Page.close
+
+    def read_text(page: Page, **kwargs: Any) -> str:
+        if type(page) is Page:  # not a cropped part of one
+            done.append(("read", page.page_number))
+        return extract(page, **kwargs)
+
+    def closed(page: Page) -> None:
+        done.append(("closed", page.page_number))
+        close(page)
+
+    monkeypatch.setattr(Page, "extract_text", read_text)
+    monkeypatch.setattr(Page, "close", closed)
+    assert len(check_pdf(dense_report(3)).pages) == 3
+    # before the next page is read, not only when the file closes
+    assert done[:6] == [(what, number) for number in (1, 2, 3) for what in ("read", "closed")]
+
+
+@linux_only
+def test_a_tighter_limit_already_there_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    import resource  # not on Windows
+
+    def never(*args: Any) -> None:
+        raise AssertionError("the limit was changed")
+
+    monkeypatch.setattr(resource, "getrlimit", lambda which: (2**20, 2**20))
+    monkeypatch.setattr(resource, "setrlimit", never)
+    assert pdf_check.check_within_memory(read("01-knee-consultation.pdf")).pages

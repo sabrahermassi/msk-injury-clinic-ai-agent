@@ -18,7 +18,7 @@ def unsafe_urls(env: Mapping[str, str]) -> list[str]:
     """What is wrong with the database URLs that are set: each must name a *_test database, and a user whose password
     setup_db sets must be a *_test user, because users are shared by all databases on a server.
     Never shows a URL: it holds a password."""
-    sets_password = {"READER_DATABASE_URL"} | ({"DATABASE_URL"} if env.get("ADMIN_DATABASE_URL") else set())
+    sets_password = {"READER_DATABASE_URL", "WORKER_DATABASE_URL"} | ({"DATABASE_URL"} if env.get("ADMIN_DATABASE_URL") else set())
     wrong = []
     for key in DATABASE_URLS:
         if not env.get(key):
@@ -64,6 +64,14 @@ def guard_off(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def database_urls_come_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test: the database URLs are put back afterwards. Starting the worker removes some from the environment."""
+    for name in DATABASE_URLS:
+        if name in os.environ:  # noqa: TID251 - the tests' own settings
+            monkeypatch.setenv(name, os.environ[name])  # noqa: TID251
+
+
+@pytest.fixture(autouse=True)
 def default_callers(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every test: the default allowed Host names and Origins, even if your shell sets others, so the test clients
     on http://localhost are served. Tests of the settings (tests/core/test_allowed_callers.py) set their own."""
@@ -99,3 +107,4 @@ def eval_database(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost/injury_eval")
     monkeypatch.setenv("READER_DATABASE_URL", "postgresql://r:p@localhost/injury_eval")
     monkeypatch.delenv("ADMIN_DATABASE_URL", raising=False)
+    monkeypatch.delenv("WORKER_DATABASE_URL", raising=False)

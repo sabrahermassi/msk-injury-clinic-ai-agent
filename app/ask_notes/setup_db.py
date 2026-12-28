@@ -9,7 +9,7 @@ from app.core.migrate import migrate
 
 
 def setup_db() -> None:
-    """Apply the missing migrations, then create the writer and the read-only user. Safe to run again.
+    """Apply the missing migrations, then create the writer, the read-only user and the worker's user. Safe to run again.
 
     It connects as ADMIN_DATABASE_URL (or DATABASE_URL when that is not set): the one user that may change the schema.
     The users are not in a migration, because their passwords come from the settings.
@@ -20,6 +20,7 @@ def setup_db() -> None:
         with conn.transaction():
             setup_writer(conn)  # first: it refuses a writer that is also the reader, before the reader is touched
             setup_reader(conn)
+            setup_worker(conn)
             check_admin_only_functions(conn)
 
 
@@ -81,6 +82,62 @@ def setup_writer(conn: psycopg.Connection) -> str | None:
     conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION public.delete_audit_of(text), public.delete_old_audit() TO {}").format(name))
     check_writer_limited(conn, user)
     return user
+
+
+# The worker's rights, and nothing else. An audit row can be added, not read.
+WORKER_RIGHTS = {"jobs": "SELECT, UPDATE, DELETE", "documents": "SELECT, INSERT", "chunks": "SELECT, INSERT", "audit_log": "INSERT"}
+
+
+def setup_worker(conn: psycopg.Connection) -> str | None:
+    """The user the PDF worker runs as, from WORKER_DATABASE_URL. It parses files from outside, so it gets only
+    the rights in WORKER_RIGHTS. Returns its name, or None when WORKER_DATABASE_URL is not set."""
+    worker = user_of("WORKER_DATABASE_URL")
+    if worker is None:
+        return None
+    user, password = worker
+    current = conn.execute("SELECT current_user, current_database()").fetchone()
+    assert current is not None
+    others = [found for found in (user_of("DATABASE_URL"), user_of("READER_DATABASE_URL")) if found is not None]
+    if user in [current[0], *(found[0] for found in others)]:
+        raise ValueError("WORKER_DATABASE_URL must use its own user, not the one in another database URL")
+    database = conninfo_to_dict(os.environ["WORKER_DATABASE_URL"]).get("dbname")  # noqa: TID251 - set: user_of read it above
+    if database != current[1]:
+        raise ValueError("WORKER_DATABASE_URL must name the same database as DATABASE_URL")
+    role = conn.execute("SELECT rolsuper FROM pg_roles WHERE rolname = %s", (user,)).fetchone()
+    if role is not None and role[0]:
+        raise ValueError(f"{user} is a superuser: the worker's user must be a new, plain user")
+    name = sql.Identifier(user)
+    action = sql.SQL("ALTER" if role else "CREATE")
+    conn.execute(sql.SQL("{} ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD {}").format(
+        action, name, sql.Literal(password)))
+    conn.execute(sql.SQL("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {}").format(name))
+    conn.execute(sql.SQL("REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM {}").format(name))
+    for table, rights in WORKER_RIGHTS.items():
+        conn.execute(sql.SQL("GRANT {} ON {} TO {}").format(sql.SQL(rights), sql.Identifier(table), name))
+    for table in ("documents", "chunks", "audit_log"):
+        found = conn.execute("SELECT pg_get_serial_sequence(%s, 'id')", (table,)).fetchone()
+        if found is not None and found[0]:
+            conn.execute(sql.SQL("GRANT USAGE ON SEQUENCE {} TO {}").format(sql.SQL(str(found[0])), name))
+    conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION {} TO {}").format(sql.SQL(UPLOAD_LOCK), name))
+    check_writer_limited(conn, user)
+    check_worker_reach(conn, user)
+    return user
+
+
+def check_worker_reach(conn: psycopg.Connection, user: str) -> None:
+    """A grant to PUBLIC would give the worker more than WORKER_RIGHTS: check what it can really reach."""
+    rows = conn.execute(
+        "SELECT c.relname, p.privilege FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+        " CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) AS p(privilege)"
+        " WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'f')"
+        # A grant on one column counts too. DELETE can't be granted on a column, and asking about one is an error.
+        " AND CASE p.privilege WHEN 'DELETE' THEN has_table_privilege(%(user)s, c.oid, p.privilege)"
+        "     ELSE has_any_column_privilege(%(user)s, c.oid, p.privilege) END ORDER BY 1, 2",
+        {"user": user},
+    ).fetchall()
+    extra = [f"{privilege} on {table}" for table, privilege in rows if privilege not in WORKER_RIGHTS.get(table, "")]
+    if extra:
+        raise ValueError(f"{user} can still {', '.join(extra)}. Remove those grants and any grant to PUBLIC, then run setup_db again.")
 
 
 def check_writer_limited(conn: psycopg.Connection, user: str) -> None:

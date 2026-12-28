@@ -174,7 +174,7 @@ docker compose up -d --wait
 uv run --env-file .env python -m app.ask_notes.setup_db
 ```
 
-**Optional, recommended: a writer user.** By default the service connects as the database owner, who can also change the schema. To run it as a user that can change rows only: in `.env`, add `ADMIN_DATABASE_URL=` with the value `DATABASE_URL` has now, then set `DATABASE_URL` to `postgresql://injury_writer:<a password you pick>@localhost:5432/injury_ai`, and run `setup_db` again. It creates the user. See the [data model](docs/redesign/data-model.md#database-roles).
+**Optional, recommended: a writer user.** By default the service connects as the database owner, who can also change the schema. To run it as a user that can change rows only: in `.env`, add `ADMIN_DATABASE_URL=` with the value `DATABASE_URL` has now, then set `DATABASE_URL` to `postgresql://injury_writer:<a password you pick>@localhost:5432/injury_ai`, and run `setup_db` again. It creates the user. The same way, `WORKER_DATABASE_URL` with its own user (`injury_worker`) and password gives the PDF worker a user with only the rights it needs. See the [data model](docs/redesign/data-model.md#database-roles).
 
 **Test database**, once, before you run the Python tests. They write and delete rows, so they refuse a database whose name does not end in `_test`.
 
@@ -197,7 +197,7 @@ Keep the name `injury_reader_test`: Postgres users are shared by all databases o
 docker compose exec db createdb -U injury injury_eval
 ```
 
-Then make a file named `.env.eval` (git ignores it): a copy of `.env`, with the database name changed to `injury_eval` in `DATABASE_URL`, `READER_DATABASE_URL` and, if you set it, `ADMIN_DATABASE_URL`. Change nothing else in those lines: Postgres users and their passwords are shared by all databases on the server. Load the made-up notes:
+Then make a file named `.env.eval` (git ignores it): a copy of `.env`, with the database name changed to `injury_eval` in `DATABASE_URL`, `READER_DATABASE_URL` and, if you set them, `ADMIN_DATABASE_URL` and `WORKER_DATABASE_URL`. Change nothing else in those lines: Postgres users and their passwords are shared by all databases on the server. Load the made-up notes:
 
 ```bash
 uv run --env-file .env.eval python -m app.agent.golden_run --load
