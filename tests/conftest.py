@@ -64,6 +64,14 @@ def guard_off(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def database_urls_come_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test: the database URLs are put back afterwards. Starting the worker removes some from the environment."""
+    for name in DATABASE_URLS:
+        if name in os.environ:  # noqa: TID251 - the tests' own settings
+            monkeypatch.setenv(name, os.environ[name])  # noqa: TID251
+
+
+@pytest.fixture(autouse=True)
 def default_callers(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every test: the default allowed Host names and Origins, even if your shell sets others, so the test clients
     on http://localhost are served. Tests of the settings (tests/core/test_allowed_callers.py) set their own."""

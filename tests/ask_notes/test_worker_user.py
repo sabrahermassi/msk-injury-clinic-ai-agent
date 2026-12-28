@@ -51,8 +51,6 @@ def test_the_worker_saves_a_pdf_as_its_own_user(worker_url: str, monkeypatch: py
     upload()
     with monkeypatch.context() as patch:
         patch.setenv("DATABASE_URL", "unused")
-        patch.setenv("ADMIN_DATABASE_URL", admin_url())  # recorded, so what the worker drops comes back
-        patch.setenv("READER_DATABASE_URL", "unused")
         worker.use_own_database_user()
         with connect() as conn:
             assert conn.execute("SELECT current_user").fetchone() == (WORKER,)
@@ -108,8 +106,7 @@ def test_a_worker_that_can_read_one_column_through_public_is_refused(worker_url:
 
 
 def test_the_url_is_used_only_when_set(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("ADMIN_DATABASE_URL", "READER_DATABASE_URL", "WORKER_DATABASE_URL"):
-        monkeypatch.delenv(name, raising=False)
+    monkeypatch.delenv("WORKER_DATABASE_URL", raising=False)
     before = os.environ["DATABASE_URL"]
     worker.use_own_database_user()
     assert os.environ["DATABASE_URL"] == before
