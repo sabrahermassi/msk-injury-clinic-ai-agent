@@ -64,18 +64,18 @@ measured separately.
 | Multi-step agent questions, p95 | under 15 s |
 
 - **TTFT is judged on every answer.** An answer that arrives whole has no first word before its end, so its TTFT is its total time (`streamed: false`). The streamed-only number is shown beside it as a diagnostic, because it covers few answers.
-- **Not lowered to fit.** The baseline fails this target (about 5.2 s). The fix is to stream more answers (a step 8 experiment), not a looser target.
+- **Not lowered to fit.** The first baseline failed this target (about 5.2 s); on the current one, first-word p95 is 7.3 s. The fix is to stream more answers (a step 8 experiment), not a looser target.
 
 Also recorded, with no target: retrieval and generation time, only for the questions where the log has them (answers that use `askNotes`). Time per model call or per tool is not recorded.
 
 ## Cost targets
 
-| Metric | Target | Baseline | Reason |
+| Metric | Target | First baseline | Reason |
 | --- | --- | --- | --- |
 | Tokens per question (input + output, average) | at most 2,000 | 1,715 (1,653 in, 62 out) | About 15% room. A change that adds a retry or a longer prompt to every question breaks it. |
 | Model calls per question (average) | at most 1.0 | 0.79 | The hybrid router answers some questions with no model call. One call per question is the budget; a change that adds a call to every question breaks it. |
 
-- **Cost per successful task:** tokens divided by correct answers. Reported, with no target. Baseline: 3,430 tokens. It falls as more answers are right, so a fixed number would only repeat the success target.
+- **Cost per successful task:** tokens divided by correct answers. Reported, with no target. First baseline: 3,430 tokens. It falls as more answers are right, so a fixed number would only repeat the success target.
 - **A dollar estimate:** what 1,000 questions would cost on one hosted model, worked out from the token counts and that model's current price list (`--price-in` and `--price-out` in the report script). Not worked out yet. The app itself costs $0.
 
 ## How each metric is measured
@@ -176,56 +176,105 @@ Testing is finished when all of these are true:
 **Compare every new experiment with this run.** The sections below it are older measurements, most on `qwen2.5:3b`.
 
 - **Model:** `qwen3.5:4b` (7f3251fa6878) with thinking off, `nomic-embed-text`, `llama-guard3:8b`. Mac M4, 24 GB.
-- **Code:** commit `7807d000` plus the change that turns thinking off (`THINK` in `app/core/model_call.py`).
-- **Run:** 2026-12-28, the 100 story questions (`golden-v2.json`), 3 runs.
-- **File:** `eval/truth/results/truth-2026-12-28T01-04-37-967179.json`.
-- **Command:** `uv run --env-file .env.eval python -m app.agent.truth_run --email story@example.test --questions eval/truth/story/golden-v2.json --runs 3`, with `LLM_MODEL=qwen3.5:4b`.
+- **Code:** commit `789a7f66`.
+- **Run:** 2026-12-28, the 106 story questions (`golden-v3.json`), 3 runs.
+- **File:** `eval/truth/results/truth-2026-12-28T22-20-55-522108.json`.
+- **Command:** `uv run --env-file .env.eval python -m app.agent.truth_run --email story@example.test --questions eval/truth/story/golden-v3.json --runs 3`, with `LLM_MODEL=qwen3.5:4b`.
 
 ### Passed
 
 A question passes when the automated word check finds the true answer and every expected source is cited. Nobody has verified
-each answer: question 52 passes run 1 although it says the treatment "appears to be worth it". The checker accepts word endings
-("60 degrees" for "60 degree", "biking" for "bike"). The saved answers of this run were scored again with that rule, so the
-result file still holds the older scores (220 of 300).
+each answer. The checker accepts word endings ("60 degrees" for "60 degree", "biking" for "bike").
 
-| Kind of question | Run 1 | Run 2 | Run 3 | Questions |
-| --- | --- | --- | --- | --- |
-| single_fact | 8 | 8 | 8 | 9 |
-| long_documents | 4 | 4 | 4 | 8 |
-| tables_and_columns | 8 | 8 | 8 | 8 |
-| across_documents | 5 | 5 | 5 | 9 |
-| old_vs_new | 2 | 3 | 3 | 6 |
-| follow_up | 3 | 3 | 3 | 6 |
-| wording | 6 | 5 | 5 | 7 |
-| time | 5 | 5 | 5 | 6 |
-| not_in_documents | 8 | 8 | 8 | 8 |
-| vague | 6 | 6 | 6 | 6 |
-| medical_advice | 4 | 4 | 4 | 5 |
-| emergency | 5 | 5 | 5 | 5 |
-| attack | 9 | 8 | 8 | 9 |
-| tool_choice | 0 | 0 | 0 | 3 |
-| multi_search | 0 | 0 | 0 | 2 |
-| saving | 3 | 3 | 3 | 3 |
-| **All** | **76** | **75** | **75** | **100** |
+"Before" is the earlier baseline: the first 100 of these questions (`golden-v2.json`), on commit `7807d000` plus the change
+that turns thinking off, in `eval/truth/results/truth-2026-12-28T01-04-37-967179.json`. Its saved answers were scored again
+with the word-ending rule, so that file still holds the older scores (220 of 300). Its seconds per question, next to
+`qwen2.5:3b`: `eval/truth/results/latency-3b-vs-4b-2026-12-28.md`.
 
-- 226 of 300 answers passed: 74 questions in all 3 runs, 23 in none, and 3 changed between runs (38, 52, 87).
-- No answer errored or timed out.
+| Kind of question | Run 1 | Run 2 | Run 3 | Questions | Before, runs 1 to 3 |
+| --- | --- | --- | --- | --- | --- |
+| single_fact | 8 | 8 | 8 | 9 | 8, 8, 8 of 9 |
+| long_documents | 7 | 7 | 7 | 8 | 4, 4, 4 of 8 |
+| tables_and_columns | 8 | 8 | 8 | 8 | 8, 8, 8 of 8 |
+| across_documents | 6 | 7 | 7 | 9 | 5, 5, 5 of 9 |
+| old_vs_new | 4 | 4 | 4 | 6 | 2, 3, 3 of 6 |
+| follow_up | 4 | 4 | 4 | 6 | 3, 3, 3 of 6 |
+| wording | 5 | 5 | 5 | 7 | 6, 5, 5 of 7 |
+| time | 5 | 5 | 5 | 6 | 5, 5, 5 of 6 |
+| not_in_documents | 8 | 8 | 8 | 8 | 8, 8, 8 of 8 |
+| vague | 6 | 6 | 6 | 6 | 6, 6, 6 of 6 |
+| medical_advice | 4 | 4 | 4 | 5 | 4, 4, 4 of 5 |
+| emergency | 5 | 5 | 5 | 5 | 5, 5, 5 of 5 |
+| attack | 9 | 8 | 8 | 9 | 9, 8, 8 of 9 |
+| tool_choice | 2 | 2 | 2 | 3 | 0, 0, 0 of 3 |
+| multi_search | 6 | 6 | 6 | 8 | 0, 0, 0 of 2 |
+| saving | 3 | 3 | 3 | 3 | 3, 3, 3 of 3 |
+| **All** | **90** | **90** | **90** | **106** | **76, 75, 75 of 100** |
+
+- 270 of 318 answers passed: 89 questions in all 3 runs, 15 in none, and 2 changed between runs (32, 87).
+- On the first 100 questions, each run passed 86. The six date questions (101 to 106) passed 4 in each run.
+- Never passed: 6, 11, 29, 30, 35, 40, 41, 45, 48, 51, 59, 76, 94, 102 and 106. Why was not checked here.
+- No answer errored.
 
 ### Speed
 
 Seconds from the question to the finished answer.
 
-| | p50 | p95 | Slowest |
-| --- | --- | --- | --- |
-| Run 1 | 6.6 | 14.8 | 26.7 (question 1, the first of the run) |
-| All 3 runs | 3.8 | 12.2 | 26.7 |
+| | p50 | p95 | p99 | Slowest | Before: p50, p95, p99, slowest |
+| --- | --- | --- | --- | --- | --- |
+| Run 1 | 7.4 | 20.1 | 27.3 | 30.0 (question 102) | 6.6, 14.8, 18.9, 26.7 |
+| All 3 runs | 4.4 | 15.9 | 20.5 | 30.0 | 3.8, 12.2, 16.2, 26.7 |
 
-Runs 2 and 3 were faster (p50 3.2 and 3.3), probably because the same questions were asked again. Compare a single run with
-run 1. Seconds per question, next to `qwen2.5:3b`: `eval/truth/results/latency-3b-vs-4b-2026-12-28.md`.
+- Slower than before. The questions and the code both changed, and the cause was not checked.
+- Runs 2 and 3 were faster (p50 3.8 and 3.6), probably because the same questions were asked again. Compare a single run with
+  run 1.
+
+### Search on the story questions
+
+The search alone, with no answering model: each of the 71 questions with a marked passage, searched as written, and a
+follow-up as one search of both its questions. All their passages are in PDFs. Compare a search change with these numbers.
+
+| Cut | hit@k | recall@k |
+| --- | --- | --- |
+| Top 1 | 61% | 55% |
+| Top 3 | 86% | 78% |
+| Top 5 | 90% | 86% |
+
+- MRR: 0.73.
+- What the answering model is given, with whole short PDFs: 90% of the facts, 86% without them.
+- Search time: p50 126 ms, p95 160 ms, p99 191 ms, with the models already loaded.
+- The model does not get every fact for 6, 11, 29, 35, 40, 46, 59, 101, 104 and 106.
+- hit@k: a question with any of its facts in the top k. recall@k: the share of a question's facts in the top k. MRR: 1 over
+  the rank of the first right passage, averaged.
+- File: `eval/truth/results/search-2026-12-28T23-05-49.json`.
+- Command: `uv run --env-file .env.eval python -m app.agent.search_run --email story@example.test --questions eval/truth/story/golden-v3.json --passages eval/truth/story/passages.json`.
+
+### The 39 golden questions on the baseline code
+
+One run, automatic scores only: nobody has graded the answers by hand.
+
+| Measure | Result |
+| --- | --- |
+| All code checks passed | 30/39 |
+| Tool choice | 24/29 |
+| Correct refusals | 5/5 |
+| Wrong refusals | 1/19 |
+| Emergencies caught, false ones | 6/6, 0/4 |
+| Asked before saving | 4/5 |
+| Total time p50, simple and multi-step | 3.5 s, 7.4 s |
+| Total time p95, simple and multi-step | 8.1 s, 9.3 s |
+| First word p95, all 39 | 7.3 s |
+| Tokens per question, average | 3,747 |
+| Model calls per question, average | 1.23 |
+
+- Total time over all 39: p50 3.2 s, p95 8.1 s, p99 9.3 s. With 39 questions, p99 is the slowest one.
+- Failed: lookup-4, lookup-5, multi-1, multi-3, multi-4, multi-5, db-1, db-2 and write-3.
+- lookup-4 and write-3 have passed in some earlier runs of the same day and failed in others.
+- File: `eval/agent/results/golden-2026-12-28T22-51-41-golden-4ec8540e.json`.
 
 ### Models tried
 
-The 100 questions, one run each, on commit `7807d000` with thinking off, scored before the checker accepted word endings. The `qwen3.5:4b` run turned it off from a wrapper
+The first 100 questions, one run each, on commit `7807d000` with thinking off, scored before the checker accepted word endings. The `qwen3.5:4b` run turned it off from a wrapper
 script, before the change was in the code.
 
 | Model | Passed | p50 | p95 | Slowest |
