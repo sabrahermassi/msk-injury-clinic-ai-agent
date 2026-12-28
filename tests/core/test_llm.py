@@ -203,3 +203,28 @@ def test_chat_sends_no_output_limit_unless_asked(tokens: list[tuple[int | None, 
     assert FakeClient.sent[0]["options"] == {"temperature": 0, "num_ctx": llm.NUM_CTX}
     assert FakeClient.sent[1]["options"] == {"temperature": 0, "num_ctx": llm.NUM_CTX, "num_predict": 600}
     assert FakeClient.sent[1]["format"] == "json"
+
+
+def test_every_chat_call_turns_thinking_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent: list[Any] = []
+
+    class Recording:
+        def __init__(self, **kwargs: Any) -> None:
+            pass
+
+        def chat(self, **kwargs: Any) -> Any:
+            sent.append(kwargs["think"])
+            reply = ChatResponse(message=Message(role="assistant", content="{}"), done=True)
+            return iter([reply]) if kwargs.get("stream") else reply
+
+    monkeypatch.setenv("LLM_MODEL", "test-model")
+    monkeypatch.setenv("OLLAMA_URL", "http://ollama.test")
+    monkeypatch.setattr(llm, "Client", Recording)
+
+    llm.warm_up()
+    llm.chat(MESSAGES)
+    llm.chat_with_tools(MESSAGES, None)
+    llm.chat_with_tools_stream(MESSAGES, None, lambda _: None)
+    list(llm.chat_stream(MESSAGES))
+
+    assert sent == [False] * 5

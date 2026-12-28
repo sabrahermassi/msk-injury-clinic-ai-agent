@@ -42,6 +42,7 @@ from app.agent.agent import (
     check_answer,
     system_prompt,
     without_ids,
+    drop_copied_sources,
 )
 from app.agent.memory import NOTES_UNSEARCHED, Memory, for_memory
 from app.agent.tools import NOT_ANSWERED, AskNotesArgs, Tool, ToolRegistry, default_registry, report_found, reporting_reads
@@ -2258,3 +2259,27 @@ def test_ask_user_with_no_question_after_a_failed_search_says_so() -> None:
     registry.register(TOOLS.get("askUser"))
     model = FakeModel(tool_call("searchNotes", query="ankle"), tool_call("askUser"))
     assert run_agent("How is the elbow", registry, chat=model).answer == NOTES_UNSEARCHED
+
+
+def test_looking_for_a_copied_sources_line_stays_fast_on_a_long_run_of_spaces() -> None:
+    content = "Hello." + " " * 100_000 + "x"
+    started = time.monotonic()
+    assert drop_copied_sources(content) == content
+    assert time.monotonic() - started < 1
+
+
+def test_the_space_before_a_copied_sources_line_is_cut_and_the_line_alone_kept() -> None:
+    line = "(Sources: note 7 dated 2026-04-02.)"
+    assert drop_copied_sources(f"Your knee hurt.\n{line} ") == "Your knee hurt."
+    assert drop_copied_sources(line) == line  # kept, so it is refused
+
+
+@pytest.mark.parametrize(("tag", "answer"), [
+    ("\n(Sources: note 7 dated 2026-04-02.)", "Your knee hurt."),
+    (" (Sources: document 3 dated no date, note 7 dated 2026-04-02.)", "Your knee hurt."),
+])
+def test_a_copied_sources_line_is_cut_and_the_answer_kept(tag: str, answer: str) -> None:
+    history = [{"role": "user", "content": "What did I write?"},
+               {"role": "assistant", "content": "Noted.\n(Sources: note 7 dated 2026-04-02.)"}]
+    ran = run_agent("Which side did I tell you?", TOOLS, chat=FakeModel(text(answer + tag)), history=history)
+    assert (ran.stop_reason, ran.answer) == ("answered", answer)

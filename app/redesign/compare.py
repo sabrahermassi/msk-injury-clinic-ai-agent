@@ -42,6 +42,7 @@ from app.ask_notes.retrieve import RetrievedChunk, retrieve
 from app.core.database_guard import require_eval_database
 from app.core.db import connect
 from app.core.env import require_env
+from app.core.model_call import THINK
 from app.rag_evals.retrievers import make_retriever
 from app.redesign.measure_data import estimate_tokens
 from app.redesign.synthetic import SYNTHETIC_USER, TRUTH_USER
@@ -90,6 +91,9 @@ def load_golden(path: Path = GOLDEN_PATH) -> list[GoldenCase]:
 
 
 ORDINAL = re.compile(r"(?<=\d)(?:st|nd|rd|th)\b")
+# Shorter words take no ending: "not" would match "noting".
+ENDS_IN_A_WORD = re.compile(r"[a-z]{4}$")
+SIDES = {"left", "right"}  # "patient rights" does not name a hand
 
 
 def matches(answer: str, expect: list[list[str]], forbid: list[str] | None = None) -> bool:
@@ -105,7 +109,10 @@ def word_pattern(word: str) -> str:
     word = word.lower()
     start = r"(?<!\w)" if word[0].isalnum() else ""
     end = r"(?!\w)" if word[-1].isalnum() else ""
-    return start + re.escape(word) + end
+    body = re.escape(word)
+    if ENDS_IN_A_WORD.search(word) and word.split()[-1] not in SIDES:
+        body = re.escape(word[:-1]) + "(?:e|es|ed|ing)" if word.endswith("e") else body + "(?:s|es|ed|ing)?"
+    return start + body + end
 
 
 @dataclass
@@ -136,6 +143,7 @@ def ollama_call(messages: list[dict[str, str]], model: str | None = None) -> str
     response = client.chat(
         model=model or require_env("LLM_MODEL"),
         messages=messages,
+        think=THINK,
         options={"temperature": 0, "num_ctx": context_size(tokens), "num_predict": MAX_REPLY_TOKENS},
     )
     return response.message.content or ""

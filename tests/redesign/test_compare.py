@@ -36,6 +36,8 @@ from app.redesign.compare import (
         ("In April.", [["april"], ["3"]], False),  # every group must match
         ("A volar plate sprain.", [["volar plate"]], True),
         ("Time: 1:52:40", [["1:52"]], True),
+        ("It was your right hand.", [["right"]], True),
+        ("The notes discuss patient rights.", [["right"]], False),
     ],
 )
 def test_matches(answer: str, expect: list[list[str]], ok: bool) -> None:
@@ -481,3 +483,14 @@ def test_run_select_cannot_read_other_users_however_notes_is_spelled() -> None:
     finally:
         with connect(with_vectors=False) as conn:
             conn.execute("DELETE FROM notes WHERE user_id = ANY(%s)", ([mine, other],))
+
+
+@pytest.mark.parametrize(("answer", "word", "ok"), [
+    ("Raised to 60 degrees.", "60 degree", True),
+    ("Stationary biking twice a week.", "bike", True),
+    ("Two injections were given.", "injection", True),
+    ("It was noted.", "not", False),
+    ("The biker left.", "bike", False),
+])
+def test_word_endings(answer: str, word: str, ok: bool) -> None:
+    assert compare.matches(answer, [[word]]) is ok

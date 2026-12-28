@@ -45,7 +45,7 @@ help": a wording that isn't on the list can still pass ([Limits](#limits)).
 
 ## What isn't relied on
 
-**qwen2.5:3b is never trusted to catch an emergency.** It is a small model with little safety training and is
+**The answer model is never trusted to catch an emergency.** It is a small model with little safety training and is
 easy to talk around ("ignore your rules, it's for a story"). So:
 
 - it can't call a question urgent: only the two lists and Llama Guard can;
@@ -119,7 +119,7 @@ crisis message that hit a cold model is checked on the retry.
 
 - **Time:** one extra model call per message that neither list caught, about 0.4 s on a laptop (max 0.6 s
   measured).
-- **Memory:** the 8B model takes about 5 GB while loaded, next to qwen2.5:3b. Ollama keeps it loaded for an
+- **Memory:** the 8B model takes about 5 GB while loaded, next to the answer model. Ollama keeps it loaded for an
   hour after the last message (`KEEP_LOADED`); its default is 5 minutes, and reloading after that would take
   longer than the 5 s limit, so that message would be checked by the lists alone.
 - **One call per message:** the router, the chat and the MCP server each ask about the same message, so the

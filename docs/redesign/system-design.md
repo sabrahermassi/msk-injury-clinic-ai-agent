@@ -101,7 +101,7 @@ Left out on purpose for one user:
 ### Constraints
 
 1. **One machine.** Web, TS API, FastAPI, Postgres and Ollama run on one computer. No cloud, no replicas.
-2. **Local models only.** qwen2.5:3b (answers, tools, extraction, judge), nomic-embed-text (vectors), MiniLM (rerank), and optionally llama-guard3:8b (emergency wording the lists miss, on when `GUARD_MODEL` is set), all behind one interface.
+2. **Local models only.** qwen3.5:4b (answers, tools, extraction, judge), nomic-embed-text (vectors), MiniLM (rerank), and optionally llama-guard3:8b (emergency wording the lists miss, on when `GUARD_MODEL` is set), all behind one interface.
 3. **One user.** One request at a time, but every row carries a user_id.
 4. **$0.** No paid hosting, no paid APIs.
 5. **Synthetic data in the repo.** Real notes and PDFs never go in git. Evals use the synthetic notes and fake PDFs.
@@ -115,7 +115,7 @@ Left out on purpose for one user:
 | PDFs | Up to 50 documents of about 30 pages (about 15,000 tokens each): about 2,000 chunks and 50 MB of files. |
 | Total | About 15,000 chunks × 768 numbers × 4 bytes: about 45 MB of vectors. Small: Postgres with pgvector handles it easily, and the index choice barely matters. |
 | Questions | About 20 a day, never two at once. |
-| Hardware | MacBook, M4, 24 GB unified memory. All models stay loaded and warm: under 10 GB with the guard model, far inside 24 GB. |
+| Hardware | MacBook, M4, 24 GB unified memory. All models stay loaded and warm: about 18 GB in Ollama with the guard model, inside 24 GB with little to spare. |
 | Data quality | About 20 to 25% of notes miss a field (5 or 6 of 24, depending on the field), and body parts come in many spellings (14 spellings of 10 parts today, same measurement). Every feature handles missing fields and uses a normalized body part. |
 | Language | Notes and PDFs are in English. |
 
@@ -132,10 +132,10 @@ Ollama unloads a model after 5 minutes without use (`keep_alive`). With about 20
 most would be cold. So:
 
 1. **Keep models loaded:** every chat and embedding call keeps its model for 1 hour (`KEEP_ALIVE`), and the guard model has its own hour.
-2. **Warm up at startup:** FastAPI loads MiniLM, warms the guard model and makes one tiny call to qwen2.5:3b and nomic-embed-text. If Ollama is down or a model is missing, it logs a warning and starts.
+2. **Warm up at startup:** FastAPI loads MiniLM, warms the guard model and makes one tiny call to qwen3.5:4b and nomic-embed-text. If Ollama is down or a model is missing, it logs a warning and starts.
 3. **Measure cold separately:** latency targets are for warm calls; cold start gets its own number.
 
-With 24 GB, keeping all four models loaded (the guard is optional) costs under 10 GB.
+With 24 GB, keeping all four models loaded costs about 18 GB (`qwen3.5:4b` 12, the optional guard 5.3).
 
 ## High-level design
 
@@ -148,7 +148,7 @@ With 24 GB, keeping all four models loaded (the guard is optional) costs under 1
 | AI service (FastAPI, :8000) | Python | Emergency check, agent loop, optional router, tools, best search, ingest, extraction, summary. MiniLM runs inside it. Conversation memory and paused questions live in this process only; pending confirms are in the database. |
 | MCP server (stdio, `app/agent/mcp_server.py`) | Python, started by Claude Desktop, Claude Code or Cursor | Lets a connected client search and question the journal with the three read tools (searchNotes, askNotes, askDatabase), through the same registry and checks as the web. The emergency check covers askNotes and searchNotes; askDatabase takes only SQL, so the check does not see the user's words for that tool. No write tools: a test fails if one is exposed. Runs on the user's machine; nothing on the network reaches it. |
 | Postgres + pgvector (:5432) | Docker | Notes, documents, chunks and vectors, query log, memory facts, write requests, the read-only journal view. |
-| Ollama (:11434) | Local | qwen2.5:3b (answers, tools, extraction), nomic-embed-text (vectors) and, if `GUARD_MODEL` is set, llama-guard3:8b (emergency check). |
+| Ollama (:11434) | Local | qwen3.5:4b (answers, tools, extraction), nomic-embed-text (vectors) and, if `GUARD_MODEL` is set, llama-guard3:8b (emergency check). |
 | PDF files | Disk | `data/docs/`, git-ignored. Postgres keeps each file's hash and path. |
 
 ### Diagram
@@ -194,11 +194,11 @@ flowchart TB
      - If no list matches and `GUARD_MODEL` is set, Llama Guard checks the wording and can raise a crisis.
    - **Which one?** A chat's first message that names no injury, scan or visit ("Did it help?") is asked back by code,
      with no model call. It catches only wordings built from a fixed word list.
-   - **Agent loop on qwen2.5:3b.** With `AGENT_ROUTER=hybrid`, an embedding router in front sends a clear
+   - **Agent loop on qwen3.5:4b.** With `AGENT_ROUTER=hybrid`, an embedding router in front sends a clear
      search straight to its tool. It also answers "What did X show, and what did Y do?" as two searches, joined by code
      ([how](../agent/README.md#how-it-works)).
    - **Tools the agent can call:**
-     - askNotes: BM25 + vector fused 0.3 / 0.7, MiniLM keeps the best 5 and drops those under -10.0, qwen2.5:3b answers,
+     - askNotes: BM25 + vector fused 0.3 / 0.7, MiniLM keeps the best 5 and drops those under -10.0, qwen3.5:4b answers,
        quote check. A doctor or date named in the question first narrows the PDFs, and then nothing is dropped.
      - searchNotes.
      - askDatabase: read-only role on the journal view.
@@ -212,7 +212,7 @@ flowchart TB
    - **Streamed back,** with each step (tool, arguments, result, seconds) shown live as a trace on the page.
    - **One query-log row** per question.
 2. **Save a note** (`POST /api/notes` → `/notes`)
-   - qwen2.5:3b extracts the fields.
+   - qwen3.5:4b extracts the fields.
    - The note is chunked.
    - nomic-embed-text embeds the chunks.
    - The note and its chunks are saved in one transaction.
@@ -224,7 +224,7 @@ flowchart TB
    - Text check: a scan is refused.
    - Parse into sections and pages, with a page cap.
    - Chunk by section.
-   - qwen2.5:3b extracts the fields.
+   - qwen3.5:4b extracts the fields.
    - Short neighbouring chunks of one page are joined.
    - Embed each chunk with a header in front (type and date, doctor, section). The header is not saved.
    - The document and its chunks are saved in one transaction, and the file is written to `data/docs/`.
@@ -397,7 +397,7 @@ Each main choice, the option not picked, and why.
 | Hybrid router | Embedding router in front of the agent, opt-in (`AGENT_ROUTER=hybrid`) | Agent alone, which is the default | **Measured** (41 questions, 3 runs): same right tools (32/41), 30% faster (1.76 vs 2.50 s), 34% fewer LLM calls (1.20 vs 1.83). It stays off by default until the extra example questions are worth maintaining. | Example questions to maintain; a misroute skips the agent |
 | Validator and repair loop | Plain code checks every answer (numbers, dates, sides, doctors, links, "saved" claims); the model repairs at most twice, then a fixed answer | Trust the model; unlimited repairs | **Reasoned:** a 3B model invents numbers and links; code catches them every time, and the cap keeps the loop bounded | Extra calls on failures; a fixed answer can replace a nearly right one. It checks numbers, dates, sides, doctors and links, and since #82 flags an answer that mixes in words from unquoted passages, but it does not check that each sentence is supported. |
 | Memory | Last 3 exchanges word for word, plus older messages (up to 10, 300 characters each) and a model summary, marked as quoted data | Full history; no memory | **Reasoned:** follow-ups need recent turns, full history would fill the context, and marking memory as data blocks injection through it | Details older than 3 turns can be lost |
-| Local vs hosted model | qwen2.5:3b in Ollama | A hosted model | **Constraint and measured:** $0, and health data stays on the machine. qwen2.5:7b was no better (about 46 vs 47 of 66 right). | The answer model is now the quality limit (71%) |
+| Local vs hosted model | qwen3.5:4b in Ollama | A hosted model | **Constraint and measured:** $0, and health data stays on the machine. In a one-run trial on 100 questions, scored by the earlier checker, `qwen3.5:4b` passed 73, `qwen2.5:7b` 71 and `qwen2.5:3b` 66 ([baseline](../agent/slo-performance.md#current-baseline)). | The answer model is still a quality limit (75 to 76 of 100 in the baseline); 12 GB of memory |
 
 ### Choices this design adds
 
@@ -458,7 +458,7 @@ What can go wrong, what guards against it, and what exists today.
 | Lost pending write | The service restarts between "propose" and "Confirm" | Proposals are in the database for 24 hours, saved before the card is shown. Memory and paused questions stay in the process; the user asks again | Built and tested |
 | Wrong counts and averages | "How many times did I hurt my back?" | Known limit: the 3B model can't count reliably. Stretch: a stats tool that counts in code | Known limit |
 | Silently cut context | A long prompt loses older messages: the question or a tool result | `num_ctx` set on every chat call | Built. No token budget per call: a very large agent run can still pass 16,384 |
-| Wrong extracted fields | Severity read as 8 instead of 3 | The user sees and fixes fields after saving; missing fields stay empty, never guessed. PDF fields are also checked against the text in code (`app/ask_notes/pdf_fields.py`, measured in the spec): 1 wrong of 120 on the fake PDFs | Built |
+| Wrong extracted fields | Severity read as 8 instead of 3 | The user sees and fixes fields after saving; missing fields stay empty, never guessed. PDF fields are also checked against the text in code (`app/ask_notes/pdf_fields.py`, measured in the spec): 1 wrong of 120 on the fake PDFs with `qwen2.5:3b` | Built |
 | Health data in logs | A question's text ends up in a log | The query log holds ids and numbers only. As a second wall, every log line of the AI service and the MCP server is redacted before it is written (the TS API's `console.error` lines are not covered): emails, phone numbers and names become placeholders (`app/core/redact.py`). `tests/ask_notes/test_pii_not_stored.py` asks a question with a name, an email and a phone number and checks that none of them is in the query log row, a log line or the guard's memory | Built. Names are found by patterns (a title, a cue, two capitalised words), so a bare first name is missed. Conversation memory keeps the raw text in one process, by design: follow-up questions need it, and it is never written to disk or a log |
 | Runaway agent | The model keeps calling tools | At most 6 calls plus 2 repairs, a 90 s question budget, 30 s per tool, the same tool call never run twice. No token cap, by decision (see [slo-performance.md](../agent/slo-performance.md)). | Built. The 90 s budget is checked before each model call, not during a tool, so a question can run up to 30 s past it. |
 | Health data reachable from the network | Another device on the same Wi-Fi opens the TS API | The TS API binds to 127.0.0.1 (Postgres already does) | Built (`api/src/config.ts`). There is no HTTPS yet, so `API_HOST=0.0.0.0` must not be set. |
@@ -482,7 +482,7 @@ What can go wrong, what guards against it, and what exists today.
 | Ollama down | Emergency check | The phrase lists always work. The guard model is optional: if it is off, slow (5 s timeout) or broken, the lists decide alone. | Built |
 | MiniLM fails to load | Ask | **A, degraded:** fused BM25 + vector without the rerank, logged | Not built |
 | Postgres down | Everything | **C:** a clear 503 "the journal is unavailable", never a hang | Built. Every connection gives up after 3 s (for each address the host name has). When the connection fails or is lost, every route answers a 503 "The journal is unavailable. Is the database running? Try again.", and a question ends with the same message in the stream's `error` event: the model never sees it. A slow query or a lock wait is not "down" and keeps its own handling. A PDF upload keeps its own refusal (`save_failed`), and Confirm its own 503. Reads also stop a slow query after 5 s and a lock wait after 1 s. Known gap: a write has no limit on its query, so it can wait behind a lock. Tests: `tests/core/test_database_down.py`, `tests/core/test_connect_limits.py`. |
-| Slow model | Ask | 30 s per tool and a 90 s question budget (checked between steps), then a clear message; models kept warm (`keep_alive`, warm-up at startup) | Timeouts built (the question budget can overrun by one tool's 30 s); warm-up and `keep_alive` built for MiniLM, the guard, qwen2.5:3b and nomic |
+| Slow model | Ask | 30 s per tool and a 90 s question budget (checked between steps), then a clear message; models kept warm (`keep_alive`, warm-up at startup) | Timeouts built (the question budget can overrun by one tool's 30 s); warm-up and `keep_alive` built for MiniLM, the guard, qwen3.5:4b and nomic |
 | Python stuck | Everything | **C:** a clear 504, never a hang | Built: every call from the TS API to Python has a time limit, from 30 s for a read to 180 s for a save (`api/src/config.ts`), and the page shows the message. After a save or a Confirm it says that the note may still be saved. Test: `api/tests/python-time-limits.test.ts`. Known gap: the agent stream has no limit on the TS API. |
 | Disk full or crash during PDF upload | Upload | **C:** the transaction rolls back and the written file is deleted, so no half-saved document | Built; temporary files older than 1 hour are removed at startup |
 | PDF ingest running | Ask | One Ollama: a question may wait behind the ingest; the page says a PDF is being processed | Built on New entry ("Reading this PDF…"); the Ask page shows no notice |
@@ -720,4 +720,4 @@ Also approved on 2026-12-24, added from later tickets: off switches, reports of 
 
 **The hosting.** The server test decides it. The Mac passes with 97 of 100. The free server will probably be too slow (a guess): see [server-test.md](server-test.md).
 
-**The model's licence.** `qwen2.5:3b` is under the Qwen Research License, for "research or evaluation purposes only" (#217). The owner decides, with the server test, whether the live app fits that. If not: ask Alibaba, or choose another model and run every eval again.
+**The model's licence.** `qwen3.5:4b` is Apache 2.0, so the research-only limit of the earlier model, `qwen2.5:3b` (#217), no longer applies. The server test was run with the earlier model.

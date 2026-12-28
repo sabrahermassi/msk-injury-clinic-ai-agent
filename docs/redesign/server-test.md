@@ -6,7 +6,9 @@ and how to test one with made-up notes only. **The owner runs it. Claude never g
 ## Free servers
 
 Read on the providers' own pages on 2026-12-24. The app needs room for a 3B model, an 8B guard model, the search
-model and Postgres: about 12 GB at least.
+model and Postgres: about 12 GB at least with the earlier 3B model.
+`qwen3.5:4b` alone takes 12 GB on the Mac ([baseline](../agent/slo-performance.md#memory)), so a 12 GB server is probably too
+small for it (not measured on a server).
 
 | Provider | Free offer | Enough? |
 | --- | --- | --- |
@@ -42,12 +44,14 @@ curl -fsSL https://ollama.com/install.sh | sh
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
+The results on this page were measured with `qwen2.5:3b`; the commands below use the current model.
+
 3. Get the code and the models (several GB):
 
 ```bash
 git clone https://github.com/sabrahermassi/msk-injury-journal-ai-agent.git
 cd msk-injury-journal-ai-agent
-ollama pull qwen2.5:3b
+ollama pull qwen3.5:4b
 ollama pull nomic-embed-text
 ollama pull llama-guard3:8b
 uv sync
@@ -63,7 +67,7 @@ docker compose up -d --wait
 docker compose exec db createdb -U injury injury_eval
 printf '%s\n' \
   'OLLAMA_URL=http://localhost:11434' \
-  'LLM_MODEL=qwen2.5:3b' \
+  'LLM_MODEL=qwen3.5:4b' \
   'EMBED_MODEL=nomic-embed-text' \
   'GUARD_MODEL=llama-guard3:8b' \
   'AGENT_ROUTER=hybrid' \

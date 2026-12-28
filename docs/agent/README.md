@@ -2,7 +2,7 @@
 
 An agent you talk to about your injury journal. It decides which tool to use (search notes, ask
 notes, count with SQL, do arithmetic, save a note, remember a fact, ask you a question), runs it, and
-answers. It is a hand-written agent loop, no framework, on a local 3B model (`qwen2.5:3b` in Ollama).
+answers. It is a hand-written agent loop, no framework, on a local model (`qwen3.5:4b` in Ollama).
 Code sets the limits; the model only chooses.
 
 ## Main files
@@ -471,7 +471,7 @@ answer or saved anything; each one fails safely:
 | Choice                                          | Instead of                             | Why                                                                                                         |
 | ----------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | A hand-written loop                             | LangChain, LangGraph, an agent SDK     | You see and test every step and limit; more code to maintain                                                |
-| A local 3B model                                | A hosted model (Claude, GPT)           | Free and private: in the app, health data never leaves the Mac. Weaker at several-step and clarifying questions. Over MCP, Claude Desktop sends tool results, note quotes included, to Anthropic |
+| A local model                                   | A hosted model (Claude, GPT)           | Free and private: in the app, health data never leaves the Mac. Weaker at several-step and clarifying questions. Over MCP, Claude Desktop sends tool results, note quotes included, to Anthropic |
 | Limits in code (6 calls, 90 s, 30 s per tool)   | Trust the model to stop                | Every run ends; a hard question can hit the limit and stop early                                            |
 | Tool errors become results                      | Crash, or retry in code                | The model fixes its own bad arguments (7 crashes → 0); costs a model call                                   |
 | Writes stop the loop and need Confirm           | Let the agent write                    | A planted instruction can at most propose a write you see; one more click per save                          |
@@ -490,7 +490,7 @@ answer or saved anything; each one fails safely:
   This is the biggest group of misses (3 of 9).
 - **Clarifying questions**: a code rule for questions with no subject ("How bad was it?"), the way
   COUNTING works in the router, instead of hoping the model calls askUser.
-- **A bigger model as a fallback**: when the 3B model hits a limit or fails the check twice, try a
+- **A bigger model as a fallback**: when the local model hits a limit or fails the check twice, try a
   bigger local model once.
 - **Grow the eval set** with real questions (ids and labels only) and run it in CI with a fake model.
 - **Project 4.1**: measured RAG, CAG, SQL and summaries on 80 synthetic notes
