@@ -149,7 +149,7 @@ With 24 GB, keeping all four models loaded costs about 18 GB (`qwen3.5:4b` 12, t
 | MCP server (stdio, `app/agent/mcp_server.py`) | Python, started by Claude Desktop, Claude Code or Cursor | Lets a connected client search and question the journal with the three read tools (searchNotes, askNotes, askDatabase), through the same registry and checks as the web. The emergency check covers askNotes and searchNotes; askDatabase takes only SQL, so the check does not see the user's words for that tool. No write tools: a test fails if one is exposed. Runs on the user's machine; nothing on the network reaches it. |
 | Postgres + pgvector (:5432) | Docker | Notes, documents, chunks and vectors, query log, memory facts, write requests, the read-only journal view. |
 | Ollama (:11434) | Local | qwen3.5:4b (answers, tools, extraction), nomic-embed-text (vectors) and, if `GUARD_MODEL` is set, llama-guard3:8b (emergency check). |
-| PDF files | Disk | `data/docs/`, git-ignored. Postgres keeps each file's hash and path. |
+| PDF files | Disk | `data/docs/`, git-ignored. Postgres keeps each file's hash and path. A file waiting to be read is in `queue/<database name>/` under it. |
 
 ### Diagram
 
@@ -573,7 +573,7 @@ small query and close:
 ### PDF jobs (#222 to #228)
 
 - Upload keeps the cheap checks, saves a job as `uploading`, writes the file, sets the job to `waiting`, and answers `202`.
-- A file is removed only when no document and no unfinished or `dead` job uses it, checked under the file's lock. So one user's delete cannot take another's waiting file. Deleting an account or a PDF removes its jobs (#222).
+- A waiting file is kept apart from the saved ones, in a folder per database, because the real and eval databases share `data/docs/`. It is removed when no unfinished or `dead` job of that database needs it, checked under the file's lock, so a failed job never removes a saved PDF. Deleting an account or a PDF removes its jobs (#222).
 - If the worker still finds no file, the job ends `failed` with `file_missing`, and the page says to upload it again.
 - **Built (#222):** the queue, one worker, the job list and the save. A job left `running` goes back to `waiting` when the worker starts. The save writes the document first and then marks the job `done` only if it is still `running`, else nothing is saved: this takes the user's lock before the job's, the order an account delete takes. Leases, retries and generations below are planned.
 - The worker takes the oldest `waiting` job (`FOR UPDATE SKIP LOCKED`), with a 2-minute lease renewed every 30 seconds.

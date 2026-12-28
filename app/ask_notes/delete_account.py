@@ -7,7 +7,7 @@ import psycopg
 from psycopg import sql
 
 from app.ask_notes import ingest_document
-from app.ask_notes.ingest_document import FileNotDeleted, file_in_use, final_path, lock_file
+from app.ask_notes.ingest_document import FileNotDeleted, file_in_use, final_path, lock_file, remove_unused
 from app.core import accounts, audit
 from app.core.db import connect
 
@@ -36,7 +36,7 @@ def delete_account(user_id: str, password: str) -> None:
             if now is None or now[0] != stored:
                 raise WrongPassword
             rows = conn.execute("DELETE FROM documents WHERE user_id = %s RETURNING file_hash", (user_id,)).fetchall()
-            rows += conn.execute("SELECT file_hash FROM jobs WHERE user_id = %s", (user_id,)).fetchall()  # deleted below
+            queued = conn.execute("SELECT file_hash FROM jobs WHERE user_id = %s", (user_id,)).fetchall()  # deleted below
             for table in set(accounts.tables_with_a_user(conn)) - {accounts.AUDIT_TABLE}:
                 conn.execute(sql.SQL("DELETE FROM {} WHERE user_id = %s").format(sql.Identifier(table)), (user_id,))
             conn.execute("DELETE FROM users WHERE id = %s", (user_id,))
@@ -49,6 +49,8 @@ def delete_account(user_id: str, password: str) -> None:
                     move_aside(final_path(sha), user_id, moved)
     finally:
         settle(moved)  # after a failure too: a commit can succeed and still report an error
+    for sha in {str(found[0]) for found in queued}:
+        remove_unused(sha)
     logger.info("an account was deleted")
 
 
