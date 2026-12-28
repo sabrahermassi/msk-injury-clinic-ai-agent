@@ -421,6 +421,10 @@ ENTRY_LINE = re.compile(
 )
 
 
+# A short line with no number after a finished sentence, such as "Summary": the last entry ends there.
+HEADING_LINE = re.compile(r"(?<=[.!?:]\n)[A-Z][^\W\d]*(?:[ -][^\W\d]+){0,3}[ \t]*$", re.MULTILINE)
+
+
 def with_entry_blocks(chunk: RetrievedChunk) -> str:
     """A PDF passage's text with each dated entry in its own block, so a line isn't read under the wrong date."""
     if chunk.document_id is None:
@@ -431,11 +435,14 @@ def with_entry_blocks(chunk: RetrievedChunk) -> str:
     if not starts or (not first and len(starts) < 2):
         return chunk.text  # one bare date line is a letter's date, not a diary entry
     ends = [start for start, _ in starts[1:]] + [len(chunk.text)]
-    blocks = [
-        f'<entry date="{day}">\n{body}\n</entry>'
-        for (start, day), end in zip(starts, ends)
-        if (body := chunk.text[start:end].strip())
-    ]
+    blocks = []
+    for (start, day), end in zip(starts, ends):
+        heading = HEADING_LINE.search(chunk.text, start, end)
+        stop = heading.start() if heading else end
+        if body := chunk.text[start:stop].strip():
+            blocks.append(f'<entry date="{day}">\n{body}\n</entry>')
+        if rest := chunk.text[stop:end].strip():
+            blocks.append(rest)  # no date of its own
     before = chunk.text[: starts[0][0]].strip()
     return "\n".join([before, *blocks] if before else blocks)
 

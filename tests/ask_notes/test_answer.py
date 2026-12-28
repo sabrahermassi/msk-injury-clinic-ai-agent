@@ -607,3 +607,9 @@ def test_a_quote_copied_with_its_entry_markers_is_still_found() -> None:
     chunks = [log_chunk("8 April 2021\nRunning drills.\n9 April 2021\nFirst run of 5 km.", None)]
     said = '<entry date="9 April 2021">\nFirst run of 5 km.\n</entry>'
     assert find_bad_quotes(place_quotes([quote(1, said)], chunks, fix_wrong_number=True), chunks) == []
+
+
+def test_an_undated_section_is_left_outside_the_last_entry() -> None:
+    text = "3 May 2021\nRest.\n10 May 2021\nWalked.\nSummary\nWalking is now pain free."
+    sent = build_messages("When?", [log_chunk(text, None)])[1]["content"]
+    assert '<entry date="10 May 2021">\n10 May 2021\nWalked.\n</entry>\nSummary\nWalking is now pain free.' in sent
