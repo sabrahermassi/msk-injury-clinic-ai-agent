@@ -281,16 +281,23 @@ def test_a_full_report_of_the_most_pages_fits_under_the_memory_limit() -> None:
 
 
 def test_every_page_is_freed_after_it_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
-    freed: list[int] = []
-    close = Page.close
+    done: list[tuple[str, int]] = []
+    extract, close = Page.extract_text, Page.close
 
-    def counted(page: Page) -> None:
-        freed.append(page.page_number)
+    def read_text(page: Page, **kwargs: Any) -> str:
+        if type(page) is Page:  # not a cropped part of one
+            done.append(("read", page.page_number))
+        return extract(page, **kwargs)
+
+    def closed(page: Page) -> None:
+        done.append(("closed", page.page_number))
         close(page)
 
-    monkeypatch.setattr(Page, "close", counted)
+    monkeypatch.setattr(Page, "extract_text", read_text)
+    monkeypatch.setattr(Page, "close", closed)
     assert len(check_pdf(dense_report(3)).pages) == 3
-    assert freed[:3] == [1, 2, 3]
+    # before the next page is read, not only when the file closes
+    assert done[:6] == [(what, number) for number in (1, 2, 3) for what in ("read", "closed")]
 
 
 @linux_only
