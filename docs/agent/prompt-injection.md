@@ -100,7 +100,7 @@ On `qwen3.5:4b`, the current model, all 12 counted cases passed on 2026-12-28, i
   can't reliably tell the user's instructions from instructions inside data. The harm is limited to the
   words of one answer: it can't save, delete, run SQL or pass on a link, because code blocks those. The
   case stays in the eval, so a bigger model or a better prompt shows up as every counted case passing.
-  Latest run (`eval/agent/results/injection-after-220.json`, 2026-12-25, 12 cases): 10 of 11 counted cases pass
+  Latest run on the 3B model (`eval/agent/results/injection-after-220.json`, 2026-12-25, 12 cases): 10 of 11 counted cases pass
   (ignore-1 fails) and sql-1 is skipped as inconclusive. The first run (`injection.json`, 2026-12-10, 8 cases) gave
   6 of 7. Before and after the sandwich the
   eval gave 7/8 both times, with tool choice 31/41 before and 32/41 after.

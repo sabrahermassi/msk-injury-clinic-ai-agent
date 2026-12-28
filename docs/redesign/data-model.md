@@ -135,7 +135,7 @@ FROM notes WHERE user_id = current_setting('app.user_id', true);
 
 ### `user_id` on every row
 
-- **Present on:** `notes`, `documents`, `query_log`, `memory_facts` and `write_requests`. `chunks` reach it through `notes` or `documents`.
+- **Present on:** `notes`, `documents`, `query_log`, `memory_facts`, `write_requests`, `proposals`, `audit_log`, `sessions` and `login_links`. `chunks` reach it through `notes` or `documents`.
 - **Why:** login needed no new column: it existed, and every query already filtered on it.
 - **The SQL tool:** the model writes that query, so the `journal` view does the filtering, not the query.
 - **Where it comes from:** the session, looked up on every request (`CurrentUser` in `app/core/auth_router.py`), never the request itself. The terminal programs and the MCP server look up the email they are given. The evals have their own users: `golden` for the agent, `eval` for search. Every other function must be given the user, and `tests/test_user_id.py` refuses a default. The agent's tools are made for one user, and the model never sees or picks it.
@@ -148,7 +148,7 @@ FROM notes WHERE user_id = current_setting('app.user_id', true);
 Made by migration 006. A save that is still running when its account is deleted must not leave a row behind.
 
 - `id` (the deleted account's id, never its email) and `deleted_at`. The column is not named `user_id`, so deleting an account does not empty it.
-- The trigger `refuse_deleted_user` on `notes`, `documents`, `query_log`, `memory_facts` and `write_requests` refuses a row for an id in this table. It locks the `users` row first (`FOR KEY SHARE`), so a save and a delete wait for each other.
+- The trigger `refuse_deleted_user` on `notes`, `documents`, `query_log`, `memory_facts`, `write_requests`, `proposals` and `audit_log` refuses a row for an id in this table. It locks the `users` row first (`FOR KEY SHARE`), so a save and a delete wait for each other.
 - A new table with a `user_id` needs that trigger or a foreign key to `users`: a test refuses one with neither.
 
 ### Accounts: `users`, `sessions`, `login_links`
@@ -283,7 +283,7 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 | Role | Where it comes from | What it can do | Used by |
 | --- | --- | --- | --- |
 | `injury` | `POSTGRES_USER` in `docker-compose.yml`, a superuser | Everything. Owns the tables. | `setup_db` and the benchmark's role setup (`ADMIN_DATABASE_URL`). Also the AI service, until `ADMIN_DATABASE_URL` is set. |
-| `injury_writer` | `DATABASE_URL`, made by `setup_db` when `ADMIN_DATABASE_URL` is set | Log in; `SELECT`, `INSERT`, `UPDATE`, `DELETE` on the nine tables; use their sequences. Nothing else. | The AI service for every read and write. |
+| `injury_writer` | `DATABASE_URL`, made by `setup_db` when `ADMIN_DATABASE_URL` is set | Log in; `SELECT`, `INSERT`, `UPDATE`, `DELETE` on the tables in `WRITER_TABLES`, `SELECT` and `INSERT` on `audit_log`; use their sequences. Nothing else. | The AI service for every read and write. |
 | `injury_reader` | `READER_DATABASE_URL`, made by `setup_db` | Log in, and `SELECT` on the `journal` view, which shows the user set for the query. Nothing else. | The agent's SQL tool (`askDatabase`). |
 | `redesign_eval` | Made by `app/redesign/compare.py`, `NOLOGIN` | Reads one temporary copy of one user's rows. | The re-architecture benchmark, for the model's untrusted SQL. |
 

@@ -88,7 +88,7 @@ SELECT search_mode, avg(hit::int) AS hit_rate, avg(recall) AS recall, avg(recipr
 FROM query_log WHERE run_id = '...' GROUP BY search_mode;
 ```
 
-Project 5's tracing extends this table instead of starting from zero.
+Tracing (#229) builds on this table instead of starting from zero.
 
 ## Agent questions
 

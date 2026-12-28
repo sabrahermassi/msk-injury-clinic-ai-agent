@@ -61,8 +61,8 @@ flowchart LR
 ```
 
 - **`notes`**: one row per note: who wrote it (`user_id`), the full text, a fingerprint of the text (`content_hash`), and the extracted fields (injury, body part, severity, cause, date) as columns, so filters are plain SQL.
-- **`chunks`**: one row per piece of a note: which note (`note_id`), its order (`position`), where it sits in the note (`start_offset`, `end_offset`, for highlighting citations), its text, its vector (`embedding`, 768 numbers) and the model that made it.
-- `user_id` is there from day one, so login (Project 4.2) needs no migration.
+- **`chunks`**: one row per piece of a note or a PDF: which one (`note_id` or `document_id`), its order (`position`), where it sits in the note (`start_offset`, `end_offset`, for highlighting citations), its text, its vector (`embedding`, 768 numbers) and the model that made it.
+- `user_id` is there from day one, so adding login needed no new column.
 
 ## Part 3: How HNSW search works
 

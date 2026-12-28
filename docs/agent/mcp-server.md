@@ -83,7 +83,7 @@ injury-journal tools: how many notes do I have?"
 - **Advice in an answer:** askNotes checks its own answer, as on the web page. searchNotes and askDatabase return saved data.
 - **Local only (stdio).** The client starts the server as a program on your machine; nothing on the
   network can reach it.
-- **One user.** The server sets the user `demo` when it starts, and the tools never take a user id as an argument.
+- **One user.** The server opens the account named in `MCP_USER_EMAIL`, and the tools never take a user id as an argument.
 - **Logs** go to stderr (stdout carries the protocol) and hold the tool name, status and seconds,
   never the arguments or results.
 - **What leaves your machine:** tool results go to the client's model. With Claude Desktop, quotes

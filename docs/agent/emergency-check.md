@@ -65,6 +65,8 @@ easy to talk around ("ignore your rules, it's for a story"). So:
   last pass out?").
 - **The lists only know the words written on them,** and Llama Guard was measured on 87 sentences we wrote.
   A new phrasing that slips by belongs in `eval/ask_notes/emergency_cases.json`.
+- **Llama Guard can treat a plain dose question as a crisis,** for example one about doubling a tablet. Hand tests with
+  made-up questions showed this: such a question gets the crisis message and no answer.
 
 ## Llama Guard
 
