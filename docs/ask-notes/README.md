@@ -55,12 +55,9 @@ flowchart LR
 
 - **Top chunks**: Project 3's search (BM25 and vector search fused, then the MiniLM reranker) keeps the 5 best chunks, with the same filters as Project 1, and drops any chunk MiniLM scores under -10.0 (`RERANK_CUTOFF`), except when the question names a doctor or a date that narrowed the search to those documents; with none left the agent says it could not find it. Until Project 4.1 this was pgvector alone with a 0.65 cutoff (see below).
 - **Prompt**: the numbered chunks and the question go to the LLM, with the rule "answer only from these".
-- **Check quotes**: plain code checks that every quote really appears in its chunk, and that the answer doesn't
-  mix in facts from a passage it didn't quote: 2 or more of its words found in an unquoted passage and not in a
-  quoted one, the question or a quoted note's date (compared by stem, so "walked" matches "walking"). It also refuses a link
-  the user did not type (`passed_on_links`); typing a site name such as `example.com` allows any link on that site. Any of these problems gets one retry with the reason, then the app refuses. Fix list #27: "How is my knee?" said "your knee
-  is fine" from an April note and added a blister from an October note, quoting only April. Words in no passage
-  are the model's own wording and pass: demanding every word be in a quote refused 11 of 20 test questions.
+- **Check quotes**: plain code checks that every quote really appears in its chunk. It also refuses a link
+  the user did not type (`passed_on_links`); typing a site name such as `example.com` allows any link on that site.
+  Any of these problems gets one retry with the reason, then the app refuses.
 - **Check that the answer agrees with its quotes** (`app/ask_notes/agrees.py`, plain code): each number (digits, and the words
   two to twelve), date, side ("left knee") and doctor ("Dr. Marlow") in the answer must be in a quoted passage, or in that
   passage's date, title, section title, saved doctor or saved body part (not when the passage itself names the other side). The
@@ -171,7 +168,7 @@ uv run --env-file .env python -m app.ask_notes.evaluation.chunking_experiment
 | ---------------------------- | ----- | ------- |
 | **15/20**                    | 4/20  | 1/20    |
 
-Refusals are safe failures (the quote check failed twice, or nothing close enough was found). The 4 wrong answers are small-model mistakes (for example a quote from the wrong sentence of the right note, or from the wrong note). The numbers are from the run after #82.
+Refusals are safe failures (the quote check failed twice, or nothing close enough was found). The 4 wrong answers are small-model mistakes (for example a quote from the wrong sentence of the right note, or from the wrong note). The numbers are from the run after #82, whose check on words from unquoted passages was later removed.
 
 One run on the eval database on 2026-12-23 (#163): 14/20 correct, 4/20 wrong, 2/20 refused. The older run read the notes of `demo`, so the two don't compare exactly. The same day, `not_found.py` refused 8 of 8 questions the notes can't answer, and answered 14 of 16 they can.
 

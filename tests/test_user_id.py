@@ -88,7 +88,7 @@ def test_the_model_never_sees_or_picks_a_user() -> None:
     arguments = {schema["function"]["name"]: sorted(schema["function"]["parameters"]["properties"])
                  for schema in default_registry("ann").schemas()}
     assert arguments == {
-        "calculator": ["a", "b", "op"], "searchNotes": ["body_part", "min_severity", "query"], "askNotes": ["question"],
+        "calculator": ["a", "b", "op", "values"], "searchNotes": ["body_part", "min_severity", "query"], "askNotes": ["question"],
         "addNote": ["text"], "rememberFact": ["fact"], "askDatabase": ["confidence", "sql"], "askUser": ["question"],
     }
     assert default_registry("ann").schemas() == default_registry("ben").schemas()

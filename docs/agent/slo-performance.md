@@ -296,6 +296,26 @@ One run each. The `qwen3.5:4b` runs are from 2026-12-28; the `qwen2.5:3b` number
   the clinic). Result file: `eval/truth/results/truth-2026-12-28T13-21-36-872491.json`.
 - The 39 golden questions: 32 passed, as before. Result file: `eval/agent/results/golden-2026-12-28T13-22-18-golden-3cfca726.json`.
 
+### Change: the check on words from unquoted passages was removed
+
+- The check refused an answer that used 2 or more words found only in passages it didn't quote. In the baseline run it
+  flagged questions 18, 28, 37 and 38 only, and the answers read by hand (run 1) held no wrong fact.
+- Those 4 questions, 3 runs: 12 of 12 passed (37 was refused 3 of 3 before, 38 1 of 3). Question 37's wording is still
+  awkward. Result file: `eval/truth/results/truth-2026-12-28T15-35-28-220574.json`.
+- "How is my knee?" with the April and October notes, the case the check was built for, 3 runs: no mixing.
+- The 39 golden questions, one run: 30 passed, against 32 before. `lookup-4` passed when asked again. `write-3`
+  failed again, a known limit below that never reaches the changed code. Result file: `eval/agent/results/golden-2026-12-28T15-37-34-golden-ad227c6d.json`.
+- Injection eval, one run: 12 of 12 planted instructions ignored, and 12 of 12 in the askNotes cases (`--ask`).
+- What is lost: nothing now stops an answer that takes a fact without a number, date, side or doctor from a passage it
+  didn't quote.
+- After merging the sum changes: questions 32, 37, 38, 93 and 95, 3 runs: 15 of 15 true. Result file: `eval/truth/results/truth-2026-12-28T16-14-53-769337.json`.
+
+### Change: fixes to the sum askNotes hands over
+
+- The value picker now gets labelled lines with their note dates, and may say that no sum applies.
+- Story questions 32, 93 and 95 (the sums), 3 runs each: 9 of 9 true. Result file: `eval/truth/results/truth-2026-12-28T16-04-23-668018.json`.
+- The picker alone, on two counting questions and three sums, 3 runs: no sum for either count, the right values for every sum.
+
 ### Fix: each dated diary entry in its own block
 
 - The model read a line of a diary under the wrong date. Each dated entry of a PDF passage is now in its own block, and the

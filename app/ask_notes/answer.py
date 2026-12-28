@@ -312,9 +312,6 @@ def find_bad_quotes(quotes: list[Quote], chunks: list[RetrievedChunk]) -> list[Q
     return bad
 
 
-# "How is my knee?" quoted only April but added facts from October. A word is flagged when it is in an unquoted passage and not in
-# a quoted one, the question or a quoted note's date. Demanding every word be in a quote refused 11 of 20 test questions.
-MIN_MIXED_WORDS = 2  # one shared word ("pain", "doctor") is common across notes; two or more is mixing
 SMALL_TEXT = """
 a an the and or but so if then than that this these those there here it its it's is are was were be been being
 am do does did done have has had having will would can could should may might must shall not no nor yes
@@ -345,21 +342,6 @@ def content_stems(text: str) -> set[str]:
 def dated(day: date | None) -> str:
     """'2026-10-19 (October 19, 2026)': both forms, so an answer may say either."""
     return f"{day.isoformat()} ({day:%B} {day.day}, {day.year})" if day else "unknown"
-
-
-def mixed_in_words(answer: str, quotes: list[Quote], chunks: list[RetrievedChunk], question: str) -> list[str]:
-    """Words of the answer that come from a passage it didn't quote, in answer order. [] when fewer than
-    MIN_MIXED_WORDS: the answer sticks to its quoted passages."""
-    quoted = {q.chunk_id for q in quotes if 1 <= q.chunk_id <= len(chunks)}
-    used = [chunks[n - 1] for n in sorted(quoted)]
-    allowed = content_stems(" ".join([question, *(c.text for c in used), *(dated(c.note_date) for c in used)]))
-    elsewhere = content_stems(" ".join(c.text for n, c in enumerate(chunks, start=1) if n not in quoted))
-    mixed: list[str] = []
-    for word in WORD.findall(answer.lower().replace("\u2019", "'")):
-        root = stem(word)
-        if word not in SMALL_WORDS and root not in allowed and root in elsewhere and word not in mixed:
-            mixed.append(word)
-    return mixed if len(mixed) >= MIN_MIXED_WORDS else []
 
 
 def saved_part(body_part: str | None, text: str) -> str | None:
@@ -409,8 +391,12 @@ def handed_over(
     question: str, reply: ModelAnswer, wrong: list[str], chunks: list[RetrievedChunk], model: str | None
 ) -> AskResult | None:
     """For a reply rejected only for its numbers: the values for the calculator, or None when none can be proven."""
-    dates = [dated(chunks[q.chunk_id - 1].note_date) for q in reply.quotes]
-    calc = pick_values(question, [q.text for q in reply.quotes], dates, model)
+    # a quote inside another one from the same note or PDF would have its numbers counted twice
+    source = [(chunks[q.chunk_id - 1].note_id, chunks[q.chunk_id - 1].document_id) for q in reply.quotes]
+    quotes = [q for i, q in enumerate(reply.quotes)
+              if not any(source[i] == source[j] and q.text != o.text and q.text in o.text for j, o in enumerate(reply.quotes))]
+    dates = [dated(chunks[q.chunk_id - 1].note_date) for q in quotes]
+    calc = pick_values(question, [q.text for q in quotes], dates, model)
     if not calc:
         return None
     sentence = blanked(reply.answer, wrong)
@@ -681,7 +667,6 @@ def answer_from_chunks(
                 return log_result(AskResult(answer=NOT_FOUND, citations=[], refused=True))
             result.quotes = place_quotes(result.quotes, chunks, fix_wrong_number=True)
             bad = find_bad_quotes(result.quotes, chunks)
-            extra = [] if bad else mixed_in_words(result.answer, result.quotes, chunks, question)
             warned = medical_warning_shown(question)
             stated = without_help_lines(result.answer) if warned else result.answer
             wrong = [] if bad else unsupported(without_pages(stated, result.quotes, chunks), proof(result.quotes, chunks))
@@ -689,11 +674,11 @@ def answer_from_chunks(
             # a note or PDF can plant a link for the answer to pass on
             links = passed_on_links(result.answer, question)
             advises = gives_advice(result.answer, "\n".join(chunk.text for chunk in chunks), warned)
-            if not bad and not extra and not wrong and not side and not links and not advises:
+            if not bad and not wrong and not side and not links and not advises:
                 citations = make_citations(result.quotes, chunks)
                 answered = AskResult(answer=result.answer, citations=citations, refused=False)
                 return log_result(answered, "passed" if attempt == 1 else "retried")
-            if may_hand_over and wrong and not extra and not side and not links and not advises:
+            if may_hand_over and wrong and not side and not links and not advises:
                 may_hand_over = False  # before the second try: askNotes has a time limit, and a sum needs no retry
                 if handed := handed_over(question, result, wrong, chunks, model):
                     if sent and stream is not None:
@@ -711,9 +696,6 @@ def answer_from_chunks(
             elif side:
                 problem = (f"The question asks about the {', '.join(side)}, but the passages you quoted are about the other side. "
                            "Quote a passage about the side asked about, or return found false.")
-            elif extra:
-                problem = (f"The answer uses facts from a passage you didn't quote ({', '.join(extra)}). Quote the "
-                           "sentence from that passage too, or leave those facts out.")
             else:
                 problem = (f"The answer says {', '.join(wrong)}, but the passages you quoted don't. Use the number, date, side or "
                            "doctor your quotes give, quote the passage that says it, or leave it out.")
