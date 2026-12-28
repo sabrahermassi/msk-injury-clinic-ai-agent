@@ -12,3 +12,8 @@
 ## v2 (2026-12-27)
 
 - `golden-v2.json`: 5 also accepts "60 degree angle", and 67 also accepts a question back, because both right answers failed.
+
+## v3 (2026-12-28)
+
+- `golden-v3.json`: v2 and six more multi-hop questions about dates (101 to 106), where the second half depends on when the first happened.
+- `passages.json`: passages for the six.

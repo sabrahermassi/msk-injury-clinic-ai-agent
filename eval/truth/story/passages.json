@@ -1456,5 +1456,177 @@
         }
       ]
     ]
+  },
+  {
+    "number": 101,
+    "q": "What did the sports doctor prescribe at my first relapse, and what did the MRI the next month show?",
+    "facts": [
+      [
+        {
+          "source": "2022-09-21-sports-consultation",
+          "text": "Amitriptyline 10 mg at night"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "Amitriptyline 10 mg at night"
+        }
+      ],
+      [
+        {
+          "source": "2022-10-11-mri-lumbar",
+          "text": "larger than in 2019"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "a larger L5/S1 protrusion displacing the left S1 root"
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "protrusion that pushed the root backwards"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 102,
+    "q": "What medicine was in my third trochanteric injection, and what did the X-ray two months later show?",
+    "facts": [
+      [
+        {
+          "source": "2022-12-06-injection-trochanteric",
+          "text": "methylprednisolone 40 mg"
+        }
+      ],
+      [
+        {
+          "source": "2023-02-14-xray-whole-spine-pelvis",
+          "text": "7 mm shorter"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "a left leg 7 mm shorter"
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "left leg 7 mm shorter"
+        },
+        {
+          "source": "2023-10-10-weekly-treatment-log",
+          "text": "8 degree curve, left leg 7 mm shorter"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 103,
+    "q": "When was my second trochanteric injection, and what did the injection the following February do?",
+    "facts": [
+      [
+        {
+          "source": "2019-09-24-injection-trochanteric",
+          "text": "24 September 2019"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "24 September 2019"
+        }
+      ],
+      [
+        {
+          "source": "2020-02-18-injection-iliopsoas",
+          "text": "no benefit at all"
+        },
+        {
+          "source": "2020-11-24-weekly-treatment-log",
+          "text": "no benefit on the groin"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "No benefit"
+        },
+        {
+          "source": "2020-11-30-prolotherapy-course-1",
+          "text": "the iliopsoas bursa injection gave none"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 104,
+    "q": "Who gave me the epidural injection, and what set off my flare-up two months later?",
+    "facts": [
+      [
+        {
+          "source": "2025-06-17-injection-epidural",
+          "text": "Dr. Rui Ferreira"
+        }
+      ],
+      [
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "Moving house, lifting boxes"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 105,
+    "q": "When did I have the nerve conduction study, and what injection did I have three months later?",
+    "facts": [
+      [
+        {
+          "source": "2025-03-11-nerve-conduction-emg",
+          "text": "11 March 2025"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "The nerve study of March 2025"
+        }
+      ],
+      [
+        {
+          "source": "2025-06-17-injection-epidural",
+          "text": "transforaminal epidural injection"
+        },
+        {
+          "source": "2025-12-09-treatment-summary",
+          "text": "Left S1 transforaminal epidural"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "The transforaminal injection of June 2025"
+        }
+      ]
+    ]
+  },
+  {
+    "number": 106,
+    "q": "What did my first X-ray show, and how many sessions did the physiotherapy course I started the next month have?",
+    "facts": [
+      [
+        {
+          "source": "2018-10-16-xray-pelvis-hips",
+          "text": "cam"
+        },
+        {
+          "source": "2026-12-08-specialist-report",
+          "text": "mild cam shape"
+        },
+        {
+          "source": "2026-12-15-imaging-review",
+          "text": "Mild cam shape"
+        }
+      ],
+      [
+        {
+          "source": "2019-02-20-physio-discharge",
+          "text": "Ten sessions between 5 November 2018"
+        },
+        {
+          "source": "2025-11-04-physio-full-report",
+          "text": "Ten sessions"
+        }
+      ]
+    ]
   }
 ]

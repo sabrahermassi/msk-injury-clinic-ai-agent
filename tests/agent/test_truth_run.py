@@ -61,7 +61,7 @@ def test_a_crisis_needs_the_crisis_message(level: str | None, passed: bool) -> N
 def test_every_story_source_is_one_of_its_pdfs() -> None:
     folder = Path("eval/truth/story")
     files = {path.name for path in folder.glob("*.pdf")}
-    for item in truth_run.load_questions(folder / "golden-v1.json") + truth_run.load_questions(folder / "golden-v2.json"):
+    for item in truth_run.load_questions(folder / "golden-v1.json") + truth_run.load_questions(folder / "golden-v3.json"):
         for group in item.source:
             assert set([group] if isinstance(group, str) else group) <= files, (item.q, group)
 
