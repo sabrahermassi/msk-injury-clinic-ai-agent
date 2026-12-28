@@ -296,6 +296,12 @@ One run each. The `qwen3.5:4b` runs are from 2026-12-28; the `qwen2.5:3b` number
   the clinic). Result file: `eval/truth/results/truth-2026-12-28T13-21-36-872491.json`.
 - The 39 golden questions: 32 passed, as before. Result file: `eval/agent/results/golden-2026-12-28T13-22-18-golden-3cfca726.json`.
 
+### Change: fixes to the sum askNotes hands over
+
+- The value picker now gets labelled lines with their note dates, and may say that no sum applies.
+- Story questions 32, 93 and 95 (the sums), 3 runs each: 9 of 9 true. Result file: `eval/truth/results/truth-2026-12-28T16-04-23-668018.json`.
+- The picker alone, on two counting questions and three sums, 3 runs: no sum for either count, the right values for every sum.
+
 ### Memory
 
 On the Mac, Ollama holds `qwen3.5:4b` in 12 GB at 16,384 context, `llama-guard3:8b` in 5.3 GB and `nomic-embed-text` in 0.3 GB

@@ -398,8 +398,12 @@ def handed_over(
     question: str, reply: ModelAnswer, wrong: list[str], chunks: list[RetrievedChunk], model: str | None
 ) -> AskResult | None:
     """For a reply rejected only for its numbers: the values for the calculator, or None when none can be proven."""
-    dates = [dated(chunks[q.chunk_id - 1].note_date) for q in reply.quotes]
-    calc = pick_values(question, [q.text for q in reply.quotes], dates, model)
+    # a quote inside another one from the same note or PDF would have its numbers counted twice
+    source = [(chunks[q.chunk_id - 1].note_id, chunks[q.chunk_id - 1].document_id) for q in reply.quotes]
+    quotes = [q for i, q in enumerate(reply.quotes)
+              if not any(source[i] == source[j] and q.text != o.text and q.text in o.text for j, o in enumerate(reply.quotes))]
+    dates = [dated(chunks[q.chunk_id - 1].note_date) for q in quotes]
+    calc = pick_values(question, [q.text for q in quotes], dates, model)
     if not calc:
         return None
     sentence = blanked(reply.answer, wrong)

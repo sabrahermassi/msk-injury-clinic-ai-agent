@@ -1,13 +1,16 @@
 import json
+from typing import cast
 
 import pytest
 
 from app.agent import tools
-from app.agent.agent import run_agent, sum_problem
+from app.agent import hybrid
+from app.agent.agent import AgentResult, run_agent, sum_problem
 from app.agent.tools import CALCULATOR, SUM_VALUES, CalculatorArgs, calculator_call, handed_call
 from app.ask_notes.answer import REFUSAL, answer_from_chunks
 from app.ask_notes.retrieve import RetrievedChunk
-from app.ask_notes.sums import ASKS_FOR_SUM, Calc, proven, rewritten
+from app.ask_notes.sums import ASKS_FOR_SUM, Calc, pick_values, plain_numbers, proven, rewritten
+from app.core.data_label import DATA_LABEL
 from tests.agent.test_agent import FakeModel, text, tool_call
 
 
@@ -36,6 +39,8 @@ def test_the_calculator_refuses_mixed_or_missing_arguments(args: dict[str, objec
     ("subtract", ["21", "14", "7"], ["21 14 7"], False),
     ("days_between", ["14 May 2019", "24 September 2019"], ["14 May 2019", "24 September 2019"], True),
     ("days_between", ["14 May", "24 September"], ["14 May", "24 September"], False),
+    ("days_between", ["14 May 2019", "14 May 2019"], ["14 May 2019"], False),
+    ("add", ["one hundred", "two hundred"], ["one hundred metres", "two hundred metres"], False),
 ])
 def test_only_values_the_quotes_hold_are_handed_over(op: str, values: list[str], quotes: list[str], good: bool) -> None:
     assert proven(Calc.model_validate({"op": op, "values": values}), quotes, []) is good
@@ -128,3 +133,45 @@ def test_the_agent_hands_the_values_to_the_calculator(monkeypatch: pytest.Monkey
     assert "Call the calculator with exactly" in model.calls[1][0][-1]["content"]
     assert [s.tool for s in result.steps] == ["askNotes", "calculator"]
     assert result.answer == "You have 7 more. (21 - 14 = 7)"
+
+
+def test_decimals_and_a_typed_minus_sign_are_read_right() -> None:
+    assert run(op="+", values=[2.2, 1.1]) == "3.3"
+    assert run(op="-", values=[5.2, 4.9]) == "0.3"
+    assert plain_numbers("\u22125") == [-5.0]
+
+
+def test_the_picker_gets_labelled_lines_with_their_dates_and_may_refuse(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent: list[str] = []
+
+    def fake(messages: list[dict[str, str]], model: str | None = None) -> str:
+        sent.append(messages[-1]["content"])
+        return json.dumps({"op": "none", "values": []})
+
+    monkeypatch.setattr("app.ask_notes.sums.chat", fake)
+    assert pick_values("How many scans in total?", ["First scan."], ["2019-05-14 (May 14, 2019)"]) is None
+    assert sent[0].startswith(DATA_LABEL)
+    assert "First scan. (note dated 2019-05-14" in sent[0]
+
+
+def test_a_quote_inside_another_is_not_counted_twice(monkeypatch: pytest.MonkeyPatch) -> None:
+    quotes = [{"chunkId": 1, "text": CHUNKS[0].text}, {"chunkId": 1, "text": "10 sessions"}]
+    reply = json.dumps({"found": True, "quotes": quotes, "answer": "You had 34 sessions."})
+    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages, model=None: reply)
+    monkeypatch.setattr("app.ask_notes.sums.chat", lambda messages, model=None: json.dumps(
+        {"op": "add", "values": ["10", "10", "14"]}))
+    assert answer_from_chunks("How many sessions in total?", CHUNKS, hand_over=True).calc is None
+
+
+def test_a_sum_on_the_direct_route_goes_to_the_agent() -> None:
+    registry = tools.ToolRegistry("test-user")
+    registry.register(tools.Tool(name="askNotes", description="ask", args_model=tools.AskNotesArgs,
+                                 run=lambda args: f"{SUM_VALUES}{json.dumps(CALL)}" if tools._hand_over.get() else "no"))
+
+    class ToNotes:
+        def decide(self, question: str) -> hybrid.Decision:
+            return hybrid.Decision("askNotes", "test")
+
+    done = AgentResult(answer="7", stop_reason="answered", model_calls=1, steps=[])
+    routed = hybrid.run_hybrid("How many more?", cast(hybrid.Router, ToNotes()), registry, agent=lambda *a, **k: done)
+    assert routed.result is done

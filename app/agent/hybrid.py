@@ -60,8 +60,10 @@ from app.agent.tools import (
     NOT_A_BODY_PART,
     NOT_ANSWERED,
     QUOTES_HEADER,
+    SUM_VALUES,
     ToolRegistry,
     collecting_citations,
+    handing_over_sums,
     keep_citations,
     quote_lines,
     streaming_answer,
@@ -392,9 +394,8 @@ def run_hybrid(
         draft = Draft(emit)
         try:
             # this call's quotes, to cut its quotes block exactly; askNotes shows its answer as the model writes it
-            with collecting_citations() as found, streaming_answer(draft.stream):
+            with collecting_citations() as found, streaming_answer(draft.stream), handing_over_sums():
                 text = run_with_timeout(lambda: registry.run(name, arguments), tool_timeout)
-            keep_citations(found)  # and the run's list (the router's Sources) still gets them
         except Exception as error:  # timeout, bad arguments: the agent tries instead
             draft.close()
             # the agent's tools need the same database and models: the user is told instead
@@ -404,6 +405,11 @@ def run_hybrid(
             fallback = agent(question, registry, on_event=on_event, tool_timeout=tool_timeout, notes_failed=True,
                              **agent_options)
             return HybridResult(fallback, decision, route_seconds, [f"{name} failed, sent to the agent"])
+        if text.startswith(SUM_VALUES):  # only the agent can run the calculator on them
+            draft.close()
+            result = agent(question, registry, on_event=on_event, tool_timeout=tool_timeout, **agent_options)
+            return HybridResult(result, decision, route_seconds, [f"{name} found values for a sum, sent to the agent"])
+        keep_citations(found)  # and the run's list (the router's Sources) still gets them
         step = ToolStep(tool=name, arguments=arguments, result=text, status="ran",
                         seconds=round(time.monotonic() - tool_started, 3))
         emit({"type": "tool", "tool": name, "arguments": arguments, "result": text, "status": "ran",

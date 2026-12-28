@@ -175,12 +175,13 @@ def day(value: float | str) -> date:
 def worked_out(args: CalculatorArgs) -> float:
     """The result of a calculation given as a list of values."""
     values = args.values or []
+    # rounded: 2.2 + 1.1 is 3.3000000000000003, which no answer says
     if args.op == "+":
-        return sum(operand(v) for v in values)
+        return round(sum(operand(v) for v in values), 10)
     if len(values) != 2:
         raise ValueError("Give exactly two values")
     if args.op == "-":
-        return operand(values[0]) - operand(values[1])
+        return round(operand(values[0]) - operand(values[1]), 10)
     return abs((day(values[1]) - day(values[0])).days)
 
 
