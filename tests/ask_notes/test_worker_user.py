@@ -1,6 +1,8 @@
 """The worker's database user: it can do its job and nothing else. The fake PDFs are invented; the models are faked."""
 
 import os
+import subprocess
+import sys
 from collections.abc import Iterator
 
 import psycopg
@@ -95,8 +97,28 @@ def test_a_worker_that_can_read_more_is_refused(worker_url: str) -> None:
         conn.rollback()
 
 
+def test_a_worker_that_can_read_one_column_through_public_is_refused(worker_url: str) -> None:
+    with psycopg.connect(admin_url()) as conn:  # noqa: TID251
+        conn.execute("GRANT SELECT (password_hash) ON users TO PUBLIC")
+        with pytest.raises(ValueError, match="SELECT on users"):
+            check_worker_reach(conn, WORKER)
+        conn.rollback()
+
+
 def test_the_url_is_used_only_when_set(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("WORKER_DATABASE_URL", raising=False)
     before = os.environ["DATABASE_URL"]
     worker.use_own_database_user()
     assert os.environ["DATABASE_URL"] == before
+
+
+@pytest.mark.parametrize("worker_set", [True, False])
+def test_a_process_the_worker_starts_gets_no_other_database_address(monkeypatch: pytest.MonkeyPatch, worker_set: bool) -> None:
+    monkeypatch.setenv("DATABASE_URL", "writer")
+    monkeypatch.setenv("ADMIN_DATABASE_URL", "admin")
+    monkeypatch.setenv("READER_DATABASE_URL", "reader")
+    monkeypatch.setenv("WORKER_DATABASE_URL", "worker" if worker_set else "")
+    worker.use_own_database_user()
+    code = "import os; print(sorted((name, value) for name, value in os.environ.items() if name.endswith('DATABASE_URL')))"
+    child = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert child.stdout.strip() == str([("DATABASE_URL", "worker" if worker_set else "writer")])

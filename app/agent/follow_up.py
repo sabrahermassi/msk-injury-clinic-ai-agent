@@ -41,8 +41,8 @@ Name the thing in full, with its side and body part. Keep every other word of th
 Do not answer it. Do not add facts it does not point to.
 Example: previous question "Who scanned my right wrist?", follow-up "What did it show?"
 gives {"question": "What did the scan of my right wrist show?"}
-Example: previous question "What did the dentist give me in May?", follow-up "Why was the first one changed?"
-gives {"question": "Why was the first thing the dentist gave me in May changed?"}
+Example: previous question "What did the dentist give me in May?", previous answer "The dentist gave you amoxicillin and a mouthwash.", follow-up "Why was the first one changed?"
+gives {"question": "Why was amoxicillin changed?"}
 Return JSON: {"question": "..."}"""
 
 

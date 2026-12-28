@@ -34,6 +34,7 @@ export function useUploads(opened: boolean) {
   const watched = uploads.filter(unfinished).map((upload) => upload.jobId!);
   const watching = watched.join(",");
   const nextKey = useRef(0);
+  const savedJobs = useRef(new Set<number>()); // counted in `finished` already
 
   // Leaving the app must stop the waiting files: they would be sent with the next person's session.
   const leftApp = useRef(false);
@@ -58,7 +59,10 @@ export function useUploads(opened: boolean) {
             setUnreachable(false);
             setListed(true);
             setUploads((all) => merge(all, jobs, asked, () => nextKey.current++));
-            if (jobs.some((job) => job.state === "done" && asked.has(job.id))) setFinished((n) => n + 1);
+            const saved = jobs.filter((job) => job.state === "done" && !savedJobs.current.has(job.id));
+            for (const job of saved) savedJobs.current.add(job.id);
+            const gone = [...asked].some((id) => !jobs.some((job) => job.id === id)); // it may have been saved
+            if (saved.length > 0 || gone) setFinished((n) => n + 1);
           })
           .catch(() => {
             if (current) setUnreachable(true); // said on the page, and asked again
@@ -106,10 +110,10 @@ export function useUploads(opened: boolean) {
     }
   }
 
-  return { uploads, busy, finished, unreachable: unreachable && watched.length > 0, uploadAll };
+  return { uploads, busy, finished, unreachable: unreachable && (!listed || watched.length > 0), uploadAll };
 }
 
-// The jobs the server lists, put into the rows. A watched job that is no longer listed was not saved.
+// The jobs the server lists, put into the rows. A watched job no longer listed may be saved: a done job is listed for a day.
 function merge(uploads: Upload[], jobs: Job[], asked: Set<number>, newKey: () => number): Upload[] {
   const byId = new Map(jobs.map((job) => [job.id, job]));
   const shown = new Set(uploads.map((upload) => upload.jobId));
@@ -117,7 +121,7 @@ function merge(uploads: Upload[], jobs: Job[], asked: Set<number>, newKey: () =>
     if (upload.jobId === undefined) return upload;
     const job = byId.get(upload.jobId);
     if (job) return { ...upload, ...fromJob(job) };
-    return asked.has(upload.jobId) ? { ...upload, status: "refused", message: "Upload it again." } : upload;
+    return asked.has(upload.jobId) ? { ...upload, status: "unsure", message: "Look in your saved documents before uploading it again." } : upload;
   });
   const others = jobs.filter((job) => !shown.has(job.id));
   return [...rows, ...others.map((job) => ({ key: newKey(), name: job.title, jobId: job.id, ...fromJob(job) }))];

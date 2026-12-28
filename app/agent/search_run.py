@@ -3,12 +3,14 @@
 eval/truth/passages.json says which passages hold each fact a question needs. Two lists are scored:
 "ranked" is what search returns (top 1, 3 and 5), "given" is what the answering model would receive, with and without
 whole short PDFs. A follow-up is searched as both its questions, as written. It runs only on an _eval database.
+hit@k is the share of questions with any fact in the top k, MRR how high the first one is. The time is the ranked search.
 
     uv run --env-file .env.eval python -m app.agent.search_run --email you@example.com
 """
 
 import argparse
 import json
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -18,6 +20,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict
 
 from app.agent.database import known_body_parts
+from app.agent.golden_run import percentile
 from app.agent.tools import parts_named, spelled
 from app.agent.truth_run import QUESTIONS, RESULTS_DIR, Question, load_questions, same_document
 from app.ask_notes import answer as ask_notes
@@ -62,6 +65,7 @@ class Found(BaseModel):
     given: list[bool]
     given_without_whole: list[bool]
     passages: int  # how many the model would receive
+    ms: int  # the ranked search
 
 
 def load_marked(path: Path, questions: list[Question]) -> list[Marked]:
@@ -120,7 +124,9 @@ def given_chunks(question: str, embed_model: str, user_id: str, parts: list[str]
 def measure(marked: Marked, asked: str, embed_model: str, user_id: str, titles: dict[int, str], known: list[str]) -> Found:
     question = spelled(asked, known)
     parts = parts_named(question, known)
+    started = time.perf_counter()
     ranked = ranked_chunks(question, embed_model, user_id)
+    ms = round((time.perf_counter() - started) * 1000)
     given = given_chunks(question, embed_model, user_id, parts)
     with without_whole_documents():
         before = given_chunks(question, embed_model, user_id, parts)
@@ -129,7 +135,7 @@ def measure(marked: Marked, asked: str, embed_model: str, user_id: str, titles: 
         ranked=[first_rank(ranked, fact, titles) for fact in marked.facts],
         given=[first_rank(given, fact, titles) is not None for fact in marked.facts],
         given_without_whole=[first_rank(before, fact, titles) is not None for fact in marked.facts],
-        passages=len(given),
+        passages=len(given), ms=ms,
     )
 
 
@@ -140,14 +146,33 @@ def share(per_question: list[list[bool]]) -> str:
     return f"{sum(sum(facts) / len(facts) for facts in per_question) / len(per_question):.0%}"
 
 
+def first_fact_rank(found: Found) -> int | None:
+    return min((rank for rank in found.ranked if rank is not None), default=None)
+
+
+def ranking(found: list[Found]) -> list[str]:
+    """hit@k for each cut, then MRR."""
+    if not found:
+        return ["-"] * (len(CUTS) + 1)
+    firsts = [first_fact_rank(f) for f in found]
+    cells = [f"{sum(r is not None and r <= k for r in firsts) / len(firsts):.0%}" for k in CUTS]
+    return [*cells, f"{sum(1 / r for r in firsts if r is not None) / len(firsts):.2f}"]
+
+
 def report(found: list[Found]) -> str:
-    heads = [f"@{k}" for k in CUTS] + ["given", "no whole PDF"]
+    heads = [f"recall@{k}" for k in CUTS] + ["given", "no whole PDF"]
     lines = [f"{'':<12} {'questions':>9} " + " ".join(f"{head:>12}" for head in heads)]
     for name in (*GROUPS, "all"):
         group = [f for f in found if name in (f.group, "all")]
         cells = [share([[r is not None and r <= k for r in f.ranked] for f in group]) for k in CUTS]
         cells += [share([f.given for f in group]), share([f.given_without_whole for f in group])]
         lines.append(f"{name:<12} {len(group):>9} " + " ".join(f"{cell:>12}" for cell in cells))
+    lines.append(f"\n{'':<12} " + " ".join(f"{head:>9}" for head in [f"hit@{k}" for k in CUTS] + ["MRR"]))
+    for name in (*GROUPS, "all"):
+        cells = ranking([f for f in found if name in (f.group, "all")])
+        lines.append(f"{name:<12} " + " ".join(f"{cell:>9}" for cell in cells))
+    times = [f.ms for f in found]
+    lines.append("\nSearch time, ms: " + ", ".join(f"p{p} {percentile(times, p / 100)}" for p in (50, 95, 99)))
     missed = [f for f in found if not all(f.given)]
     lines.append(f"\nThe model does not get every fact ({len(missed)}):")
     lines += [f"  #{f.number} {sum(f.given)}/{len(f.given)} {f.question}" for f in missed]
@@ -170,6 +195,7 @@ def main(argv: list[str] | None = None) -> None:
     titles = {document.id: document.title for document in list_documents(user_id)}
     known = known_body_parts(user_id)
     found = []
+    ranked_chunks(questions[0].q, embed_model, user_id)  # loads the models, so the first time is not counted
     for mark in marked:
         question = questions[mark.number - 1]
         asked = f"{question.q} {question.then}" if question.then else question.q

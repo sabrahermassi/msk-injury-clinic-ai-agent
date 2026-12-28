@@ -38,8 +38,8 @@ CHECK_SECONDS = 5.0
 # 2 is enough for one user on a laptop, and each child can use gigabytes for up to CHECK_SECONDS.
 # documents_router.py enforces it: the wait must come before a thread of the server's shared pool is taken.
 MAX_CHILDREN = 2
-# The largest fake PDF adds 36.7 MB while it is read (measured on Linux, python:3.12-slim): three times that. Linux only,
-# because macOS does not enforce an address space limit.
+# A 50-page report full of text adds 22.3 MB while it is read, the largest fake PDF 13.3 MB (Linux, python:3.12-slim).
+# Room to spare is meant. Linux only, because macOS does not enforce an address space limit.
 EXTRA_MEMORY_BYTES = 110 * 1024 * 1024
 
 # code: (status, message). The same table as "Refusals" in the spec; the model and disk refusals are made by ingest_document.py.
@@ -97,10 +97,14 @@ def check_pdf(data: bytes) -> PdfText:
         with pdfplumber.open(io.BytesIO(data)) as pdf:
             if len(pdf.pages) > MAX_PAGES:  # before reading any text
                 raise PdfRefused("too_many_pages")
-            pages = [(page.extract_text() or "").strip() for page in pdf.pages]
-            if pages and looks_like_scan(pages):  # a scan is refused before any layout work is spent on it
+            pages, layout = [], []
+            for number, page in enumerate(pdf.pages, start=1):
+                pages.append((page.extract_text() or "").strip())
+                if pages[-1]:  # a page with no text has no layout to read, and a scan has none at all
+                    layout += read_page(page, number)
+                page.close()  # else every page's characters stay until the file closes: hundreds of MB for a full report
+            if pages and looks_like_scan(pages):
                 raise PdfRefused("no_text")
-            layout = [item for number, page in enumerate(pdf.pages, start=1) for item in read_page(page, number)]
     except PdfRefused:  # our own refusal from inside the block: not a damaged file
         raise
     except Exception as error:
@@ -120,8 +124,11 @@ def check_within_memory(data: bytes) -> PdfText:
     import resource  # not on Windows
 
     used = next(line for line in Path("/proc/self/status").read_text(encoding="utf-8").splitlines() if line.startswith("VmSize:"))
+    cap = int(used.split()[1]) * 1024 + EXTRA_MEMORY_BYTES
     before = resource.getrlimit(resource.RLIMIT_AS)
-    resource.setrlimit(resource.RLIMIT_AS, (int(used.split()[1]) * 1024 + EXTRA_MEMORY_BYTES, before[1]))
+    if before[0] != resource.RLIM_INFINITY and before[0] <= cap:  # already tighter; over a lower hard limit, setrlimit raises
+        return check_pdf(data)
+    resource.setrlimit(resource.RLIMIT_AS, (cap, before[1]))
     try:
         return check_pdf(data)  # over the limit, the parser raises MemoryError, which is `unreadable`
     finally:

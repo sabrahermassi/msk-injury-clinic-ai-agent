@@ -164,9 +164,12 @@ def run_next(embed_model: str) -> bool:
 
 
 def use_own_database_user() -> None:
-    """Every connection this process opens from here on is the worker's user, when one is set."""
+    """Every connection this process opens from here on is the worker's user, when one is set.
+    The other database addresses are dropped, so the process that parses the PDF does not inherit them."""
     if url := os.environ.get("WORKER_DATABASE_URL"):  # noqa: TID251 - optional
         os.environ["DATABASE_URL"] = url  # noqa: TID251 - connect() reads it, and this process does nothing else
+    for name in ("ADMIN_DATABASE_URL", "READER_DATABASE_URL", "WORKER_DATABASE_URL"):
+        os.environ.pop(name, None)  # noqa: TID251 - nothing in this process reads them again
 
 
 def main() -> None:

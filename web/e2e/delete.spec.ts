@@ -11,6 +11,7 @@ const pdf = (id: number) => ({
 async function answerEverything(page: Page) {
   await page.route("**/api/**", (route) => route.abort());
   await page.route("**/api/documents", (route) => route.fulfill({ json: { documents: [] } }));
+  await page.route("**/api/documents/jobs", (route) => route.fulfill({ json: { jobs: [] } }));
   await page.route("**/api/journal/body-parts", (route) => route.fulfill({ json: ["knee"] }));
   await answerToday(page);
 }
