@@ -15,7 +15,6 @@ from app.ask_notes.answer import (
     ask,
     build_messages,
     find_bad_quotes,
-    mixed_in_words,
     only_about,
     place_quotes,
     proof,
@@ -117,65 +116,6 @@ def test_prompt_numbers_the_passages_and_puts_the_question_last() -> None:
 
 
 # --- the answer doesn't mix in facts from a passage it didn't quote ---
-
-# The two made-up test notes from the knee case (eval/ask_notes/notes.json n05 and n20)
-APRIL = ("By the evening it was swollen on the outside, below the ankle bone, and there was some bruising starting. "
-         "I did rest, ice, compression and kept it up on two pillows. I could walk a little by the evening, limping, "
-         "so I don't think it's broken. The knee and back are completely fine, so of course it's the ankle now.")
-OCTOBER = ("The right knee started to pinch at around 17 km and got up to a 4 out of 10 by the finish. "
-           "After the race I had a big blister under my left foot and very sore thighs, a 6 out of 10 going down stairs.")
-KNEE = [
-    RetrievedChunk(chunk_id=1, note_id=5, position=0, start=0, end=len(APRIL), text=APRIL, score=0.9,
-                   body_part=None, severity=None, note_date=date(2026, 4, 2)),
-    RetrievedChunk(chunk_id=2, note_id=20, position=0, start=0, end=len(OCTOBER), text=OCTOBER, score=0.8,
-                   body_part=None, severity=None, note_date=date(2026, 10, 19)),
-]
-WALK = quote(1, "I could walk a little by the evening, limping")
-
-
-def test_the_knee_answer_mixing_in_the_october_note_is_caught() -> None:
-    answer = "Your knee is fine and you can walk a little, but you have a blister under your left foot and very sore thighs."
-    assert mixed_in_words(answer, [WALK], KNEE, "How is my knee?") == ["blister", "left", "foot", "sore", "thighs"]
-
-
-def test_quoting_both_notes_lets_the_answer_use_both() -> None:
-    answer = "In April your knee was fine; after the October race you had a blister under your left foot and sore thighs."
-    both = [quote(1, "The knee and back are completely fine"), quote(2, "I had a big blister under my left foot")]
-    assert mixed_in_words(answer, both, KNEE, "How is my knee?") == []
-
-
-@pytest.mark.parametrize("answer", [
-    "You could walk a little by the evening, limping.",          # the quote's own words
-    "You were walking a little by evening and treated it with rest and ice.",  # other forms, own wording
-    "On April 2, 2026 you could walk a little.",                 # the quoted note's date
-    "Your knee was completely fine then.",                       # from the quoted passage, not the quote
-    "You could walk a little, with some pain.",                  # "pain"-like single shared word: not mixing
-])
-def test_an_answer_that_sticks_to_its_quoted_passage_passes(answer: str) -> None:
-    assert mixed_in_words(answer, [WALK], KNEE, "How is my knee?") == []
-
-
-def test_one_word_shared_with_another_note_is_not_mixing() -> None:
-    assert mixed_in_words("You could walk a little; your thighs were okay.", [WALK], KNEE, "How?") == []
-
-
-def test_a_mixed_answer_is_retried_with_the_words_then_accepted(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("app.ask_notes.answer.best_search", lambda q, m, f, k, u: KNEE)
-    mixed = reply("You could walk a little, with a blister under your left foot.", (1, "I could walk a little by the evening"))
-    good = reply("You could walk a little by the evening.", (1, "I could walk a little by the evening"))
-    fake_replies(monkeypatch, model, mixed, good)
-    result = ask("How is my knee?", "nomic-embed-text", user_id="test-user")
-    assert not result.refused and result.answer == "You could walk a little by the evening."
-    assert "passage you didn't quote (blister, left, foot)" in model[1][-1]["content"]
-
-
-def test_a_mixed_answer_twice_is_refused(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("app.ask_notes.answer.best_search", lambda q, m, f, k, u: KNEE)
-    mixed = reply("You could walk a little, with a blister under your left foot.", (1, "I could walk a little by the evening"))
-    fake_replies(monkeypatch, model, mixed, mixed)
-    result = ask("How is my knee?", "nomic-embed-text", user_id="test-user")
-    assert result.refused and result.answer == REFUSAL
-
 
 # --- a title where the passage number belongs (seen with the real model on PDF passages) ---
 
@@ -407,7 +347,6 @@ def test_an_answer_with_a_link_the_user_did_not_give_is_tried_again_then_refused
 
 def test_a_link_the_user_typed_is_kept(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_replies(monkeypatch, model, with_link("https://clinic.example/a"))
-    monkeypatch.setattr("app.ask_notes.answer.mixed_in_words", lambda *args: [])
     assert not answer_from_chunks("Does clinic.example say I needed an X-ray?", CHUNKS).refused
 
 
@@ -636,3 +575,41 @@ def test_the_doctor_summary_keeps_the_strict_quote() -> None:
 def test_a_quote_may_not_drop_a_break_that_changes_the_meaning(said: str, passage: str) -> None:
     chunks = [chunk(1, passage)]
     assert find_bad_quotes(place_quotes([quote(1, said)], chunks, fix_wrong_number=True), chunks) != []
+
+
+def log_chunk(text: str, section: str | None) -> RetrievedChunk:
+    return RetrievedChunk(
+        chunk_id=1, document_id=3, position=0, text=text, score=0.9, body_part=None, severity=None,
+        note_date=date(2021, 6, 13), page=1, section_title=section, title="diary.pdf",
+    )
+
+
+def test_each_dated_entry_of_a_log_reaches_the_model_in_its_own_block() -> None:
+    text = "Rest day.\n8 April 2021\nRunning drills.\nSession 14: 9 April 2021\nFirst run of 5 km."
+    sent = build_messages("When?", [log_chunk(text, "7 April 2021")])[1]["content"]
+    assert '<entry date="7 April 2021">\nRest day.\n</entry>' in sent
+    assert '<entry date="8 April 2021">\n8 April 2021\nRunning drills.\n</entry>' in sent
+    assert '<entry date="9 April 2021">\nSession 14: 9 April 2021\nFirst run of 5 km.\n</entry>' in sent
+
+
+def test_a_passage_with_no_dated_entry_is_sent_as_it_is() -> None:
+    text = "Seen on 8 April 2021 for the hip."
+    assert "<entry" not in build_messages("When?", [log_chunk(text, "Findings, 8 April 2021")])[1]["content"].split("Passages:")[1]
+    assert "<entry" not in build_messages("When?", [chunk(1, "8 April 2021\nRan.")])[1]["content"].split("Passages:")[1]
+
+
+def test_a_letter_with_one_date_line_is_not_split_into_entries() -> None:
+    sent = build_messages("When?", [log_chunk("Dear Dr Hale,\n8 April 2021\nThe hip is better.", None)])[1]["content"]
+    assert "<entry" not in sent.split("Passages:")[1]
+
+
+def test_a_quote_copied_with_its_entry_markers_is_still_found() -> None:
+    chunks = [log_chunk("8 April 2021\nRunning drills.\n9 April 2021\nFirst run of 5 km.", None)]
+    said = '<entry date="9 April 2021">\nFirst run of 5 km.\n</entry>'
+    assert find_bad_quotes(place_quotes([quote(1, said)], chunks, fix_wrong_number=True), chunks) == []
+
+
+def test_an_undated_section_is_left_outside_the_last_entry() -> None:
+    text = "3 May 2021\nRest.\n10 May 2021\nWalked.\nSummary\nWalking is now pain free."
+    sent = build_messages("When?", [log_chunk(text, None)])[1]["content"]
+    assert '<entry date="10 May 2021">\n10 May 2021\nWalked.\n</entry>\nSummary\nWalking is now pain free.' in sent

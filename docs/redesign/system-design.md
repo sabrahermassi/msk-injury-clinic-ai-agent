@@ -208,7 +208,6 @@ flowchart TB
    - **Answer checks:**
      - Numbers, dates, sides, doctors and links.
      - Quotes.
-     - Words taken from unquoted passages.
      - For a medical question, the warning still stands.
    - **Streamed back,** with each step (tool, arguments, result, seconds) shown live as a trace on the page.
    - **One query-log row** per question.
@@ -396,7 +395,7 @@ Each main choice, the option not picked, and why.
 | Search | BM25 + vector, weighted 0.3 / 0.7, MiniLM reranks 20 to 5 | Vector only; hybrid with RRF | **Measured** (Project 3, 80 questions): hit@5 0.99 vs 0.90 for vector and 0.91 for RRF; MRR 0.81 vs 0.76. The hybrid with MiniLM broke 0 questions that vector alone got right, and MiniLM on top of weighted fusion fixed 4 and broke 0. | About 0.2 s per question once loaded (a one-off 6 to 10 s load) and a PyTorch install |
 | Chunk size | 300 characters, 1 sentence of overlap | Whole notes; 600 characters | **Measured** (16 questions): top-1 13/16 vs 12 for whole notes and 11 at 600; the only setting with 16/16 in the top 3 | More vectors (74 vs 20). The gap is 1 to 2 questions: a lean, not proof. |
 | Hybrid router | Embedding router in front of the agent, opt-in (`AGENT_ROUTER=hybrid`) | Agent alone, which is the default | **Measured** (41 questions, 3 runs): same right tools (32/41), 30% faster (1.76 vs 2.50 s), 34% fewer LLM calls (1.20 vs 1.83). It stays off by default until the extra example questions are worth maintaining. | Example questions to maintain; a misroute skips the agent |
-| Validator and repair loop | Plain code checks every answer (numbers, dates, sides, doctors, links, "saved" claims, and a handed-over sum's result); the model repairs at most twice, then a fixed answer | Trust the model; unlimited repairs | **Reasoned:** a 3B model invents numbers and links; code catches them every time, and the cap keeps the loop bounded | Extra calls on failures; a fixed answer can replace a nearly right one. It checks numbers, dates, sides, doctors and links, and since #82 flags an answer that mixes in words from unquoted passages, but it does not check that each sentence is supported. |
+| Validator and repair loop | Plain code checks every answer (numbers, dates, sides, doctors, links, "saved" claims, and a handed-over sum's result); the model repairs at most twice, then a fixed answer | Trust the model; unlimited repairs | **Reasoned:** a 3B model invents numbers and links; code catches them every time, and the cap keeps the loop bounded | Extra calls on failures; a fixed answer can replace a nearly right one. It checks numbers, dates, sides, doctors and links, but it does not check that each sentence is supported. |
 | Memory | Last 3 exchanges word for word, plus older messages (up to 10, 300 characters each) and a model summary, marked as quoted data | Full history; no memory | **Reasoned:** follow-ups need recent turns, full history would fill the context, and marking memory as data blocks injection through it | Details older than 3 turns can be lost |
 | Local vs hosted model | qwen3.5:4b in Ollama | A hosted model | **Constraint and measured:** $0, and health data stays on the machine. In a one-run trial on 100 questions, scored by the earlier checker, `qwen3.5:4b` passed 73, `qwen2.5:7b` 71 and `qwen2.5:3b` 66 ([baseline](../agent/slo-performance.md#current-baseline)). | The answer model is still a quality limit (75 to 76 of 100 in the baseline); 12 GB of memory |
 
@@ -429,7 +428,7 @@ The choices for medical PDFs (reading in the request, chunking, storage, search,
 - **Right tool:** 69% (20 of 29) on the golden set against a target of at least 90% ([slo-performance.md](../agent/slo-performance.md)). The earlier tool-choice eval gave 32/41 (78%).
 - **Accuracy:** 69% task success (20 of 29) on the golden set against a goal of 85%. The benchmark's 47/66 (71%) is a different question set.
 - **Medical advice in answers:** the emergency check looks at the question, and the output check keeps the warning, and a phrase list stops an answer that gives advice itself. It misses other wordings. Llama Guard on answers is not built.
-- **Unsupported sentences:** the quote check proves quotes are real, and the #82 check flags words mixed in from unquoted passages, and #274 refuses a number, date, side or doctor that no quoted passage gives, but none proves that each sentence comes from the quotes. A per-sentence faithfulness check would close this.
+- **Unsupported sentences:** the quote check proves quotes are real, and #274 refuses a number, date, side or doctor that no quoted passage gives, but none proves that each sentence comes from the quotes. A per-sentence faithfulness check would close this.
 
 The SLO step measured these on the golden set. Its results and what stays a known limit are in [slo-performance.md](../agent/slo-performance.md).
 
@@ -443,7 +442,7 @@ What can go wrong, what guards against it, and what exists today.
 | Risk | Example | Guard | What exists today |
 | --- | --- | --- | --- |
 | Made-up quote | The answer "quotes" a sentence that isn't in the notes | Quote check in plain code: every quote must appear word for word; retry once, then refuse | Built and tested |
-| Unsupported sentence | "How is my knee?" says "your knee is fine" from April and ignores October | Passages show their dates and the prompt says the newest date wins; an answer that mixes in 2 or more words from unquoted passages is flagged (#82), and one with a number, date, side or doctor that no quoted passage gives is refused (#274). A per-sentence faithfulness check is not built. | Partly built (#82, #274). The eval on the #82 check: 14/20 correct, 4 wrong, 2 refused (2026-12-23). |
+| Unsupported sentence | "How is my knee?" says "your knee is fine" from April and ignores October | Passages show their dates and the prompt says the newest date wins; an answer with a number, date, side or doctor that no quoted passage gives is refused (#274). A per-sentence faithfulness check is not built. | Partly built (#274). |
 | Made-up numbers or links | "You hurt your back 5 times" with no source | Answer check in code: a number must come from the user, memory or a tool result, a date, side or doctor from memory or a tool result; no link the user didn't type; at most 2 repairs, then a fixed answer | Built and tested |
 | Missed crisis | "I want to end it all" gets a normal answer | Crisis phrase list, then Llama Guard (when `GUARD_MODEL` is set) can raise a crisis; runs before any answer model | Built (#81): 23/23 caught. The guard is off in CI and optional in use. |
 | Missed medical emergency | "chest pain since yesterday" gets a normal answer | Medical phrase list; the question goes through with a warning on top | Built (#81): 41/41 caught |
