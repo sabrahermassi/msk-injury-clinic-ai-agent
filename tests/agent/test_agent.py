@@ -2135,6 +2135,15 @@ def test_an_empty_note_search_does_not_cover_a_failed_asknotes() -> None:
     assert not notes_unsearched([empty], False, False)
 
 
+def test_an_empty_query_counts_as_an_empty_note_search_does() -> None:
+    empty = ToolStep("askDatabase", {}, "SQL: SELECT note_date FROM journal\nNo rows.", "ran", 0.0)
+    refused = ToolStep("askNotes", {}, NOT_ANSWERED + "I could not find that in your notes.", "ran", 0.0)
+    failed = ToolStep("askNotes", {}, "timed out", "timed_out", 0.0)
+    assert notes_refusal([empty, refused], "No, you never had one.", "") == "I could not find that in your notes."
+    assert notes_unsearched([empty, failed], False, False)
+    assert not notes_unsearched([empty], False, False)
+
+
 def test_off_topic_repeated_after_asknotes_answered_is_not_the_answer() -> None:
     model = FakeModel(text(OUT_OF_SCOPE), text(OUT_OF_SCOPE), text("Swimming is fine again."))
     result = run_agent("When did I play my first full football match again?", ask_notes_registry([]), chat=model)

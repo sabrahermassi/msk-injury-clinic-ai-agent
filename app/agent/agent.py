@@ -653,7 +653,7 @@ def notes_refusal(steps: list[ToolStep], draft: str, remembered: str) -> str | N
     no content words ("Yes.", "No.") is never grounded."""
     refused = [s for s in steps if s.tool == "askNotes" and s.status == "ran" and s.result.startswith(NOT_ANSWERED)
                and s.result.removeprefix(NOT_ANSWERED) != OUT_OF_SCOPE]
-    others = [s for s in steps if s.status == "ran" and s not in refused and not found_nothing(s)]
+    others = [s for s in steps if s.status == "ran" and s not in refused and not came_up_empty(s)]
     words = content_stems(draft)
     if not refused or others or (words and words <= content_stems(remembered)):
         return None
@@ -696,8 +696,8 @@ def notes_unsearched(steps: list[ToolStep], failed: bool, ran: bool) -> bool:
     """A notes tool was tried and none succeeded, so no draft can stand. Memory can't either: an earlier
     "I found nothing" would be repeated for notes nobody searched.
     failed and ran: the same two facts from before this part of the run (the router's try, or before a pause)."""
-    wider = any(s.tool == "askNotes" for s in steps)  # then an empty typed-note search doesn't count as a success
-    tried = [s.status for s in steps if s.tool in NOTES_TOOLS and not (wider and found_nothing(s))]
+    wider = any(s.tool == "askNotes" for s in steps)  # then an empty typed-note search or query doesn't count as a success
+    tried = [s.status for s in steps if s.tool in NOTES_TOOLS and not (wider and came_up_empty(s))]
     return not ran and "ran" not in tried and (failed or bool(tried))
 
 
