@@ -10,7 +10,7 @@ from collections.abc import Mapping
 import psycopg
 from psycopg.conninfo import conninfo_to_dict
 
-DATABASE_URLS = ("DATABASE_URL", "READER_DATABASE_URL", "ADMIN_DATABASE_URL")
+DATABASE_URLS = ("DATABASE_URL", "READER_DATABASE_URL", "ADMIN_DATABASE_URL", "WORKER_DATABASE_URL")
 MAX_NAME_BYTES = 63  # Postgres cuts a longer name, so its ending would be lost and another database opened
 
 

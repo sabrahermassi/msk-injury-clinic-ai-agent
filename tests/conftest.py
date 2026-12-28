@@ -18,7 +18,7 @@ def unsafe_urls(env: Mapping[str, str]) -> list[str]:
     """What is wrong with the database URLs that are set: each must name a *_test database, and a user whose password
     setup_db sets must be a *_test user, because users are shared by all databases on a server.
     Never shows a URL: it holds a password."""
-    sets_password = {"READER_DATABASE_URL"} | ({"DATABASE_URL"} if env.get("ADMIN_DATABASE_URL") else set())
+    sets_password = {"READER_DATABASE_URL", "WORKER_DATABASE_URL"} | ({"DATABASE_URL"} if env.get("ADMIN_DATABASE_URL") else set())
     wrong = []
     for key in DATABASE_URLS:
         if not env.get(key):
