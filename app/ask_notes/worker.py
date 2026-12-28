@@ -112,15 +112,16 @@ def retry(job: Claimed, code: str) -> None:
     logger.info("job %s will be tried again in %.0f s: %s", job.id, wait, code)
 
 
-def read_and_save(job: Claimed, embed_model: str) -> None:
-    """Read one job's PDF and save it. The document, its chunks and the job's `done` are one transaction."""
+def read_and_save(job: Claimed, embed_model: str) -> bool:
+    """Read one job's PDF and save it. The document, its chunks and the job's `done` are one transaction.
+    False if the job failed here because its file is gone."""
     try:
         with connect(with_vectors=False) as conn:
             path = queued_path(conn, job.file_hash)
         data = path.read_bytes()
     except FileNotFoundError:
         fail(job, "file_missing")
-        return
+        return False
 
     def finish(conn: psycopg.Connection, document_id: int, chunks: int, blank_pages: list[int]) -> None:
         done = conn.execute(
@@ -132,12 +133,13 @@ def read_and_save(job: Claimed, embed_model: str) -> None:
             raise JobGone
 
     ingest_document(data, job.original_name, embed_model, job.user_id, finish)
+    return True
 
 
 def process(job: Claimed, embed_model: str) -> None:
     """One try of a job, and what becomes of it."""
     try:
-        read_and_save(job, embed_model)
+        saved = read_and_save(job, embed_model)
     except PdfRefused as error:
         if isinstance(error.__cause__, ModelMissingError):  # waiting can't install it
             fail(job, "model_missing", "dead")
@@ -151,7 +153,8 @@ def process(job: Claimed, embed_model: str) -> None:
         logger.error("job %s: %s", job.id, type(error).__name__)
         retry(job, "save_failed")
     else:
-        logger.info("job %s done", job.id)
+        if saved:
+            logger.info("job %s done", job.id)
 
 
 def run_next(embed_model: str) -> bool:

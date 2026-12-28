@@ -270,10 +270,12 @@ def test_a_dead_job_whose_file_has_an_unfinished_job_is_skipped() -> None:
     assert one("SELECT state FROM jobs WHERE id = %s", dead) == ("dead",)
 
 
-def test_a_job_whose_file_is_gone_says_so() -> None:
-    upload()
+def test_a_job_whose_file_is_gone_says_so(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO)
+    job_id = upload()
     waiting_file(file_hash(pdf())).unlink()
     run_all()
+    assert f"job {job_id} failed: file_missing" in caplog.messages and f"job {job_id} done" not in caplog.messages
     assert (listed()[0]["code"], listed()[0]["message"]) == ("file_missing", "The file is missing. Upload it again.")
 
 
