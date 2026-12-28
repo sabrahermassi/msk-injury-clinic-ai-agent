@@ -26,8 +26,8 @@ SAY_AGAIN = re.compile(r"\b(?:say|repeat|explain|show)\b.{0,15}\b(?:it|that|them
 # One of these lost, added or swapped asks a different question
 TURNS = frozenset("not no never nor without before after since until during".split())
 # The dot of these ends no sentence. "Ms" is a title only with its capital: "200 ms." can end one.
-# "approx." goes on only before a number or a small letter
-NOT_AN_END = r"(?<!\bdr)(?<!\bmr)(?<!\bmrs)(?<!\bprof)(?<!\bvs)(?-i:(?<!\bMs))(?:(?<!\bapprox)|(?=\.\s+(?-i:[A-Z])))"
+# "approx." goes on only before a digit: before a word, a second question could start
+NOT_AN_END = r"(?<!\bdr)(?<!\bmr)(?<!\bmrs)(?<!\bprof)(?<!\bvs)(?-i:(?<!\bMs))(?:(?<!\bapprox)|(?!\.\s+\d))"
 EXTRA_CLAUSE = re.compile(rf"\b(?:and|or|also)\b|;|,(?!\s*\d)|{NOT_AN_END}\.(?=\s+\w)|[?!](?=\s+\w)", re.IGNORECASE)
 DOTTED = re.compile(r"[\w.-]+")
 DECIMAL = re.compile(r"\d+\.\d+")

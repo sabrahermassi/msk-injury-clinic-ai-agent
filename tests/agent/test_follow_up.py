@@ -44,9 +44,10 @@ def test_the_dot_in_a_title_is_not_a_second_sentence(monkeypatch: pytest.MonkeyP
 
 @pytest.mark.parametrize("text, ends", [
     ("the scan vs. the X-ray", 0),
-    ("approx. two weeks", 0),
+    ("approx. two weeks", 1),
     ("approx. 6 weeks", 0),
     ("how long did it last approx. Was surgery booked", 1),
+    ("how long did it last approx. was surgery booked", 1),
     ("seen by Ms. Lee", 0),
     ("it took 200 ms. Then it stopped", 1),
     ("she lives on Castle St. Then she moved", 1),
