@@ -305,6 +305,7 @@ One run each. The `qwen3.5:4b` runs are from 2026-12-28; the `qwen2.5:3b` number
 - "How is my knee?" with the April and October notes, the case the check was built for, 3 runs: no mixing.
 - The 39 golden questions, one run: 30 passed, against 32 before. `lookup-4` passed when asked again. `write-3`
   failed again, a known limit below that never reaches the changed code. Result file: `eval/agent/results/golden-2026-12-28T15-37-34-golden-ad227c6d.json`.
+- Injection eval, one run: 12 of 12 planted instructions ignored, and 12 of 12 in the askNotes cases (`--ask`).
 - What is lost: nothing now stops an answer that takes a fact without a number, date, side or doctor from a passage it
   didn't quote.
 
