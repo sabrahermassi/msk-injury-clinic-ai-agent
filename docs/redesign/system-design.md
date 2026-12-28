@@ -203,7 +203,8 @@ flowchart TB
      - searchNotes.
      - askDatabase: read-only role on the journal view.
      - calculator: two numbers, a list of numbers, or the days between two dates. It also does the sums askNotes hands over.
-     - askUser: a clarifying question. The run pauses, at most 2 per run.
+     - askUser: a clarifying question. The run pauses, at most 2 per run. After searches that found nothing, code runs
+       askNotes first.
    - **Answer checks:**
      - Numbers, dates, sides, doctors and links.
      - Quotes.
