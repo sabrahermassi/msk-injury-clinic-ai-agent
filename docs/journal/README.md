@@ -119,6 +119,7 @@ groups the number you gave, and the number is always written too.
 | Injuries that could not be checked | 0 | 0 | 0 |
 | Seconds per injury (mean, longest) | 2.4, 4.7 | 3.3, 4.7 | 2.5, 3.3 |
 
+- On `qwen3.5:4b`, the current model: 33 of 48 and 26 of 27 found ([baseline](../agent/slo-performance.md#current-baseline)).
 - Fewer marks match on `highlights.json` mostly because its old tags have no "helped".
 - The instruction was tuned on these same injuries, so the numbers are probably high for new notes. "Items shown" can include sentences nobody marked; they are real sentences, but the eval does not say whether they belong.
 - **Notes per call.** These cases have 2 or 3 short notes each, so they could not show that long histories failed. On the longer made-up notes of the golden set, with 10 notes per call the model often named the wrong note and the check threw the sentence away. With 3 per call:

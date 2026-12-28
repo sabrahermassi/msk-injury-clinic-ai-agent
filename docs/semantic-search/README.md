@@ -30,6 +30,8 @@ Each model extracted 5 fields from the same 10 labelled test notes (`eval/semant
 
 Chose **qwen2.5:3b**: only 1 field fewer than the 7B model (43 vs 44 out of 50), twice as fast, and smaller.
 
+The app now uses `qwen3.5:4b`; field reading has not been measured on it.
+
 To run the benchmark yourself, pull all 3 models, then run it:
 
 ```bash

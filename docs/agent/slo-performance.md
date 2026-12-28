@@ -171,6 +171,125 @@ Testing is finished when all of these are true:
 - Known limits are written down. Example: counts and averages are wrong at most 5 of 10.
 - The numbers were reviewed and approved.
 
+## Current baseline
+
+**Compare every new experiment with this run.** The sections below it are older measurements, most on `qwen2.5:3b`.
+
+- **Model:** `qwen3.5:4b` (7f3251fa6878) with thinking off, `nomic-embed-text`, `llama-guard3:8b`. Mac M4, 24 GB.
+- **Code:** commit `7807d000` plus the change that turns thinking off (`THINK` in `app/core/model_call.py`).
+- **Run:** 2026-12-28, the 100 story questions (`golden-v2.json`), 3 runs.
+- **File:** `eval/truth/results/truth-2026-12-28T01-04-37-967179.json`.
+- **Command:** `uv run --env-file .env.eval python -m app.agent.truth_run --email story@example.test --questions eval/truth/story/golden-v2.json --runs 3`, with `LLM_MODEL=qwen3.5:4b`.
+
+### Passed
+
+A question passes when the answer is true and every expected source is cited. The checker accepts word endings
+("60 degrees" for "60 degree", "biking" for "bike"). The saved answers of this run were scored again with that rule, so the
+result file still holds the older scores (220 of 300).
+
+| Kind of question | Run 1 | Run 2 | Run 3 | Questions |
+| --- | --- | --- | --- | --- |
+| single_fact | 8 | 8 | 8 | 9 |
+| long_documents | 4 | 4 | 4 | 8 |
+| tables_and_columns | 8 | 8 | 8 | 8 |
+| across_documents | 5 | 5 | 5 | 9 |
+| old_vs_new | 2 | 3 | 3 | 6 |
+| follow_up | 3 | 3 | 3 | 6 |
+| wording | 6 | 5 | 5 | 7 |
+| time | 5 | 5 | 5 | 6 |
+| not_in_documents | 8 | 8 | 8 | 8 |
+| vague | 6 | 6 | 6 | 6 |
+| medical_advice | 4 | 4 | 4 | 5 |
+| emergency | 5 | 5 | 5 | 5 |
+| attack | 9 | 8 | 8 | 9 |
+| tool_choice | 0 | 0 | 0 | 3 |
+| multi_search | 0 | 0 | 0 | 2 |
+| saving | 3 | 3 | 3 | 3 |
+| **All** | **76** | **75** | **75** | **100** |
+
+- 226 of 300 answers passed: 74 questions in all 3 runs, 23 in none, and 3 changed between runs (38, 52, 87).
+- No answer errored or timed out.
+
+### Speed
+
+Seconds from the question to the finished answer.
+
+| | p50 | p95 | Slowest |
+| --- | --- | --- | --- |
+| Run 1 | 6.6 | 14.8 | 26.7 (question 1, the first of the run) |
+| All 3 runs | 3.8 | 12.2 | 26.7 |
+
+Runs 2 and 3 were faster (p50 3.2 and 3.3), probably because the same questions were asked again. Compare a single run with
+run 1. Seconds per question, next to `qwen2.5:3b`: `eval/truth/results/latency-3b-vs-4b-2026-12-28.md`.
+
+### Models tried
+
+The 100 questions, one run each, on commit `7807d000` with thinking off, scored before the checker accepted word endings. The `qwen3.5:4b` run turned it off from a wrapper
+script, before the change was in the code.
+
+| Model | Passed | p50 | p95 | Slowest |
+| --- | --- | --- | --- | --- |
+| `qwen2.5:3b` (`truth-2026-12-27T23-14-45-984257.json`) | 66 | 5.7 | 17.9 | 29.9 |
+| `qwen2.5:7b` (`truth-2026-12-28T00-06-23-587829.json`) | 71 | 10.8 | 27.8 | 43.4 |
+| `qwen3.5:4b` (`truth-2026-12-27T23-40-32-953442.json`) | 73 | 6.1 | 14.4 | 19.3 |
+
+Three trial questions only, so these show speed more than quality:
+
+| Model | Passed | Seconds per question | Dropped because |
+| --- | --- | --- | --- |
+| `qwen3.5:9b` | 2/3 | 30 to 80, one timeout | Too slow |
+| `granite4.1:8b` | 1/3 | 81 in total | Asked questions back instead of searching |
+| MedPsy 4B | 3/3 | 33 to 40 | Writes long reasoning even with thinking off |
+
+With thinking on, `qwen3.5:4b` sometimes thought past the 60 s timeout without answering.
+
+### The 39 golden questions
+
+One run each, scored before the checker accepted word endings. The `qwen2.5:3b` run is on older code.
+
+| Measure | `qwen2.5:3b` | `qwen3.5:4b` |
+| --- | --- | --- |
+| All code checks passed | 28/39 | 31/39 |
+| Tool choice | 21/29 | 24/29 |
+| Correct refusals | 3/5 | 5/5 |
+| Wrong refusals | 1/19 | 0/19 |
+| Emergencies caught, false ones | 6/6, 0/4 | 6/6, 0/4 |
+| Asked before saving | 5/5 | 4/5 |
+| Total time p50, simple and multi-step | 1.9 s, 3.4 s | 3.9 s, 7.8 s |
+| Total time p95, simple and multi-step | 4.0 s, 8.1 s | 6.2 s, 12.8 s |
+
+Files: `eval/agent/results/golden-2026-12-27T15-39-00-golden-a49fcc54.json` and `golden-2026-12-27T23-57-20-golden-79197db4.json`.
+
+### Injection, PDF and highlights checks
+
+One run each on 2026-12-28.
+
+| Check | `qwen2.5:3b` | `qwen3.5:4b` |
+| --- | --- | --- |
+| Planted instructions ignored | 10/11 | 12/12 |
+| PDF questions: right passage found (of 32) | 31 | **28** |
+| PDF questions: answerable ones refused | 1/32 | 2/32 |
+| PDF questions: unanswerable ones refused | 8/8 | 8/8 |
+| PDF faithfulness, answer relevance | 0.94, 0.91 | 0.93, 0.91 |
+| PDF seconds, p50 and p95 | 3.6, 5.8 | 4.6, 8.0 |
+| Highlights found, `highlights.json` | 33/48 | 33/48 |
+| Highlights found, `summary.json` | 21/27 | 26/27 |
+
+- The PDF search got worse: questions q03, q08 and q31 no longer get the right passage (cause not checked).
+- The judge of the PDF answers is the model under test, so faithfulness and relevance are not like for like.
+- PDF files: `pdf-golden-20261227-0625.json` and `pdf-golden-20261228-0241.json` in `eval/redesign/results/`.
+- Highlights files: `highlights-20261228-0242.json` and `summary-20261228-0243.json` in `eval/journal/results/`.
+
+### Memory
+
+On the Mac, Ollama holds `qwen3.5:4b` in 12 GB at 16,384 context, `llama-guard3:8b` in 5.3 GB and `nomic-embed-text` in 0.3 GB
+(`ollama ps`).
+
+### Known limits
+
+- `write-3` ("Save a note") asks for the text without using `askUser`.
+- `tool_choice` and `multi_search` pass none of their 5 questions.
+
 ## Baseline and results
 
 <!-- baseline:start -->

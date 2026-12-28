@@ -47,7 +47,7 @@ flowchart TB
 
     subgraph OL["Ollama"]
         direction LR
-        OQ["qwen2.5:3b"]
+        OQ["qwen3.5:4b"]
         OE["nomic-embed"]
     end
 
@@ -76,7 +76,7 @@ Click a name for that part's README.
 - **[P1 Fields](docs/semantic-search/README.md)**: **Extract fields**: the model reads body part, severity, cause and date from each note. **Filters**: they narrow every search.
 - **[Journal pages](docs/journal/README.md)**: the pages for your notes and PDFs, without the agent. **Your progress** (the first page): the pain chart and the five latest notes. **New entry**: write a note and fix the fields the model read, or upload a medical PDF. **Search your journal**: your notes filtered in plain SQL (body part, minimum severity, dates), newest first, or, if you type text, the matching notes from P3's chosen search (BM25 + vector, then MiniLM), unrelated ones hidden. It calls no chat model. **Timeline**: a pain chart per body part. **PDFs** (on New entry): upload them, see what was saved, open one at its page. **Doctor summary**: one sheet for the pain areas you choose, to show at a visit, with the source of every line; code writes the facts, and the model only picks your sentences, which are checked word for word against the notes.
 - **[Claude Desktop](docs/agent/mcp-server.md)**: uses the three read tools over MCP; it can't save anything.
-- **Ollama** runs the models locally: `qwen2.5:3b` (answers, tools, fields, the eval judge), `nomic-embed-text` (vectors) and, when `GUARD_MODEL` is set, `llama-guard3:8b` (the emergency wording the phrase lists miss).
+- **Ollama** runs the models locally: `qwen3.5:4b` (answers, tools, fields, the eval judge), `nomic-embed-text` (vectors) and, when `GUARD_MODEL` is set, `llama-guard3:8b` (the emergency wording the phrase lists miss).
 - **[Postgres + pgvector](docs/ask-notes/postgres-pgvector.md)**: notes, documents, chunks, vectors, the query log, facts and confirmed writes.
 
 ## The projects
@@ -114,6 +114,7 @@ Hit rate@5 and MRR: 80 golden questions over 20 test notes, top 5. Faithfulness 
 
 ```bash
 uv run --env-file .env.eval python -m app.rag_evals.compare --modes bm25 vector hybrid weighted-0.7+minilm --save final
+ollama pull qwen2.5:3b                                                  # the judge behind the results above
 uv run --env-file .env.eval python -m app.rag_evals.judge --mode hybrid --judge-model qwen2.5:3b --limit 20   # once per mode
 uv run python -m app.rag_evals.chart --results final                    # draws the chart, prints this table
 uv run streamlit run app/rag_evals/ui.py                                # the demo, on http://localhost:8501
@@ -165,7 +166,7 @@ cd msk-injury-journal-ai-agent
 uv sync
 (cd api && npm install)
 (cd web && npm install)
-ollama pull qwen2.5:3b
+ollama pull qwen3.5:4b
 ollama pull nomic-embed-text
 ollama pull llama-guard3:8b
 cp .env.example .env
@@ -322,4 +323,4 @@ Project-specific commands (benchmarks, indexing, experiments) are in each projec
 
 ## Tech stack
 
-Python (FastAPI, Pydantic, uv, pytest, mypy, Ruff, Streamlit, pandas, matplotlib) · TypeScript (Express, Zod, React, Vite, Vitest, Playwright) · Postgres 17 + pgvector (psycopg 3) · pdfplumber (PDF text) · Ollama (`qwen2.5:3b`, `nomic-embed-text`, optional `llama-guard3:8b`) · sentence-transformers + PyTorch (MiniLM reranker) · MCP Python SDK (`mcp`) · Docker Compose · GitHub Actions
+Python (FastAPI, Pydantic, uv, pytest, mypy, Ruff, Streamlit, pandas, matplotlib) · TypeScript (Express, Zod, React, Vite, Vitest, Playwright) · Postgres 17 + pgvector (psycopg 3) · pdfplumber (PDF text) · Ollama (`qwen3.5:4b`, `nomic-embed-text`, optional `llama-guard3:8b`) · sentence-transformers + PyTorch (MiniLM reranker) · MCP Python SDK (`mcp`) · Docker Compose · GitHub Actions

@@ -36,6 +36,7 @@ def warm_up() -> None:
                 messages=[{"role": "user", "content": "Hi"}],
                 options=options(max_tokens=1),
                 keep_alive=model_call.KEEP_ALIVE,
+                think=model_call.THINK,
             ),
             "language",
             model,
@@ -63,6 +64,7 @@ def chat(messages: list[dict[str, str]], model: str | None = None, max_tokens: i
             format="json",
             options=options(max_tokens),
             keep_alive=model_call.KEEP_ALIVE,
+            think=model_call.THINK,
         ),
         "language",
         model,
@@ -89,6 +91,7 @@ def chat_with_tools(
             tools=tools,
             options=options(),
             keep_alive=model_call.KEEP_ALIVE,
+            think=model_call.THINK,
         ),
         "language",
         model,
@@ -141,6 +144,7 @@ def chat_with_tools_stream(
             tools=tools,
             options=options(),
             keep_alive=model_call.KEEP_ALIVE,
+            think=model_call.THINK,
             stream=True,
         )
         return next(stream, None), stream  # next() makes the connection now, inside the retry
@@ -220,6 +224,7 @@ def chat_stream(messages: list[dict[str, str]], model: str | None = None) -> Gen
             format="json",
             options=options(),
             keep_alive=model_call.KEEP_ALIVE,
+            think=model_call.THINK,
             stream=True,
         )
         return next(stream, None), stream  # next() makes the connection now, inside the retry

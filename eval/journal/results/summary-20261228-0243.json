@@ -1,0 +1,93 @@
+{
+  "injuries": 6,
+  "labelled_sentences": 27,
+  "found": 26,
+  "recall": 0.963,
+  "right_tag_of_found": 22,
+  "items_shown": 28,
+  "items_dropped": 1,
+  "could_not_check": 0,
+  "seconds_mean": 3.5,
+  "seconds_max": 4.2,
+  "model": "qwen3.5:4b",
+  "made_with": {
+    "question_files": {
+      "eval/journal/summary.json": "f0479c54de7c1e49d2a73928be28bd0fb0f3da12ef649ee61f5ee2113e051662"
+    },
+    "git_commit": "7807d0003daee9097f8ffb8aa17bfa6c88fdfba2",
+    "uncommitted_changes": true,
+    "models": {
+      "LLM_MODEL": "qwen3.5:4b",
+      "EMBED_MODEL": "nomic-embed-text",
+      "GUARD_MODEL": "llama-guard3:8b"
+    },
+    "model_digests": {
+      "llama-guard3:8b": "46f211c3d8662823ea4956d1a9e92b2924f84cbd0a0f88b64eaadb59fe58b99d",
+      "nomic-embed-text": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+      "qwen3.5:4b": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13"
+    },
+    "rerankers": {}
+  },
+  "per_injury": [
+    {
+      "body_part": "lower back",
+      "status": "ok",
+      "labelled": 5,
+      "found": 5,
+      "right_tag": 5,
+      "shown": 6,
+      "dropped": 0,
+      "seconds": 4.2
+    },
+    {
+      "body_part": "leg",
+      "status": "ok",
+      "labelled": 4,
+      "found": 4,
+      "right_tag": 3,
+      "shown": 4,
+      "dropped": 0,
+      "seconds": 2.9
+    },
+    {
+      "body_part": "shoulder",
+      "status": "ok",
+      "labelled": 5,
+      "found": 5,
+      "right_tag": 4,
+      "shown": 5,
+      "dropped": 0,
+      "seconds": 3.9
+    },
+    {
+      "body_part": "neck",
+      "status": "ok",
+      "labelled": 4,
+      "found": 3,
+      "right_tag": 2,
+      "shown": 3,
+      "dropped": 1,
+      "seconds": 2.9
+    },
+    {
+      "body_part": "knee",
+      "status": "ok",
+      "labelled": 5,
+      "found": 5,
+      "right_tag": 5,
+      "shown": 6,
+      "dropped": 0,
+      "seconds": 4.1
+    },
+    {
+      "body_part": "wrist",
+      "status": "ok",
+      "labelled": 4,
+      "found": 4,
+      "right_tag": 3,
+      "shown": 4,
+      "dropped": 0,
+      "seconds": 3.1
+    }
+  ]
+}

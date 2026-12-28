@@ -481,3 +481,14 @@ def test_run_select_cannot_read_other_users_however_notes_is_spelled() -> None:
     finally:
         with connect(with_vectors=False) as conn:
             conn.execute("DELETE FROM notes WHERE user_id = ANY(%s)", ([mine, other],))
+
+
+@pytest.mark.parametrize(("answer", "word", "ok"), [
+    ("Raised to 60 degrees.", "60 degree", True),
+    ("Stationary biking twice a week.", "bike", True),
+    ("Two injections were given.", "injection", True),
+    ("It was noted.", "not", False),
+    ("The biker left.", "bike", False),
+])
+def test_word_endings(answer: str, word: str, ok: bool) -> None:
+    assert compare.matches(answer, [[word]]) is ok
