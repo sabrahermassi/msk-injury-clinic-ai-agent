@@ -143,3 +143,13 @@ d7b8106dbd28af93b45d2cd80c50b206daee026e:eval/redesign/results/pdf-golden-202612
 535621a9497153f66a546a50dcfb6f23cbceeaa4:eval/truth/results/truth-2026-12-27T19-42-47-032900.json:generic-api-key:404588
 535621a9497153f66a546a50dcfb6f23cbceeaa4:eval/truth/results/truth-2026-12-27T19-42-47-032900.json:generic-api-key:405025
 535621a9497153f66a546a50dcfb6f23cbceeaa4:eval/truth/results/truth-2026-12-27T19-42-47-032900.json:generic-api-key:405462
+# Random UUIDs: the idempotency key of a proposed save, in the trace of a story question result file.
+6e82f42ba1eb5ba8d959dc66deabfc5043bccc73:eval/truth/results/truth-2026-12-28T17-50-18-857551.json:generic-api-key:459652
+6e82f42ba1eb5ba8d959dc66deabfc5043bccc73:eval/truth/results/truth-2026-12-28T17-50-18-857551.json:generic-api-key:460162
+6e82f42ba1eb5ba8d959dc66deabfc5043bccc73:eval/truth/results/truth-2026-12-28T17-50-18-857551.json:generic-api-key:460672
+6e82f42ba1eb5ba8d959dc66deabfc5043bccc73:eval/truth/results/truth-2026-12-28T17-50-18-857551.json:generic-api-key:461182
+6e82f42ba1eb5ba8d959dc66deabfc5043bccc73:eval/truth/results/truth-2026-12-28T17-50-18-857551.json:generic-api-key:461692
+6e82f42ba1eb5ba8d959dc66deabfc5043bccc73:eval/truth/results/truth-2026-12-28T17-50-18-857551.json:generic-api-key:462202
+6e82f42ba1eb5ba8d959dc66deabfc5043bccc73:eval/truth/results/truth-2026-12-28T17-50-18-857551.json:generic-api-key:462712
+6e82f42ba1eb5ba8d959dc66deabfc5043bccc73:eval/truth/results/truth-2026-12-28T17-50-18-857551.json:generic-api-key:463222
+6e82f42ba1eb5ba8d959dc66deabfc5043bccc73:eval/truth/results/truth-2026-12-28T17-50-18-857551.json:generic-api-key:463732
