@@ -74,7 +74,10 @@ flowchart TB
   save. This is a word check: it narrows what a rewrite can change, it does not prove the meaning is the same. When a short question still names nothing, the agent asks "Which one do you mean?". The terminal chat does not do this.
 - **Two questions in one** (only with `AGENT_ROUTER=hybrid`): when "and" is followed by a question word ("What did X say,
   and what did Y show?"), the model writes each part as a full question and each is searched and checked on its own. Code
-  joins the two answers and names a part it found nothing for. A "later" may be rewritten as "after" the first thing. The
+  joins the two answers and names a part it found nothing for. A "later" may be rewritten as "after" the first thing. When
+  the second part counts from the first ("the next month", "two months later"), one more checked search asks when the first
+  event happened, and code writes the month or year into the second part. With no single clear date, the second part is
+  searched as typed. A document's own date is never used: a summary is written years after what it describes. The
   whole question runs as usual if a rewrite drops a word or adds a number or a link, moves a date to the other part or
   leaves an "it" in one, if a part needs the agent (a count, a sum, a write), if askNotes fails, or if neither part is
   answered. Lists and comparisons ("difference", "between") are not split.
@@ -399,6 +402,8 @@ run on 2026-12-26 (`truth-2026-12-26T22-42-48.json`, not committed because of it
   made between the two runs.
 - Version 2 (`golden-v2.json`) accepts two right answers that v1 failed (questions 5 and 67). The same saved answers score
   **157 of 300** on it. Compare it only with other v2 scores.
+- Version 3 (`golden-v3.json`) adds six questions whose second half depends on when the first happened (101 to 106).
+  It has not been run as a whole set.
 
 On 2026-12-27 four routing fixes were run on the questions they touch, 3 times each, not on all 100. "Before" is
 the run above, graded by v1. The words in `UNNAMED_WORDS` come from these questions, so their passing shows the

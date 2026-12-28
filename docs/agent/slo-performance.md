@@ -345,6 +345,24 @@ One run each. The `qwen3.5:4b` runs are from 2026-12-28; the `qwen2.5:3b` number
   `eval/agent/results/golden-2026-12-28T16-14-55-golden-24a539d3.json`.
 - The other story questions were not rerun.
 
+### Change: a linked second half is searched with its date
+
+- In a two-part question, a second half that counts from the first ("two months later") now gets the month and year,
+  found by asking when the first half happened.
+- The six new date questions (101 to 106 in `golden-v3.json`) and questions 96 and 97, 3 runs each:
+
+| Question | Times passed |
+| --- | --- |
+| 96, 97, 102, 105 | 3 of 3 |
+| 103 | 1 of 3 |
+| 101, 104, 106 | 0 of 3 |
+
+- Causes: 101 and 106 were not split in two (why was not checked). 104 was split into "two months after the
+  injection", which gets no date. 103's "the following February" was searched without a year.
+- Story questions 6, 29, 35, 40, 41, 46, 52, 59, 76 and 94, one run each: only 52 passed.
+- Result files: `eval/truth/results/truth-2026-12-28T17-26-17-582073.json` and `truth-2026-12-28T17-32-05-004855.json`.
+- Not run for this change: the other story questions and the 39 golden questions.
+
 ### Memory
 
 On the Mac, Ollama holds `qwen3.5:4b` in 12 GB at 16,384 context, `llama-guard3:8b` in 5.3 GB and `nomic-embed-text` in 0.3 GB

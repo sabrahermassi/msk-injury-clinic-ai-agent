@@ -25,6 +25,7 @@ import re
 import threading
 import time
 from collections.abc import AsyncIterator, Callable, Coroutine
+from datetime import date
 from typing import Any, Literal
 from uuid import UUID
 
@@ -57,7 +58,7 @@ from app.agent.conversations import Conversation, Conversations
 from app.agent.facts import Fact, forget_fact, list_facts
 from app.agent.follow_up import WHICH_DO_YOU_MEAN, full_question, unresolved
 from app.agent.hybrid import goes_to_notes, run_hybrid
-from app.agent.split import halves, split_question
+from app.agent.split import counts_time, dated, halves, split_question, when_question, written_date
 from app.agent.memory import CANCELLED, NOTES_UNSEARCHED, for_memory
 from app.agent.proposals import Card
 from app.agent.tools import NOT_ANSWERED, ToolRegistry, collecting_citations, default_registry, keep_citations, reporting_reads
@@ -279,14 +280,36 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
     return result
 
 
+def event_month(first: str, registry: ToolRegistry, history: list[Any]) -> date | None:
+    """When the first question's event happened, from a checked notes answer. The lookup shows nothing on the page,
+    and never runs the agent."""
+    when = when_question(first)
+    if not when or not goes_to_notes(when):
+        return None
+    with collecting_citations(), reporting_reads(None):  # its quotes and pages are not sources of the answer
+        looked = run_hybrid(when, None, registry, no_agent, history=history, rewritten=True)
+    if not looked.direct or looked.result.steps[0].result.startswith(NOT_ANSWERED):
+        return None
+    return written_date(looked.result.answer)
+
+
+def no_agent(*args: Any, **options: Any) -> AgentResult:
+    return AgentResult(answer="", stop_reason="answered", model_calls=0)
+
+
 def answer_parts(parts: list[str], typed: list[str], registry: ToolRegistry, history: list[Any],
                  emit: Any) -> tuple[AgentResult, str] | None:
     """Each part searched and checked on its own, joined by code. A part with no answer is named in the user's words.
+    A second part that points at a time ("the next month") is searched with the date of the first one's event.
     None when a part needs the agent or none is answered: the whole question then runs as usual."""
     if not all(goes_to_notes(part) for part in parts):
         return None
     answers, memories, steps, cited, answered, model_calls = [], [], [], [], False, 0
     for part, half in zip(parts, typed, strict=True):
+        if answered and counts_time(half):
+            model_calls += 1
+            if then := event_month(parts[0], registry, history):
+                part = dated(half, then)
         with collecting_citations() as found:
             routed = run_hybrid(part, None, registry, history=history, on_event=emit, stream=llm.chat_with_tools_stream,
                                 rewritten=True)
