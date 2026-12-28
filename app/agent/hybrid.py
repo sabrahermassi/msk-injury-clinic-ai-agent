@@ -158,6 +158,9 @@ ARITHMETIC = re.compile(
 SEVERAL = re.compile(r"\b(and (also )?(tell|show|list|find|say)|also|as well as|then)\b|\?.+\S", re.IGNORECASE)
 FOLLOW_UP = re.compile(r"^\s*(and|but|so|what about|how about)\b|\b(it|that|this|those|them|these)\b", re.IGNORECASE)
 MIN_SEVERITY = re.compile(r"severity (?:was |is |of )?(?:at least )?(\d{1,2})(?: or (?:more|higher|above))?", re.IGNORECASE)
+# "my first relapse" names which event: nothing is counted
+WHICH_FIRST = re.compile(r"\b(my|the) first\b", re.IGNORECASE)
+LOGGED = re.compile(r"\b(entry|entries|log|logged)\b", re.IGNORECASE)  # "my first entry" is a database question
 NOTE_ID = re.compile(r"\bnote (\d+)\b")  # "note 7," in searchNotes, "(note 7)" in askNotes quotes
 
 
@@ -192,9 +195,10 @@ def rule(question: str) -> str | None:
     return None
 
 
-def goes_to_notes(question: str) -> bool:
+def goes_to_notes(question: str, part: bool = False) -> bool:
     """A full question that askNotes takes directly: no rule needs the agent and the typed notes aren't named."""
-    return rule(question) in (None, "follow-up") and not TYPED_NOTES.search(question)
+    asks = WHICH_FIRST.sub(r"\1", question) if part and not LOGGED.search(question) else question  # part: one half of two
+    return rule(asks) in (None, "follow-up") and not TYPED_NOTES.search(question)
 
 
 class Router:
@@ -362,6 +366,7 @@ def run_hybrid(
     on_event: EventFn | None = None,
     tool_timeout: float = TOOL_TIMEOUT_SECONDS,
     rewritten: bool = False,
+    part: bool = False,
     **agent_options: Any,
 ) -> HybridResult:
     """Answer directly when the router is sure, otherwise run the agent exactly as before. No router: the default one.
@@ -377,7 +382,7 @@ def run_hybrid(
     router = router or default_router()
     started = time.monotonic()
     try:
-        if rewritten and goes_to_notes(question):
+        if rewritten and goes_to_notes(question, part):
             decision = Decision("askNotes", "rewritten follow-up")
         else:
             decision = router.decide(question)

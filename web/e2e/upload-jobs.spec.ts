@@ -44,12 +44,29 @@ test("jobs are shown again after a reload, and a refused one says why", async ({
   await expect(page.locator(".upload-status li")).toHaveText([/scan\.pdfNot savedMade-up reason\./, /made-up\.pdfReading/]);
 });
 
-test("a watched job that is no longer listed was not saved", async ({ page }) => {
+test("a watched job that is no longer listed is not called refused", async ({ page }) => {
   let listed = true;
   await openUpload(page, () => (listed ? [job(1, "made-up.pdf", "waiting")] : []));
   const row = page.locator(".upload-status li");
   await expect(row).toContainText("Waiting");
   listed = false;
-  await expect(row).toContainText("Not saved");
-  await expect(row).toContainText("Upload it again.");
+  await expect(row).toContainText("Check your documents");
+  await expect(row).toContainText("Look in your saved documents before uploading it again.");
+});
+
+test("a job already done at the first check refreshes the saved documents", async ({ page }) => {
+  let asks = 0;
+  page.on("request", (request) => (asks += Number(request.method() === "GET" && request.url().endsWith("/api/documents"))));
+  await openUpload(page, () => [job(1, "made-up.pdf", "done")]);
+  await expect(page.locator(".upload-status li")).toContainText("Saved");
+  await expect.poll(() => asks).toBeGreaterThan(1);
+});
+
+test("a failed first check of the uploads is said", async ({ page }) => {
+  await openUpload(page, () => []);
+  await page.route("**/api/documents/jobs", (route) => route.abort());
+  await page.reload();
+  await page.getByRole("button", { name: "New entry" }).click();
+  await page.getByRole("button", { name: "Upload a PDF" }).click();
+  await expect(page.getByRole("alert")).toContainText("Could not check on your uploads.");
 });

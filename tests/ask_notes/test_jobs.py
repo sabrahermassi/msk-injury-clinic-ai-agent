@@ -292,6 +292,67 @@ def test_a_failed_job_never_removes_a_saved_pdf_that_another_database_may_list(m
     assert listed()[0]["state"] == "failed" and saved.read_bytes() == pdf()
 
 
+@pytest.mark.parametrize("meanwhile", [
+    "DELETE FROM jobs WHERE id = %s",
+    "UPDATE jobs SET state = 'failed', finished_at = now() WHERE id = %s",
+])
+def test_a_shared_job_that_is_lost_before_the_file_is_written_is_replaced(monkeypatch: pytest.MonkeyPatch, meanwhile: str) -> None:
+    real = jobs.new_job
+    ids: list[int] = []
+
+    def lost_once(sha: str, title: str, user_id: str) -> int:
+        ids.append(real(sha, title, user_id))
+        if len(ids) == 1:
+            with connect() as conn:
+                conn.execute(meanwhile, (ids[0],))
+        return ids[-1]
+
+    monkeypatch.setattr(jobs, "new_job", lost_once)
+    job_id = upload()
+    assert len(ids) == 2 and job_id == ids[1]
+    assert waiting_file(file_hash(pdf())).exists()
+    assert one("SELECT state FROM jobs WHERE id = %s", job_id) == ("waiting",)
+
+
+def test_a_pdf_whose_rename_failed_is_moved_into_place_from_its_waiting_copy(monkeypatch: pytest.MonkeyPatch) -> None:
+    saved = ingest.final_path(file_hash(pdf()))
+    replace = os.replace
+
+    def fail_the_final(source: Path, target: Path) -> None:
+        if Path(target) == saved:
+            raise PermissionError
+        replace(source, target)
+
+    upload()
+    with monkeypatch.context() as patch:
+        patch.setattr("app.ask_notes.ingest_document.os.replace", fail_the_final)
+        worker.run_next(MODEL)
+        assert not saved.exists() and waiting_file(file_hash(pdf())).exists()  # the only copy left is kept
+    assert listed()[0]["state"] == "done"
+
+    worker.clean_up()
+    assert saved.read_bytes() == pdf() and not waiting_file(file_hash(pdf())).exists()
+
+
+def test_a_waiting_file_that_cannot_be_removed_keeps_the_document(monkeypatch: pytest.MonkeyPatch) -> None:
+    upload()
+    run_all()
+    [document] = list_documents(TEST_USER)
+    ingest.write_file(waiting_file(file_hash(pdf())), pdf())
+    unlink = Path.unlink
+
+    def refuse(self: Path, missing_ok: bool = False) -> None:
+        if "queue" in self.parts:
+            raise PermissionError
+        unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", refuse)
+    with pytest.raises(ingest.FileNotDeleted):
+        delete_document(document.id, TEST_USER)
+    assert len(list_documents(TEST_USER)) == 1 and len(listed()) == 1
+    assert ingest.final_path(file_hash(pdf())).exists()
+
+
 @pytest.mark.skipif(sys.platform != "linux", reason="the memory limit is Linux only; CI runs it")
 def test_the_worker_goes_on_after_a_pdf_that_needs_too_much_memory(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("app.ask_notes.pdf_check.check_pdf_isolated.__wrapped__.__defaults__", (60.0,))
