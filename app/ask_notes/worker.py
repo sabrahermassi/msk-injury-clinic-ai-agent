@@ -52,15 +52,17 @@ def clean_up() -> None:
     """Remove every user's old jobs (unwritten uploads after 1 hour, finished after 24 hours, dead after 30 days),
     then each waiting file that no job needs any more."""
     with connect(with_vectors=False) as conn:
-        conn.execute(
+        removed = conn.execute(
             "DELETE FROM jobs WHERE (state = 'uploading' AND created_at < now() - interval '1 hour')"
             " OR (state IN ('done', 'failed') AND finished_at < now() - interval '24 hours')"
-            " OR (state = 'dead' AND finished_at < now() - interval '30 days')"
-        )
+            " OR (state = 'dead' AND finished_at < now() - interval '30 days') RETURNING state"
+        ).fetchall()
         files = list(queued_path(conn, "any").parent.glob("*.pdf"))
         rows = conn.execute("SELECT file_hash FROM jobs WHERE state IN ('uploading', 'waiting', 'running', 'dead')").fetchall()
     for sha in sorted({path.stem for path in files} - {str(row[0]) for row in rows}):
         remove_unused(sha)
+    if half_done := sum(row[0] == "uploading" for row in removed):
+        logger.info("removed %s half-done uploads", half_done)
 
 
 def claim() -> Claimed | None:

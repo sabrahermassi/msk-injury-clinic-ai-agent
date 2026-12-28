@@ -7,8 +7,10 @@ first removes the jobs left in the test database.
 import logging
 import os
 import sys
+import threading
 import uuid
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -298,3 +300,125 @@ def test_the_worker_goes_on_after_a_pdf_that_needs_too_much_memory(monkeypatch: 
     run_all()
     assert [(job["title"], job["state"], job["code"]) for job in listed()] == [
         ("knee.pdf", "done", None), ("heavy.pdf", "failed", "unreadable")]
+
+
+def chunk_ids() -> list[object]:
+    with connect() as conn:
+        rows = conn.execute("SELECT c.id FROM chunks c JOIN documents d ON d.id = c.document_id WHERE d.user_id = %s ORDER BY c.id",
+                            (TEST_USER,)).fetchall()
+    return [row[0] for row in rows]
+
+
+def test_the_same_job_run_twice_saves_once_with_no_second_model_call(models: Models) -> None:  # noqa: F811
+    upload()
+    job = worker.claim()
+    assert job is not None
+    worker.process(job, MODEL)
+    saved = chunk_ids()
+
+    worker.process(job, MODEL)
+
+    assert len(list_documents(TEST_USER)) == 1 and chunk_ids() == saved and models.fields_calls == 1
+    assert [found["state"] for found in listed()] == ["done"]
+
+
+def test_a_job_for_a_file_already_saved_ends_done_with_no_model_call(models: Models) -> None:  # noqa: F811
+    upload()
+    run_all()
+    sha = file_hash(pdf())
+    job_id = jobs.new_job(sha, "again.pdf", TEST_USER)  # queued just before the first job saved the file
+    assert jobs.store_file(job_id, sha, pdf(), TEST_USER)
+
+    run_all()
+
+    assert [found["state"] for found in listed()] == ["done", "done"]
+    assert len(list_documents(TEST_USER)) == 1 and models.fields_calls == 1
+
+
+def test_a_worker_stopped_right_after_the_save_does_not_take_the_job_again() -> None:
+    upload()
+    job = worker.claim()
+    assert job is not None
+    worker.process(job, MODEL)  # stopped here: nothing cleaned up
+
+    worker.requeue_stopped()
+
+    assert worker.claim() is None and listed()[0]["state"] == "done" and len(list_documents(TEST_USER)) == 1
+
+
+def test_two_uploads_of_a_file_at_the_same_moment_are_one_job(monkeypatch: pytest.MonkeyPatch) -> None:
+    together = threading.Barrier(2, timeout=10)
+
+    def both_find_nothing(*args: Any) -> object:
+        found = ingest.saved_again(*args)
+        together.wait()
+        return found
+
+    monkeypatch.setattr(jobs, "saved_again", both_find_nothing)
+    with ThreadPoolExecutor(2) as pool:
+        first, second = [pool.submit(jobs.submit, pdf(), "knee.pdf", MODEL, TEST_USER) for _ in range(2)]
+        assert first.result() == second.result()
+    assert [found["state"] for found in listed()] == ["waiting"]
+
+
+def test_an_upload_whose_job_was_removed_is_not_told_it_is_queued(monkeypatch: pytest.MonkeyPatch) -> None:
+    new_job = jobs.new_job
+
+    def removed_by_the_other_upload(*args: Any) -> int:
+        job_id = new_job(*args)
+        with connect() as conn:  # what the other upload does when it can't write the file
+            conn.execute("DELETE FROM jobs WHERE id = %s AND user_id = %s", (job_id, TEST_USER))
+        return job_id
+
+    monkeypatch.setattr(jobs, "new_job", removed_by_the_other_upload)
+    response = client.post("/documents", files={"file": ("knee.pdf", pdf(), "application/pdf")})
+
+    assert response.status_code == 500 and response.json()["detail"]["code"] == "save_failed"
+    assert listed() == []
+
+
+def test_two_users_with_the_same_file_get_two_documents_and_one_file() -> None:
+    upload()
+    other = f"test-{uuid.uuid4()}"
+    try:
+        jobs.submit(pdf(), "theirs.pdf", MODEL, other)
+        run_all()
+        assert len(list_documents(TEST_USER)) == 1 and len(list_documents(other)) == 1
+        assert [path.name for path in ingest.DOCS_DIR.rglob("*.pdf")] == [f"{file_hash(pdf())}.pdf"]
+    finally:
+        remove_rows(other)
+
+
+def test_the_same_file_uploaded_after_a_failure_is_a_new_job(monkeypatch: pytest.MonkeyPatch) -> None:
+    def down(chunks: object) -> object:
+        raise ModelUnavailableError("down")
+
+    monkeypatch.setattr(ingest, "fields_of", down)
+    first = upload()
+    run_all()
+
+    assert upload() != first
+    assert [found["state"] for found in listed()] == ["waiting", "failed"]
+
+
+def test_the_cleanup_never_removes_a_saved_pdf_that_this_database_does_not_list() -> None:
+    saved = ingest.final_path(file_hash(pdf()))
+    ingest.write_file(saved, pdf())
+
+    worker.clean_up()
+
+    assert saved.read_bytes() == pdf()
+
+
+def test_a_half_done_upload_goes_with_its_file_and_is_counted_in_the_log(caplog: pytest.LogCaptureFixture) -> None:
+    sha = file_hash(pdf())
+    jobs.new_job(sha, "secret-name.pdf", TEST_USER)
+    ingest.write_file(waiting_file(sha), pdf())  # stopped after the file, before `waiting`
+    with connect() as conn:
+        conn.execute("UPDATE jobs SET created_at = now() - interval '2 hours' WHERE user_id = %s", (TEST_USER,))
+    caplog.set_level(logging.INFO)
+
+    worker.clean_up()
+
+    assert listed() == [] and not waiting_file(sha).exists()
+    assert "removed 1 half-done uploads" in caplog.text and "secret-name" not in caplog.text

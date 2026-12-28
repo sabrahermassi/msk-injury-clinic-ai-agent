@@ -54,7 +54,9 @@ def submit(data: bytes, original_name: str | None, embed_model: str, user_id: st
         return again
     try:
         job_id = new_job(sha, clean_title(original_name), user_id)
-        store_file(job_id, sha, data, user_id)
+        if not store_file(job_id, sha, data, user_id):
+            logger.warning("job %s was removed before its file was written", job_id)
+            raise PdfRefused("save_failed")
     except (psycopg.Error, OSError) as error:
         logger.error("upload not queued: %s", type(error).__name__)
         raise PdfRefused("save_failed") from error
@@ -75,15 +77,16 @@ def new_job(sha: str, title: str, user_id: str) -> int:
     return int(row[0])
 
 
-def store_file(job_id: int, sha: str, data: bytes, user_id: str) -> None:
-    """Write the file of an `uploading` job and make it `waiting`. If the file can't be written, the job is removed."""
+def store_file(job_id: int, sha: str, data: bytes, user_id: str) -> bool:
+    """Write the file of an `uploading` job and make it `waiting`. If the file can't be written, the job is removed.
+    False if the job is gone, so nothing will read this upload."""
     try:
         with connect(with_vectors=False) as conn:
-            uploading = conn.execute(
-                "SELECT 1 FROM jobs WHERE id = %s AND user_id = %s AND state = 'uploading' FOR UPDATE", (job_id, user_id)
-            ).fetchone()
-            if uploading is None:  # already written by an earlier upload of this file
-                return
+            job = conn.execute("SELECT state FROM jobs WHERE id = %s AND user_id = %s FOR UPDATE", (job_id, user_id)).fetchone()
+            if job is None:  # another upload of this file failed and removed it
+                return False
+            if job[0] != "uploading":  # already written by an earlier upload of this file
+                return True
             lock_file(conn, sha)
             write_file(queued_path(conn, sha), data)
             conn.execute("UPDATE jobs SET state = 'waiting' WHERE id = %s AND user_id = %s", (job_id, user_id))
@@ -92,6 +95,7 @@ def store_file(job_id: int, sha: str, data: bytes, user_id: str) -> None:
             conn.execute("DELETE FROM jobs WHERE id = %s AND user_id = %s AND state = 'uploading'", (job_id, user_id))
         remove_unused(sha)
         raise
+    return True
 
 
 def list_jobs(user_id: str) -> list[Job]:
