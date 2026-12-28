@@ -255,6 +255,8 @@ CLAIMS_SAVED = re.compile(
 SHOWN_DIRECTLY = "Shown to the user directly from"
 MEMORY_TEXT = re.compile(rf"{SHOWN_DIRECTLY}|\(Sources: (?:note|document) \d+")
 COPIED_MEMORY = "The answer copies the conversation's internal notes. Answer the newest question in your own words, with a tool."
+# qwen3.5:4b copies the line memory adds under its earlier answers. At the end it is cut off, so a right answer is kept.
+COPIED_SOURCES = re.compile(r"\s*\(Sources: (?:(?:note|document) \d+ dated (?:\d{4}-\d{2}-\d{2}|no date)(?:, )?)+\.\)\s*$")
 # The model wrote a fake "INSERT INTO journal ..." and its "result" as text: nothing ran, but the user would believe it did.
 # Uppercase only, so "I can't delete from your journal" is not taken for a query.
 WRITE_SQL = re.compile(r"\b(?:INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|DROP\s+(?:TABLE|VIEW)|ALTER\s+TABLE|TRUNCATE)\b")
@@ -1201,7 +1203,8 @@ def run_agent(
             result.messages.append({"role": "user", "content": EMPTY_NUDGE})
             continue
         if not calls:  # no tool asked: the model is done, if its answer passes the checks
-            draft = reply.content or ""
+            content = reply.content or ""
+            draft = COPIED_SOURCES.sub("", content) or content  # the line alone is still refused
             refusal = notes_refusal(result.steps, draft, remembered)
             if refusal is not None:  # askNotes refused and nothing else answered: the refusal is the answer, never the draft
                 clear_draft()

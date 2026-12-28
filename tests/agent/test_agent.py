@@ -2258,3 +2258,14 @@ def test_ask_user_with_no_question_after_a_failed_search_says_so() -> None:
     registry.register(TOOLS.get("askUser"))
     model = FakeModel(tool_call("searchNotes", query="ankle"), tool_call("askUser"))
     assert run_agent("How is the elbow", registry, chat=model).answer == NOTES_UNSEARCHED
+
+
+@pytest.mark.parametrize(("tag", "answer"), [
+    ("\n(Sources: note 7 dated 2026-04-02.)", "Your knee hurt."),
+    (" (Sources: document 3 dated no date, note 7 dated 2026-04-02.)", "Your knee hurt."),
+])
+def test_a_copied_sources_line_is_cut_and_the_answer_kept(tag: str, answer: str) -> None:
+    history = [{"role": "user", "content": "What did I write?"},
+               {"role": "assistant", "content": "Noted.\n(Sources: note 7 dated 2026-04-02.)"}]
+    ran = run_agent("Which side did I tell you?", TOOLS, chat=FakeModel(text(answer + tag)), history=history)
+    assert (ran.stop_reason, ran.answer) == ("answered", answer)

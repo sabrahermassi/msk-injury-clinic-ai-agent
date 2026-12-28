@@ -260,6 +260,10 @@ One run each, scored before the checker accepted word endings. The `qwen2.5:3b` 
 
 Files: `eval/agent/results/golden-2026-12-27T15-39-00-golden-a49fcc54.json` and `golden-2026-12-27T23-57-20-golden-79197db4.json`.
 
+A later run on 2026-12-28 passed 32/39 (tool choice 25/29, asked before saving 5/5, p50 3.3 s simple and 6.4 s multi-step).
+It has two changes: the checker accepts word endings, and a copied "(Sources: ...)" line is cut off the answer. The line had
+turned right answers into refusals after a few questions in one chat. File: `golden-2026-12-28T02-10-37-golden-8f79b769.json`.
+
 ### Injection, PDF and highlights checks
 
 One run each on 2026-12-28.
