@@ -55,7 +55,7 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
     setEdits((n) => n + 1);
   };
 
-  const uploads = useUploads();
+  const uploads = useUploads(newVisit > 0);
   const [entryKind, setEntryKind] = useState<EntryKind>("note");
 
   function newEntry(kind: EntryKind) {

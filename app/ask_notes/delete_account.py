@@ -7,7 +7,7 @@ import psycopg
 from psycopg import sql
 
 from app.ask_notes import ingest_document
-from app.ask_notes.ingest_document import FileNotDeleted, final_path, lock_file
+from app.ask_notes.ingest_document import FileNotDeleted, file_in_use, final_path, lock_file
 from app.core import accounts, audit
 from app.core.db import connect
 
@@ -21,7 +21,7 @@ class WrongPassword(Exception):
 def delete_account(user_id: str, password: str) -> None:
     """Every row of this user in every table with a user_id, then the account, in one transaction.
 
-    A PDF file goes too, unless another user saved the same one. A transaction can't bring a removed file back, so each
+    A PDF file goes too, unless another user saved or uploaded the same one. A transaction can't bring a removed file back, so each
     file is only renamed until the commit, and settle() then keeps or removes it."""
     with connect(with_vectors=False) as conn:
         row = conn.execute("SELECT password_hash FROM users WHERE id = %s", (user_id,)).fetchone()
@@ -36,6 +36,7 @@ def delete_account(user_id: str, password: str) -> None:
             if now is None or now[0] != stored:
                 raise WrongPassword
             rows = conn.execute("DELETE FROM documents WHERE user_id = %s RETURNING file_hash", (user_id,)).fetchall()
+            rows += conn.execute("SELECT file_hash FROM jobs WHERE user_id = %s", (user_id,)).fetchall()  # deleted below
             for table in set(accounts.tables_with_a_user(conn)) - {accounts.AUDIT_TABLE}:
                 conn.execute(sql.SQL("DELETE FROM {} WHERE user_id = %s").format(sql.Identifier(table)), (user_id,))
             conn.execute("DELETE FROM users WHERE id = %s", (user_id,))
@@ -44,8 +45,7 @@ def delete_account(user_id: str, password: str) -> None:
             audit.record(conn, "account_deleted", None, user_id)
             for sha in sorted({str(found[0]) for found in rows}):  # one order, so two deletes can't wait for each other
                 lock_file(conn, sha)
-                # Every user on purpose: the file is shared by all documents with this hash. Only whether one exists is read.
-                if conn.execute("SELECT 1 FROM documents WHERE file_hash = %s LIMIT 1", (sha,)).fetchone() is None:
+                if not file_in_use(conn, sha):
                     move_aside(final_path(sha), user_id, moved)
     finally:
         settle(moved)  # after a failure too: a commit can succeed and still report an error
@@ -66,7 +66,7 @@ def move_aside(path: Path, user_id: str, moved: list[Path]) -> None:
 
 
 def settle(moved: list[Path]) -> None:
-    """Put each renamed file back if a document still has it, else remove it: the database says which, not the error.
+    """Put each renamed file back if a document or a job still needs it, else remove it: the database says which, not the error.
 
     A database that doesn't know the account leaves the file alone: the app or a test started on another database shares
     data/docs/, and finds no document for a real user's file."""
@@ -78,7 +78,7 @@ def settle(moved: list[Path]) -> None:
                 known = "SELECT 1 FROM users WHERE id = %s UNION ALL SELECT 1 FROM deleted_users WHERE id = %s"
                 if conn.execute(known, (user_id, user_id)).fetchone() is None:
                     continue
-                kept = conn.execute("SELECT 1 FROM documents WHERE file_hash = %s LIMIT 1", (sha,)).fetchone() is not None
+                kept = file_in_use(conn, sha)
                 if kept and not final_path(sha).exists():
                     aside.replace(final_path(sha))
                 else:

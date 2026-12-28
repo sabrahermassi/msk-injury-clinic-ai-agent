@@ -54,7 +54,7 @@ def test_a_pdf_reaches_the_save_with_its_name_its_bytes_and_the_embedding_model(
         seen.append((data, name, embed_model))
         return uploaded()
 
-    monkeypatch.setattr("app.ask_notes.documents_router.ingest_document", fake_ingest)
+    monkeypatch.setattr("app.ask_notes.documents_router.submit", fake_ingest)
     data = pdf("01-knee-consultation.pdf")
     response = client.post("/documents", files={"file": ("any-name.pdf", data, "application/pdf")})
     assert response.status_code == 200
@@ -62,13 +62,10 @@ def test_a_pdf_reaches_the_save_with_its_name_its_bytes_and_the_embedding_model(
     assert seen == [(data, "any-name.pdf", EMBED_MODEL)]
 
 
-@pytest.mark.parametrize("name, code", [
-    ("12-scanned.pdf", "no_text"),
-    ("14-password-protected.pdf", "unreadable"),
-    ("15-over-page-limit.pdf", "too_many_pages"),
-])
-def test_a_refused_pdf_gets_its_coded_refusal(name: str, code: str) -> None:
-    assert_refused(client.post("/documents", files={"file": (name, pdf(name), "application/pdf")}), code)
+def test_a_new_file_answers_202_with_the_id_of_its_job(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.ask_notes.documents_router.submit", lambda data, name, embed_model, user_id: 41)
+    response = client.post("/documents", files={"file": ("a.pdf", pdf("01-knee-consultation.pdf"), "application/pdf")})
+    assert response.status_code == 202 and response.json() == {"job_id": 41}
 
 
 def test_the_file_name_and_type_do_not_decide_what_it_is() -> None:
@@ -153,7 +150,7 @@ def test_the_wait_for_a_free_child_is_a_limiter_of_two_not_a_thread_of_the_share
 
 
 def test_more_uploads_than_places_all_get_their_answer(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("app.ask_notes.documents_router.ingest_document", lambda data, name, embed_model, user_id: uploaded())
+    monkeypatch.setattr("app.ask_notes.documents_router.submit", lambda data, name, embed_model, user_id: uploaded())
     # startup runs here: no Ollama, and no database
     for warm_up in ("app.core.llm.warm_up", "app.core.embed.warm_up", "app.api.remove_old_rows"):
         monkeypatch.setattr(warm_up, lambda: None)

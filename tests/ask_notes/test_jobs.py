@@ -1,0 +1,261 @@
+"""An upload saves a job; the worker reads it. The fake PDFs are invented; the models are faked; no Ollama.
+
+Needs Postgres (docker compose up -d), skipped without DATABASE_URL. The worker takes any waiting job, so each test
+first removes the jobs left in the test database.
+"""
+
+import logging
+import os
+import uuid
+from collections.abc import Iterator
+from typing import Any
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+
+from app.api import app
+from app.ask_notes import ingest_document as ingest
+from app.ask_notes import jobs, worker
+from app.ask_notes.ingest_document import delete_document, file_hash, list_documents
+from app.ask_notes.pdf_check import REFUSALS
+from app.ask_notes.retrieve import retrieve
+from app.ask_notes.setup_db import setup_db
+from app.core.db import connect
+from app.core.model_call import ModelUnavailableError
+from tests.ask_notes.test_ingest_document import MODEL, Models, models, pdf  # noqa: F401 - `models` is a fixture
+from tests.conftest import TEST_USER
+
+pytestmark = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
+client = TestClient(app, base_url="http://localhost")
+
+
+@pytest.fixture(scope="module", autouse=True)
+def schema() -> None:
+    setup_db()
+
+
+def remove_rows(user_id: str) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM jobs WHERE user_id = %s", (user_id,))
+        conn.execute("DELETE FROM documents WHERE user_id = %s", (user_id,))
+
+
+@pytest.fixture(autouse=True)
+def empty_queue(monkeypatch: pytest.MonkeyPatch, models: Models) -> Iterator[None]:  # noqa: F811
+    monkeypatch.setenv("EMBED_MODEL", MODEL)
+    with connect() as conn:
+        conn.execute("DELETE FROM jobs")
+    remove_rows(TEST_USER)
+    yield
+    remove_rows(TEST_USER)
+
+
+def upload(data: bytes | None = None, name: str = "knee.pdf") -> int:
+    response = client.post("/documents", files={"file": (name, data or pdf(), "application/pdf")})
+    assert response.status_code == 202, response.text
+    return int(response.json()["job_id"])
+
+
+def listed() -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = client.get("/documents/jobs").json()["jobs"]
+    return found
+
+
+def one(sql: str, *values: object) -> tuple[object, ...] | None:
+    with connect() as conn:
+        return conn.execute(sql, values).fetchone()
+
+
+def run_all() -> None:
+    while worker.run_next(MODEL):
+        pass
+
+
+def test_an_upload_answers_before_the_pdf_is_read_and_the_worker_makes_it_searchable(monkeypatch: pytest.MonkeyPatch,
+                                                                                   models: Models) -> None:  # noqa: F811
+    monkeypatch.setattr("app.ask_notes.retrieve.embed_query", lambda text, model: [1.0] + [0.0] * 767)
+    job_id = upload()
+    assert models.fields_calls == 0 and list_documents(TEST_USER) == []
+    assert listed()[0]["state"] == "waiting" and ingest.final_path(file_hash(pdf())).read_bytes() == pdf()
+
+    run_all()
+
+    job = listed()[0]
+    [document] = list_documents(TEST_USER)
+    assert (job["id"], job["state"], job["document_id"], job["title"]) == (job_id, "done", document.id, "knee.pdf")
+    assert job["chunks"] and job["blank_pages"] == [] and job["tries"] == 1
+    assert retrieve("knee", MODEL, user_id=TEST_USER, documents=True)
+    assert one("SELECT count(*) FROM audit_log WHERE user_id = %s AND action = 'pdf_saved' AND thing_id = %s",
+               TEST_USER, str(document.id)) == (1,)
+
+
+def test_a_waiting_file_uploaded_again_is_the_same_job() -> None:
+    assert upload() == upload(name="again.pdf")
+    assert len(listed()) == 1
+
+
+def test_a_saved_file_uploaded_again_answers_200_and_queues_nothing() -> None:
+    upload()
+    run_all()
+    response = client.post("/documents", files={"file": ("knee.pdf", pdf(), "application/pdf")})
+    assert response.status_code == 200 and response.json()["created"] is False
+    assert [job["state"] for job in listed()] == ["done"]
+
+
+@pytest.mark.parametrize("name, code", [
+    ("12-scanned.pdf", "no_text"),
+    ("14-password-protected.pdf", "unreadable"),
+    ("15-over-page-limit.pdf", "too_many_pages"),
+])
+def test_each_refusal_reaches_the_job_with_its_message_and_removes_the_file(name: str, code: str) -> None:
+    upload(pdf(name), name)
+    run_all()
+    job = listed()[0]
+    assert (job["state"], job["code"], job["message"]) == ("failed", code, REFUSALS[code][1])
+    assert not ingest.final_path(file_hash(pdf(name))).exists() and list_documents(TEST_USER) == []
+
+
+def test_a_model_that_is_down_fails_the_job_and_the_log_has_no_file_name(monkeypatch: pytest.MonkeyPatch,
+                                                                        caplog: pytest.LogCaptureFixture) -> None:
+    def down(chunks: object) -> object:
+        raise ModelUnavailableError("down")
+
+    monkeypatch.setattr(ingest, "fields_of", down)
+    caplog.set_level(logging.INFO)
+    upload(name="secret-name.pdf")
+    run_all()
+    assert listed()[0]["code"] == "model_down"
+    assert "secret-name" not in caplog.text
+
+
+def test_a_job_whose_file_is_gone_says_so() -> None:
+    upload()
+    ingest.final_path(file_hash(pdf())).unlink()
+    run_all()
+    assert (listed()[0]["code"], listed()[0]["message"]) == ("file_missing", "The file is missing. Upload it again.")
+
+
+def test_a_worker_stopped_in_the_middle_saves_the_pdf_once_after_a_restart(monkeypatch: pytest.MonkeyPatch,
+                                                                           models: Models) -> None:  # noqa: F811
+    class Stopped(BaseException):
+        pass
+
+    def stop(conn: psycopg.Connection, *args: object) -> None:
+        raise Stopped  # the document and chunks are written, not yet committed
+
+    upload()
+    with monkeypatch.context() as patch:
+        patch.setattr("app.core.audit.record", stop)
+        with pytest.raises(Stopped):
+            worker.run_next(MODEL)
+    assert list_documents(TEST_USER) == [] and listed()[0]["state"] == "running"
+
+    worker.requeue_stopped()
+    run_all()
+
+    assert len(list_documents(TEST_USER)) == 1 and listed()[0]["state"] == "done" and listed()[0]["tries"] == 2
+    assert [p.suffix for p in ingest.DOCS_DIR.iterdir()] == [".pdf"]
+
+
+def test_a_job_started_4_times_is_dead_and_keeps_its_file() -> None:
+    upload()
+    for _ in range(worker.MAX_TRIES):
+        assert worker.claim() is not None
+        worker.requeue_stopped()
+    assert worker.claim() is None
+    assert (listed()[0]["state"], listed()[0]["code"], listed()[0]["tries"]) == ("dead", "save_failed", 4)
+    assert ingest.final_path(file_hash(pdf())).exists()
+
+    upload()  # a new upload replaces the dead job
+    assert [job["state"] for job in listed()] == ["waiting"]
+
+
+def test_a_job_deleted_while_it_is_read_saves_nothing(monkeypatch: pytest.MonkeyPatch, models: Models) -> None:  # noqa: F811
+    upload()
+
+    def delete_then_read(chunks: object) -> object:
+        with connect() as conn:
+            conn.execute("DELETE FROM jobs WHERE user_id = %s", (TEST_USER,))
+        return models.fields_of(chunks)
+
+    monkeypatch.setattr(ingest, "fields_of", delete_then_read)
+    run_all()
+    assert list_documents(TEST_USER) == [] and listed() == []
+
+
+def test_deleting_the_document_removes_its_job_and_its_file() -> None:
+    upload()
+    run_all()
+    [document] = list_documents(TEST_USER)
+    assert delete_document(document.id, TEST_USER)
+    assert listed() == [] and not ingest.final_path(file_hash(pdf())).exists()
+
+
+def test_another_user_cannot_see_the_job_and_their_job_keeps_the_shared_file() -> None:
+    upload()
+    other = f"test-{uuid.uuid4()}"
+    try:
+        theirs = jobs.submit(pdf(), "theirs.pdf", MODEL, other)
+        assert isinstance(theirs, int)
+        assert [job["id"] for job in listed()] != [theirs] and len(listed()) == 1
+        worker.run_next(MODEL)  # mine
+        [document] = list_documents(TEST_USER)
+        delete_document(document.id, TEST_USER)
+        assert ingest.final_path(file_hash(pdf())).exists()  # their job still needs it
+    finally:
+        remove_rows(other)
+
+
+def test_a_file_that_cannot_be_written_leaves_no_job(monkeypatch: pytest.MonkeyPatch) -> None:
+    def full(*args: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(jobs, "write_file", full)
+    response = client.post("/documents", files={"file": ("a.pdf", pdf(), "application/pdf")})
+    assert response.status_code == 500 and response.json()["detail"]["code"] == "save_failed"
+    assert listed() == []
+
+
+def test_old_jobs_are_removed_and_an_unwritten_upload_goes_after_an_hour() -> None:
+    sha = file_hash(pdf())
+    jobs.new_job(sha, "a.pdf", TEST_USER)
+    worker.clean_up()
+    assert len(listed()) == 1
+    with connect() as conn:
+        conn.execute("UPDATE jobs SET created_at = now() - interval '2 hours' WHERE user_id = %s", (TEST_USER,))
+    worker.clean_up()
+    assert listed() == []
+
+    upload()
+    with connect() as conn:
+        conn.execute("UPDATE jobs SET state = 'failed', finished_at = now() - interval '25 hours' WHERE user_id = %s", (TEST_USER,))
+    assert listed() == []  # not shown, even before the worker removes it
+    worker.clean_up()
+    assert one("SELECT count(*) FROM jobs WHERE user_id = %s", TEST_USER) == (0,)
+
+
+def test_the_worker_goes_on_after_an_error_and_takes_the_job_again(monkeypatch: pytest.MonkeyPatch, models: Models) -> None:  # noqa: F811
+    upload()
+    real = models.fields_of
+    calls: list[int] = []
+
+    def broken_once(chunks: object) -> object:
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("made up")
+        return real(chunks)
+
+    class Idle(BaseException):
+        pass
+
+    def sleep(seconds: float) -> None:
+        if list_documents(TEST_USER):
+            raise Idle  # the job is saved: leave the loop
+
+    monkeypatch.setattr(ingest, "fields_of", broken_once)
+    monkeypatch.setattr("app.ask_notes.worker.time.sleep", sleep)
+    monkeypatch.setattr(worker, "install_log_redaction", lambda: None)
+    with pytest.raises(Idle):
+        worker.main()
+    assert (listed()[0]["state"], listed()[0]["tries"]) == ("done", 2)

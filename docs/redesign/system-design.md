@@ -74,7 +74,7 @@ The system should be:
 6. **Fast, matched to user tolerance** (p95, models warm)
    - Interactive: ask, first token under 2 s, simple answer under 5 s, multi-step answer under 15 s. Browse under 500 ms (under 1 s with text).
    - Tolerant: save a note under 3 s, doctor summary under 5 s (layer 1, measured 0.04 s; layer 2 runs on a click and takes about 17 s for 10 notes).
-   - Background-like: a 50-page PDF under 2 min. The upload runs inside one request, so New entry shows "Reading this PDF… it can take up to 2 minutes" while it waits, with no progress bar: real progress comes with the queue in Project 4.2.
+   - Background-like: a 50-page PDF under 2 min. The upload answers at once, a worker reads the file, and New entry shows Waiting, Reading, Saved or Not saved, with no percentage.
    - Cold start (first question after startup) is measured separately. The Llama Guard check adds about 0.4 s per message when it is on. *Tested by:* total time from the query log over the golden set. The log has no first-token column yet, so the first-token target needs one.
 7. **Cost-bounded**
    - At most 6 model calls in the agent loop plus 2 repairs (an `askNotes` call inside a tool can make up to 2 more generation attempts, not counted in the 6; the 90 s budget and the 30 s tool timeout only stop the agent waiting: a timed-out `askNotes` keeps generating in the background, its result is thrown away, and nothing stops it early), a 90 s budget for the question (checked between steps, so a tool started near the end can run up to 30 s past it), 30 s per tool. There is no token cap: the 6-call limit is the limit (decided in the SLO step, see [slo-performance.md](../agent/slo-performance.md)), and token counts are logged. Every chat call sets its context size (`num_ctx` 16,384), so Ollama does not cut a prompt below that size (a very large agent run can still pass it, see [slo-performance.md](../agent/slo-performance.md)). *Tested by:* loop-limit tests and tokens per question in the query log.
@@ -217,7 +217,7 @@ flowchart TB
    - nomic-embed-text embeds the chunks.
    - The note and its chunks are saved in one transaction.
    - The fields come back for the user to confirm. A fix goes through `PUT /notes/{id}/fields`.
-3. **Upload a PDF** (new, `POST /documents`)
+3. **Upload a PDF** (new, `POST /documents`; a worker reads it, see [PDF jobs](#pdf-jobs-222-to-228))
    - The upload is a multipart file with its own size limit. The JSON body limits (1 MB in FastAPI) would
      refuse it. Built in FastAPI (`POST /documents` allows about 10 MB) and in the TS API (`api/src/documents/routes.ts`), which counts the bytes as they arrive.
    - File hash: the same file twice adds no second document.
@@ -228,9 +228,9 @@ flowchart TB
    - Short neighbouring chunks of one page are joined.
    - Embed each chunk with a header in front (type and date, doctor, section). The header is not saved.
    - The document and its chunks are saved in one transaction, and the file is written to `data/docs/`.
-   - It runs inside the request. Project 4.2 wraps the same `ingest()` in a job.
-   - Ollama serves one request at a time per model, so a question asked during an ingest may wait. New entry
-     says "Reading this PDF… it can take up to 2 minutes"; the Ask page shows no message about it. Built.
+   - The request saves a job and the file and answers `202`. The worker runs the steps above for that job.
+   - Ollama serves one request at a time per model, so a question asked while the worker reads may wait. New entry
+     shows Waiting, Reading, Saved, or Not saved with the reason; the Ask page shows no message about it. Built.
 4. **Browse** (`POST /journal`, `GET /journal/timeline`, `GET /journal/body-parts`)
    - Plain SQL on the saved fields.
    - Text search runs best search (BM25, nomic-embed-text and MiniLM).
@@ -356,7 +356,7 @@ flowchart TB
 | U6 | The file is renamed to its final name. | The process dies after the commit: the document exists without its file. | Nothing now; the next upload of the same file writes it again, and opening the file says to upload it again. |
 
 - After U6 the fields go back to the page for the user to check. A fix goes through `PUT /api/documents/:id/fields` (`400`, `404`, `502`).
-- A question asked during an upload may wait, because one Ollama serves one request at a time. New entry says "Reading this PDF… it can take up to 2 minutes"; the Ask page shows no message about it.
+- A question asked while the worker reads a PDF may wait, because one Ollama serves one request at a time. The Ask page shows no message about it.
 
 **One question** (the answer is a value in a PDF table, q07): the question travels the main flow, and the sources can be notes and document pages.
 
@@ -377,7 +377,7 @@ flowchart TB
 ### Room left for production (Project 4.2)
 
 - A user_id on every row from day one, so login needs no migration.
-- `ingest()` is one idempotent function, so 4.2 wraps it in a queue job without rewriting it.
+- `ingest()` is one idempotent function, so the worker runs it for a job without rewriting it.
 - All model calls go through one interface, so hosting can swap the model with a setting.
 
 The design for it is in [Production (Project 4.2), planned](#production-project-42-planned), at the end.
@@ -415,7 +415,7 @@ The choices for medical PDFs (reading in the request, chunking, storage, search,
 
 | Choice | Chosen | Rejected | Why | What we gave up |
 | --- | --- | --- | --- | --- |
-| When a PDF is read | Inside the upload request | A background job | **Reasoned:** one user and a few PDFs a month, and no queue to run or maintain. `ingest()` stays one function that can be run twice safely, so Project 4.2 wraps it in a job without a rewrite. | The page waits for the whole read (the target is under 2 minutes for 50 pages) and shows "Reading this PDF… it can take up to 2 minutes", with no progress bar. A question asked meanwhile waits behind the one Ollama. |
+| When a PDF is read | By one worker, from a jobs table | Inside the upload request (Project 4.1) | A restart no longer loses the upload, and the page shows its state. The `jobs` table is in Postgres, so a job is saved with its document. | One more program to run. A question asked meanwhile still waits behind the one Ollama. |
 | How a PDF is cut | By section, split only when too long; short neighbours of one page joined up to 600 characters ([measured](pdf-ingestion-spec.md#lost-context-and-filler-measured)) | Fixed size | **Measured:** 1,600 characters (about 330 tokens), no overlap, with `nomic-embed-text` kept ([results](pdf-ingestion-spec.md), "Chunk size and embedding model, measured"). A citation needs a page and a section title, and a section keeps a finding or a table with its heading ([spec](pdf-ingestion-spec.md), "Chunking"). Notes are different: they have no headings, and fixed 300 characters won there (**measured**, 16 questions). | Simple code: it needs a parser that finds headings, and chunk sizes vary. |
 | Where the file lives | On disk, `data/docs/<hash>.pdf`, with the hash and path in Postgres | The file inside Postgres | **Reasoned:** the files are about 50 MB for 50 documents, which keeps the database small, and the parser reads a plain file. | Two places to keep in step and to back up (D29 in the [threat model](threat-model.md)). A temporary name, a rename after the commit and a rewrite on the next upload cover a crash in between ([spec](pdf-ingestion-spec.md), "Storage"). |
 | Search | One search over notes and documents, one `chunks` table | Two searches and a merge of two result lists | **Reasoned:** the best search, the vector index and the quote check already read `chunks`; a second table means a second index and a merge ([data model](data-model.md), "Document tables"). | `note_id` and `document_id` are both nullable, with a check rule. Note and PDF chunks compete for the same 5 places (the effect is measured in the Medical PDFs step). PDF chunks need their own user filter (D28), and `retrieve.py` and `bm25.py` read both. |
@@ -485,7 +485,7 @@ What can go wrong, what guards against it, and what exists today.
 | Slow model | Ask | 30 s per tool and a 90 s question budget (checked between steps), then a clear message; models kept warm (`keep_alive`, warm-up at startup) | Timeouts built (the question budget can overrun by one tool's 30 s); warm-up and `keep_alive` built for MiniLM, the guard, qwen3.5:4b and nomic |
 | Python stuck | Everything | **C:** a clear 504, never a hang | Built: every call from the TS API to Python has a time limit, from 30 s for a read to 180 s for a save (`api/src/config.ts`), and the page shows the message. After a save or a Confirm it says that the note may still be saved. Test: `api/tests/python-time-limits.test.ts`. Known gap: the agent stream has no limit on the TS API. |
 | Disk full or crash during PDF upload | Upload | **C:** the transaction rolls back and the written file is deleted, so no half-saved document | Built; temporary files older than 1 hour are removed at startup |
-| PDF ingest running | Ask | One Ollama: a question may wait behind the ingest; the page says a PDF is being processed | Built on New entry ("Reading this PDF…"); the Ask page shows no notice |
+| PDF ingest running | Ask | One Ollama: a question may wait behind the ingest; the page says a PDF is being processed | Built on New entry ("Reading"); the Ask page shows no notice |
 
 **PACELC** extends CAP: even with no failure (Else), there is a trade between latency and consistency.
 - Here the everyday version is latency against answer quality.
@@ -575,6 +575,7 @@ small query and close:
 - Upload keeps the cheap checks, saves a job as `uploading`, writes the file, sets the job to `waiting`, and answers `202`.
 - A file is removed only when no document and no unfinished or `dead` job uses it, checked under the file's lock. So one user's delete cannot take another's waiting file. Deleting an account or a PDF removes its jobs (#222).
 - If the worker still finds no file, the job ends `failed` with `file_missing`, and the page says to upload it again.
+- **Built (#222):** the queue, one worker, the job list and the save. A job left `running` goes back to `waiting` when the worker starts. The save writes the document first and then marks the job `done` only if it is still `running`, else nothing is saved: this takes the user's lock before the job's, the order an account delete takes. Leases, retries and generations below are planned.
 - The worker takes the oldest `waiting` job (`FOR UPDATE SKIP LOCKED`), with a 2-minute lease renewed every 30 seconds.
 - Each take raises a **fencing token**. The final save first locks the job row (`SELECT ... FOR UPDATE`) and checks three things: the token is its own, the job is still `running`, and the lease has not ended. Then it saves, all in one transaction. A slow old worker fails a check and rolls back, also after the job became `dead`.
 - Document, chunks, active generation and `done` are one transaction.

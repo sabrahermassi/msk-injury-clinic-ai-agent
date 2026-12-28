@@ -51,6 +51,26 @@ export type UploadResult = z.infer<typeof UploadResult>;
 
 export const DocumentList = z.object({ documents: z.array(Document) });
 
+// The upload's 202: the file is saved, and the worker will read it.
+export const Queued = z.object({ job_id: z.number().int().min(1) });
+export type Queued = z.infer<typeof Queued>;
+
+export const Job = z.object({
+  id: z.number().int().min(1),
+  title: z.string(),
+  state: z.enum(["uploading", "waiting", "running", "done", "failed", "dead"]),
+  code: z.string().nullable(), // why it was not saved
+  message: z.string().max(500).nullable(), // the words for the code
+  document_id: z.number().int().min(1).nullable(),
+  chunks: z.number().int().min(0).nullable(),
+  blank_pages: z.array(z.number().int().min(1)),
+  tries: z.number().int().min(0),
+  created_at: z.string(),
+});
+export type Job = z.infer<typeof Job>;
+
+export const JobList = z.object({ jobs: z.array(Job) });
+
 // The refusals of the upload: the status and the message are written once, in docs/redesign/pdf-ingestion-spec.md ("Refusals").
 // Python's message is passed on; this table says which codes are known and which status each one has.
 export const REFUSALS = {

@@ -7,8 +7,8 @@ The numbers marked *measured later* were decided on test PDFs, not guessed here.
 
 ## Scope
 
-- **In:** text PDFs from doctors (reports, letters, lab results), English, one laptop; each user sees only their own documents. The upload runs inside the request.
-- **Out:** scans and photos, other languages, other file types, a background job (Project 4.2 wraps the same `ingest()` in one).
+- **In:** text PDFs from doctors (reports, letters, lab results), English, one laptop; each user sees only their own documents. A worker reads each upload.
+- **Out:** scans and photos, other languages, other file types.
 - **Test data:** fake PDFs only, in `data/docs/` and `eval/`. A real report never goes in git.
 
 ## The upload, step by step
@@ -26,6 +26,8 @@ flowchart TD
 ```
 
 Each step can stop the upload. Cheap checks come first, and no model runs before the text check passes.
+
+**Two processes.** Steps 1 and 2 run in the upload request, which then saves a job and the file and answers. The worker (`python -m app.ask_notes.worker`) runs steps 3 to 8 for one job at a time (see the [data model](data-model.md), "Jobs and generations"). A job started 4 times without finishing is `dead`. A refused job's file is deleted, unless a document or another job needs it.
 
 | # | Step | Stops with |
 | --- | --- | --- |
