@@ -9,7 +9,7 @@ import { fromPage } from "./from-page.js";
 
 // The real clients and routes, with a fake Python behind fetch.
 const app = createApp({ journal: journalClient, askNotes: askNotesClient, agent: agentClient, documents: documentsClient });
-const DOWN = "The journal is unavailable. Is the database running? Try again.";
+const DOWN = "The app is unavailable. Is the database running? Try again.";
 const FIELDS = { doc_date: null, doctor: null, clinic: null, diagnosis: null, medications: null, follow_ups: null, body_part: null, doc_type: null };
 
 function pythonAnswers(status: number, body: unknown): void {

@@ -48,7 +48,7 @@ async function start(page: Page, ...runs: object[][]) {
 }
 
 async function ask(page: Page, question = "Made-up question?") {
-  const box = page.getByPlaceholder("Ask about your injuries");
+  const box = page.getByPlaceholder("Ask a question").filter({ visible: true });
   await box.fill(question);
   await box.press("Enter");
 }
@@ -75,7 +75,7 @@ test("a failed step says so, and a check the agent recovered from is a retry", a
   await start(page, [tool("askDatabase", "error"), tool("searchNotes", "timed_out"), check("made up"), check(), done()]);
   await ask(page);
   await expect(rows(page)).toHaveText([
-    /Wrote a database query/, /Looking through your journal: failed/, /Searching your notes: took too long/, /Trying again/, /Checked the answer/,
+    /Wrote a database query/, /Looking through your notes: failed/, /Searching your notes: took too long/, /Trying again/, /Checked the answer/,
   ]);
 });
 
@@ -359,7 +359,7 @@ test("every step and file stays shown, while the agent works and after", async (
   await page.getByRole("button", { name: "Stop" }).click();
   await ask(page);
   await expect(rows(page)).toHaveText([
-    /Chose to read your notes/, /Searched your journal/, /Found 2 notes and 1 PDF page/,
+    /Chose to read your notes/, /Searched your notes/, /Found 2 notes and 1 PDF page/,
     /Read them together and wrote the answer/, /Used 1 of 3/, /Checked the answer/,
   ]);
   await expect(history.getByRole("list", { name: "Quotes from your notes" }).getByRole("button")).toHaveAttribute("aria-current", "true");
@@ -442,7 +442,7 @@ test("under a medical warning, a search that found nothing shows only the warnin
   await ask(page);
   await expect(page.getByRole("alert")).toContainText("Made-up warning.");
   await expect(page.getByText(answer)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Search your journal for this" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Search your notes for this" })).toHaveCount(0);
 });
 
 test("a file shown during a run does not stay once it ends, after you looked at another question", async ({ page }) => {

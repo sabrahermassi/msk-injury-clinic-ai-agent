@@ -1,6 +1,6 @@
 ---
 name: run-app
-description: Starts the whole app on the made-up notes, takes screenshots of its pages, then stops it. Use to show a visible change, or when asked to run, open or screenshot the app. Never opens the real journal.
+description: Starts the whole app on the made-up notes, takes screenshots of its pages, then stops it. Use to show a visible change, or when asked to run, open or screenshot the app. Never opens the real notes.
 ---
 
 # Run app
@@ -9,7 +9,7 @@ Starts the three parts of the app on the eval database, which holds only made-up
 
 ## Never
 
-- Start Python with `.env`: that is the real journal. Only `.env.eval`, and only with the command below, which checks the database first.
+- Start Python with `.env`: those are the real notes. Only `.env.eval`, and only with the command below, which checks the database first.
 - Save a note, a PDF or a fact, correct a field, or press Save, Remember or Look it up. It would change the results of the golden set. `screenshot.mjs` refuses those requests: don't get around it. To show a save, see "Show a save".
 - Stop a program you did not start.
 

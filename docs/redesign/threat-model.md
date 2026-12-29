@@ -60,7 +60,7 @@ secrets or real notes. It redeploys on every push to `main`, so a committed resu
 | **A contributor or a dependency** | Run code in CI, read secrets, or ship a poisoned package. | Yes |
 | **The user by mistake** | Double click Confirm, upload someone else's PDF, paste a secret. | Yes |
 | Someone with the laptop or its disk | Reads everything. | **No.** Disk encryption (FileVault) is the defense, outside the app. |
-| A targeted, well-funded attacker | Anything. | **No.** One person's local journal is not worth it. |
+| A targeted, well-funded attacker | Anything. | **No.** One person's local notes are not worth it. |
 
 ## Threats per boundary (STRIDE)
 
@@ -219,7 +219,7 @@ Built so far: the access check, the owner commands, patient removal and the clin
 | A visitor changes the demo for everyone: uploads, edits, deletes, or logs all visitors out | The demo login may only log in and out, pick a patient, read and ask. Every other route refuses it, a new one too; the question limit stays on | #238 | A test tries every route: all but the allowed ones refuse |
 | A visitor types real health details, which a hosted model service would receive | The page says not to type real details; the stored documents are made up | #238 | The notice is on the chat page |
 
-**Going online, what still applies** from the table in the next section, all in [#238](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/238):
+**Going online, what still applies** from the table in the next section, all in [#238](https://github.com/sabrahermassi/mskquery-ai/issues/238):
 
 - HTTPS only, a `Secure` cookie and the security headers.
 - A server firewall, log in with a key only, and automatic updates.

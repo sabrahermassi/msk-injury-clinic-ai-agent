@@ -271,10 +271,10 @@ def searched_for(sql: str) -> str:
     return " or ".join(words)
 
 
-NOTHING_FOUND = "Nothing in your journal matches. Try naming a body part, or search your journal for your own words."
+NOTHING_FOUND = "Nothing in your notes matches. Try naming a body part, or search your notes for your own words."
 # rows can match with that field left empty, so this does not say that no note matched
-NO_VALUE = ("I couldn't get a value for that from your journal. Try asking for one thing at a time, naming a body part, "
-            "or search your journal for your own words.")
+NO_VALUE = ("I couldn't get a value for that from your notes. Try asking for one thing at a time, naming a body part, "
+            "or search your notes for your own words.")
 # column names the database makes up, as the user reads them
 COLUMN_LABELS = {"?column?": "Result", "avg": "Average", "max": "Highest", "min": "Lowest", "count": "Count", "sum": "Total"}
 

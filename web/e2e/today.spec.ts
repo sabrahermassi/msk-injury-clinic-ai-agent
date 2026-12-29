@@ -41,7 +41,7 @@ test("a starting card starts the sentence in the box and sends nothing", async (
   await openAsk(page);
   await page.getByRole("button", { name: "Save a note" }).click();
 
-  const box = page.getByPlaceholder("Ask about your injuries");
+  const box = page.getByPlaceholder("Ask a question").filter({ visible: true });
   await expect(box).toHaveValue("Save a note: ");
   await expect(box).toBeFocused();
   const ask = page.getByRole("button", { name: "Ask", exact: true });

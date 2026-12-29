@@ -172,7 +172,7 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 | `400` | `{"error": "Invalid confirmation.", "issues": [...]}` | The request fails the schema. |
 | `404` | `{"error": "This card has expired or was already handled. Ask again."}` | No proposal with this key in this conversation for this user (already decided, or older than 24 hours). |
 | `503` | `{"error": "Saving failed (...). Try again: it can't save twice."}` | The write failed and nothing was saved. Confirm again retries the same key. **Rare case:** if the write fails and the database also fails while its claim is being released, the claim stays `running`. After the database is back, Confirm returns `still_running` until the claim is stale (300 s), and only then runs the write again. |
-| `504` | `{"error": "This may still have been saved. Check your journal before you try again."}` | A Confirm took longer than 180 s. Python may still finish it, and then it forgets the key: a second Confirm gets the `404` above although the note was saved. The page shows "Not sure", not "Failed", and hides Cancel, because the save may still finish. It stays "Not sure" if a second Confirm fails. This text is for a note. The API gets only the key, so the page uses its own text for a fact (not shown in the Journal: ask again, it is not saved twice) and for a query (it saves nothing: "Failed", ask again). A Cancel gets the general `504` text. |
+| `504` | `{"error": "This may still have been saved. Check your notes before you try again."}` | A Confirm took longer than 180 s. Python may still finish it, and then it forgets the key: a second Confirm gets the `404` above although the note was saved. The page shows "Not sure", not "Failed", and hides Cancel, because the save may still finish. It stays "Not sure" if a second Confirm fails. This text is for a note. The API gets only the key, so the page uses its own text for a fact (not shown in the Journal: ask again, it is not saved twice) and for a query (it saves nothing: "Failed", ask again). A Cancel gets the general `504` text. |
 | `502` | `{"error": "The AI service sent something unexpected."}` | Python answered with another status or an unknown body. |
 | `502` | `{"error": "The AI service is not available."}` | Python can't be reached. |
 
@@ -287,19 +287,19 @@ The length limits are checked in Python only: a longer value the model saved may
 | --- | --- | --- |
 | `400` | `{"error": "Invalid filters.", "issues": [...]}` | The request fails the schema. |
 | `503` | `{"error": "..."}`, Python's message | The database can't be reached, or Ollama is down or too slow (only when a text is typed). |
-| `502` | `{"error": "The journal service is not available."}` | Python failed or can't be reached, or its answer failed the schema. |
+| `502` | `{"error": "The notes service is not available."}` | Python failed or can't be reached, or its answer failed the schema. |
 
 ### `GET /api/journal/body-parts`
 
 **Success:** `200`, a list of strings: the body parts in this user's notes.
 
-**Errors:** `503` with Python's message when the database can't be reached. `502`, `{"error": "The journal service is not available."}`, for any other failure.
+**Errors:** `503` with Python's message when the database can't be reached. `502`, `{"error": "The notes service is not available."}`, for any other failure.
 
 ### `GET /api/journal/timeline`
 
 **Success:** `200`, a list of points: `note_id`, `note_date` (`YYYY-MM-DD`), `body_part`, `severity` (1 to 10). Ids and fields only, never note text. Oldest first. Notes with no date, body part or severity are left out, and over the point limit only the newest are kept.
 
-**Errors:** `503` with Python's message when the database can't be reached. `502`, `{"error": "The journal service is not available."}`, for any other failure.
+**Errors:** `503` with Python's message when the database can't be reached. `502`, `{"error": "The notes service is not available."}`, for any other failure.
 
 ### `GET /api/journal/summary`
 
@@ -311,7 +311,7 @@ The length limits are checked in Python only: a longer value the model saved may
 | --- | --- | --- |
 | `400` | `{"error": "Invalid dates.", "issues": [...]}` | A bad date, or `date_from` after `date_to`. |
 | `503` | `{"error": "..."}`, Python's message | The database can't be reached. |
-| `502` | `{"error": "The journal service is not available."}` | Python failed, or its answer failed the schema. |
+| `502` | `{"error": "The notes service is not available."}` | Python failed, or its answer failed the schema. |
 
 ### `POST /api/journal/summary/highlights`
 
@@ -476,7 +476,7 @@ One list for the whole app. The page shows the `error` text as it is.
 | `502` | TS API | Python can't be reached, failed, or answered something the schema does not allow. | Start the AI service, then try again. |
 | `504` | TS API | Python did not answer within the call's time limit: `{"error": "The AI service took too long to answer. Try again. If it happens again, restart the AI service."}`. Saving a note, Confirm and the highlights have their own text, above. | Try again. If it happens again, restart the AI service. |
 | `504` | TS API | A PDF upload took longer than 30 seconds. Python may still queue it. `{"error": "Uploading this PDF took too long. It may still be read: check the saved documents, then try again."}` | Check the document list. Uploading the same file again gives the same job, or says "already saved". |
-| `503` | TS API, Python | The database can't be reached (`The journal is unavailable. Is the database running? Try again.`), Ollama is down or too slow, a model is not installed (`The embedding model is not installed. Run: ollama pull nomic-embed-text`, with the real name), a confirmed write failed (nothing saved), or a PDF's file could not be removed (nothing deleted). The TS API passes Python's message on as `{"error": ...}`, on every route above that lists a `502`, and the page shows it. | Start the database or Ollama, or run the `ollama pull` command, whichever the message names, or press Confirm again. It can't save twice. |
+| `503` | TS API, Python | The database can't be reached (`The app is unavailable. Is the database running? Try again.`), Ollama is down or too slow, a model is not installed (`The embedding model is not installed. Run: ollama pull nomic-embed-text`, with the real name), a confirmed write failed (nothing saved), or a PDF's file could not be removed (nothing deleted). The TS API passes Python's message on as `{"error": ...}`, on every route above that lists a `502`, and the page shows it. | Start the database or Ollama, or run the `ollama pull` command, whichever the message names, or press Confirm again. It can't save twice. |
 | `500` | Python | An unexpected bug. The TS API turns it into `502`, except `save_failed` on a PDF upload, which keeps its `500` and its `code`. | Report it, with the `X-Request-ID` if there is one. |
 | `error` event | Agent stream | The run failed after the stream started. | Ask again. |
 

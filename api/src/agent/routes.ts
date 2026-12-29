@@ -86,7 +86,7 @@ export function agentRoutes(python: AgentClient): Router {
       console.error(error);
       if (ranOutOfTime(error)) {
         // Python may still finish the save, and then it forgets the key: Confirm again would get a 404 for a note that was saved.
-        const maybeSaved = "This may still have been saved. Check your journal before you try again.";
+        const maybeSaved = "This may still have been saved. Check your notes before you try again.";
         res.status(504).json({ error: parsed.data.decision === "confirm" ? maybeSaved : TOO_SLOW });
         return;
       }

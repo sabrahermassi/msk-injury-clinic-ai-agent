@@ -45,7 +45,7 @@ from app.core.accounts import terminal_user
 from app.core.data_label import DATA_LABEL
 from app.core.redact import install_log_redaction
 
-SERVER_NAME = "injury-journal"
+SERVER_NAME = "mskquery"
 EXPOSED = ("searchNotes", "askNotes", "askDatabase")  # read tools only
 INSTRUCTIONS = (
     "Tools over the user's own injury journal. searchNotes finds and lists notes, askNotes answers "

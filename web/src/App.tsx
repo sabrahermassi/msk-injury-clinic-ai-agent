@@ -23,8 +23,8 @@ const CLINIC_PAGES: NavItem[] = [{ id: "patients", label: "Patient files", icon:
 
 const PAGES: NavItem[] = [
   { id: "today", label: "Your progress", icon: <GridIcon /> },
-  { id: "journal", label: "Search your journal", icon: <SearchIcon /> },
-  { id: "agent", label: "Ask your journal", tag: "AI agent", icon: <ChatIcon /> },
+  { id: "journal", label: "Search", icon: <SearchIcon /> },
+  { id: "agent", label: "Ask", tag: "AI agent", icon: <ChatIcon /> },
   { id: "summary", label: "Doctor summary", icon: <ClipboardIcon /> },
 ];
 
@@ -60,13 +60,13 @@ function App({
 
   const [patientsVisit, setPatientsVisit] = useState(0); // and for Patient files
 
-  // One patient for the whole app. "" is your own journal. The list is asked for again on each visit: an assignment may change.
+  // One patient for the whole app. "" is your own notes. The list is asked for again on each visit: an assignment may change.
   const [askVisit, setAskVisit] = useState(0);
   const { patients, error: patientsError, retry: retryPatients } = usePatients(isClinician, patientsVisit + askVisit);
   const [patientId, setPatientId] = useState("");
   const patient = patients?.find((found) => found.id === patientId) ?? null; // no longer assigned: no longer chosen
 
-  // A patient picked shows the patient's pages, "My journal" shows yours. The other side's page is left.
+  // A patient picked shows the patient's pages, "My notes" shows yours. The other side's page is left.
   function pickPatient(id: string) {
     setPatientId(id);
     if (id && page !== "agent" && page !== "settings" && page !== "delete") go("patients");
@@ -132,7 +132,7 @@ function App({
         >
           <MenuIcon />
         </button>
-        <span className="brand-name">MSK Injury Journal</span>
+        <span className="brand-name">MSKQuery AI</span>
       </header>
 
       <aside className={menuOpen ? "sidebar open" : "sidebar"}>
@@ -144,7 +144,7 @@ function App({
               Patient
               <span className="drop">
                 <select aria-label="Patient" value={patient?.id ?? ""} onChange={(event) => pickPatient(event.target.value)}>
-                  <option value="">My journal</option>
+                  <option value="">My notes</option>
                   {patients?.map((found) => (
                     <option key={found.id} value={found.id}>
                       {patientLabel(found)}

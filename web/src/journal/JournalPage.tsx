@@ -263,7 +263,7 @@ export default function JournalPage({
 
   return (
     <PageLayout
-      title="Search your journal"
+      title="Search"
       intro="Find a note or PDF by words, body part, pain level or date."
       rail={
         <>

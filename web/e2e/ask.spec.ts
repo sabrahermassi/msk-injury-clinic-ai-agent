@@ -38,7 +38,7 @@ test("a question gets an answer with its source, and the source opens the note",
   );
 
   await openAsk(page);
-  await page.getByPlaceholder("Ask about your injuries").fill("How was my calf?");
+  await page.getByPlaceholder("Ask a question").filter({ visible: true }).fill("How was my calf?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
 
   await expect(page.locator(".answer").getByText(ANSWER)).toBeVisible();
@@ -48,7 +48,7 @@ test("a question gets an answer with its source, and the source opens the note",
   await expect(page.locator(".note mark")).toHaveText(QUOTE); // the first source's note is already open
   await sources.getByRole("button", { name: QUOTE }).click();
   await expect(page.locator(".note mark")).toHaveText(QUOTE);
-  await expect(page.getByPlaceholder("Ask about your injuries")).toHaveValue("");
+  await expect(page.getByPlaceholder("Ask a question").filter({ visible: true })).toHaveValue("");
 
   expect(asked).toEqual(["How was my calf?"]);
   expect(unexpected).toEqual([]);
@@ -73,7 +73,7 @@ test("each source opens its note, and an earlier answer's sources can be shown a
   );
 
   await openAsk(page);
-  const box = page.getByPlaceholder("Ask about your injuries");
+  const box = page.getByPlaceholder("Ask a question").filter({ visible: true });
   const ask = page.getByRole("button", { name: "Ask", exact: true });
   await box.fill("How was my calf?");
   await ask.click();
@@ -105,7 +105,7 @@ test("the heartbeat shows while the agent works, not while it waits for your OK"
   });
 
   await openAsk(page);
-  await page.getByPlaceholder("Ask about your injuries").fill("Save a note: made-up note.");
+  await page.getByPlaceholder("Ask a question").filter({ visible: true }).fill("Save a note: made-up note.");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   const heartbeat = page.locator(".run li.working svg");
   await expect(heartbeat).toBeVisible();
@@ -126,7 +126,7 @@ test("an error shows the request id, so it can be reported", async ({ page }) =>
   );
 
   await openAsk(page);
-  await page.getByPlaceholder("Ask about your injuries").fill("How was my calf?");
+  await page.getByPlaceholder("Ask a question").filter({ visible: true }).fill("How was my calf?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
 
   await expect(page.getByRole("alert")).toContainText("Request id: 3f2a9c1e");
@@ -145,7 +145,7 @@ async function expectCutAnswerKept(page: Page, events: object[], alert: string) 
   );
 
   await openAsk(page);
-  await page.getByPlaceholder("Ask about your injuries").fill("How was my calf?");
+  await page.getByPlaceholder("Ask a question").filter({ visible: true }).fill("How was my calf?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
 
   await expect(page.getByRole("alert")).toContainText(`${alert} Request id: 3f2a9c1e`);

@@ -1,6 +1,6 @@
 # Project 4: AI agent with tools
 
-An agent you talk to about your injury journal. It decides which tool to use (search notes, ask
+An agent you talk to about your injury notes. It decides which tool to use (search notes, ask
 notes, count with SQL, do arithmetic, save a note, remember a fact, ask you a question), runs it, and
 answers. It is a hand-written agent loop, no framework, on a local model (`qwen3.5:4b` in Ollama).
 Code sets the limits; the model only chooses.
@@ -223,7 +223,7 @@ holds the user's earlier questions, so a name from one of those passes.
 
 Two queries are sent back before they run: one that filters on a word you didn't use, and one single average for a question about
 "better" or "worse", which needs the pain by date. The answer to a query rounds an average to one decimal, and says
-"I couldn't get a value for that from your journal" when there is no value.
+"I couldn't get a value for that from your notes" when there is no value.
 
 ## Clarifying questions in detail
 

@@ -441,7 +441,7 @@ export default function SummaryPage({ visit, edits }: { visit: number; edits: nu
         </header>
         {toolbar}
         {error && <Failed message={error} onRetry={() => setAttempt((n) => n + 1)} />}
-        {!error && injuries === null && visit > 0 && <p className="loading">Loading your journal…</p>}
+        {!error && injuries === null && visit > 0 && <p className="loading">Loading your notes…</p>}
         {injuries !== null && !areas.length && <p className="empty">No notes or PDFs name a body part yet. Add one with New entry.</p>}
         {unnamed > 0 && (
           <p className="sum-hint sum-left-out">

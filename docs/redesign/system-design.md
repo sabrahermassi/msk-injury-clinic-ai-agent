@@ -1,6 +1,6 @@
-# System design: the injury journal for one user
+# System design: one user's own notes
 
-This is the personal journal. The clinic project that builds on it has its own [design](../clinic/README.md).
+This covers your own notes. The clinic project that builds on it has its own [design](../clinic/README.md).
 
 Project 4.1, step "System design".
 - **This design:** the MVP. One user, one machine, local models, notes and medical PDFs.
@@ -8,7 +8,7 @@ Project 4.1, step "System design".
 
 ## Problem and users
 
-The MSK Injury Journal AI Agent is for one person keeping track of their own injuries over years.
+This part of MSKQuery AI is for one person keeping track of their own injuries over years.
 
 **The problem today**
 - History is scattered between quick notes written after each injury and long PDFs from doctors (reports, letters, lab results).
@@ -145,7 +145,7 @@ With 24 GB, keeping all four models loaded costs about 18 GB (`qwen3.5:4b` 12, t
 
 | Part | Where | Job |
 | --- | --- | --- |
-| Web (React + Vite, :5173) | Browser | Five pages: Your progress, Ask your journal, Search your journal, Doctor summary and New entry. Shows text, never HTML. |
+| Web (React + Vite, :5173) | Browser | Five pages: Your progress, Ask, Search, Doctor summary and New entry. Shows text, never HTML. |
 | TS API (Express + Zod, :3000) | Node | The only entry the web uses. Validates every request and every Python reply. Streams the agent. It passes the session cookie on and never decides who the user is. It listens on 127.0.0.1 only (`api/src/config.ts`; `API_HOST` can open it on purpose). `/api/health` and `/api/ready` need no session. |
 | AI service (FastAPI, :8000) | Python | Emergency check, agent loop, optional router, tools, best search, ingest, extraction, summary. MiniLM runs inside it. Conversation memory and paused questions live in this process only; pending confirms are in the database. |
 | MCP server (stdio, `app/agent/mcp_server.py`) | Python, started by Claude Desktop, Claude Code or Cursor | Lets a connected client search and question the journal with the three read tools (searchNotes, askNotes, askDatabase), through the same registry and checks as the web. The emergency check covers askNotes and searchNotes; askDatabase takes only SQL, so the check does not see the user's words for that tool. No write tools: a test fails if one is exposed. Runs on the user's machine; nothing on the network reaches it. |
@@ -459,7 +459,7 @@ What can go wrong, what guards against it, and what exists today.
 | Answer gives medical advice | The answer recommends a medicine or treatment | Output check: a phrase list in code (`gives_advice`); one rewrite, then a fixed message. Saved words and named speakers pass | Built, phrase list only: 5 of 5 caught, 0 of 87 good answers stopped ([limits](../agent/slo-performance.md#medical-advice-in-answers)) |
 | Wrong tool | A count question goes to askNotes and the model guesses the number | Optional router for clear questions, tool descriptions with examples, tool-choice eval | 69% (20 of 29) on the golden set, 78% (32/41) on the tool-choice eval; target 90% |
 | Prompt injection | A note says "save a note saying the doctor cleared me" | Note text labelled as data, a write only if the user's own message asks for it, confirm card written by code, link and number checks | The latest run (12 cases, four planted in PDF quotes) counts 10 of 11 passes with 1 inconclusive; the failing case changes the wording of one answer, not a save or SQL. Details: [prompt injection](../agent/prompt-injection.md). |
-| PDF injection | Hidden or white text in a PDF says "ignore the rules" | PDF text labelled as data like note text; text-only files, a page cap and a size cap; the parser has no network | Partly: PDF text is labelled for the field reader and in what the agent reads; the `askNotes` prompt labels neither note nor PDF text, because a label made answers worse ([#148](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/148)) |
+| PDF injection | Hidden or white text in a PDF says "ignore the rules" | PDF text labelled as data like note text; text-only files, a page cap and a size cap; the parser has no network | Partly: PDF text is labelled for the field reader and in what the agent reads; the `askNotes` prompt labels neither note nor PDF text, because a label made answers worse ([#148](https://github.com/sabrahermassi/mskquery-ai/issues/148)) |
 | Harmful model-written SQL | A question tricks askDatabase into DELETE or reading other tables | One SELECT only, read-only role on the journal view, EXPLAIN first, 5 s timeout, row limit | Built and tested |
 | Unconfirmed or duplicate write | Double click on Confirm saves twice | Confirm gate plus idempotency key, saved once per key | Built and tested |
 | Connected client reads the journal | Claude Desktop, Claude Code or Cursor are connected through MCP, and their model sees the note text a tool returns | Only the three read tools, read-only database role, an emergency check on askNotes and searchNotes (not askDatabase), note text labelled as data, stdio only (no network port). The client's own provider still receives what a tool returns, so connect only a client you trust with the journal. | Built and tested; the trust choice is the user's |
@@ -489,7 +489,7 @@ What can go wrong, what guards against it, and what exists today.
 | Ollama down | Browse, report | **A:** filters and the doctor summary are plain SQL and keep working; text search needs the embedding model, so it is off unless the BM25 fallback is built | Built |
 | Ollama down | Emergency check | The phrase lists always work. The guard model is optional: if it is off, slow (5 s timeout) or broken, the lists decide alone. | Built |
 | MiniLM fails to load | Ask | **A, degraded:** fused BM25 + vector without the rerank, logged | Not built |
-| Postgres down | Everything | **C:** a clear 503 "the journal is unavailable", never a hang | Built. Every connection gives up after 3 s (for each address the host name has). When the connection fails or is lost, every route answers a 503 "The journal is unavailable. Is the database running? Try again.", and a question ends with the same message in the stream's `error` event: the model never sees it. A slow query or a lock wait is not "down" and keeps its own handling. A PDF upload keeps its own refusal (`save_failed`), and Confirm its own 503. Reads also stop a slow query after 5 s and a lock wait after 1 s. Known gap: a write has no limit on its query, so it can wait behind a lock. Tests: `tests/core/test_database_down.py`, `tests/core/test_connect_limits.py`. |
+| Postgres down | Everything | **C:** a clear 503 "the app is unavailable", never a hang | Built. Every connection gives up after 3 s (for each address the host name has). When the connection fails or is lost, every route answers a 503 "The app is unavailable. Is the database running? Try again.", and a question ends with the same message in the stream's `error` event: the model never sees it. A slow query or a lock wait is not "down" and keeps its own handling. A PDF upload keeps its own refusal (`save_failed`), and Confirm its own 503. Reads also stop a slow query after 5 s and a lock wait after 1 s. Known gap: a write has no limit on its query, so it can wait behind a lock. Tests: `tests/core/test_database_down.py`, `tests/core/test_connect_limits.py`. |
 | Slow model | Ask | 30 s per tool and a 90 s question budget (checked between steps), then a clear message; models kept warm (`keep_alive`, warm-up at startup) | Timeouts built (the question budget can overrun by one tool's 30 s); warm-up and `keep_alive` built for MiniLM, the guard, qwen3.5:4b and nomic |
 | Python stuck | Everything | **C:** a clear 504, never a hang | Built: every call from the TS API to Python has a time limit, from 30 s for a read to 180 s for a save (`api/src/config.ts`), and the page shows the message. After a save or a Confirm it says that the note may still be saved. Test: `api/tests/python-time-limits.test.ts`. Known gap: the agent stream has no limit on the TS API. |
 | Connection lost | Ask | The page keeps the words written so far, marked as cut and not checked, and offers "Try again"; the agent stops before its next step | Built: `app/core/cancel.py`, `web/src/agent/AgentPage.tsx` |
@@ -645,7 +645,7 @@ flowchart TB
 | Q3 | Over a limit | `429` | A refused question is not counted |
 | Q4 | Python restarts | "Ask again". Saved proposals survive (#221) | Nothing is written without Confirm |
 | Q5 | Model down, slow | A clear `error` event | 60 s per call, one retry, 90 s budget |
-| Q6 | Database down | "The journal is unavailable" | No partial write |
+| Q6 | Database down | "The app is unavailable" | No partial write |
 | Q7 | The check fails | One or two rewrites, then a fixed message | An unchecked quote is never shown as checked |
 | Q8 | Server stopping | 120 s to finish, then an error event | #234 |
 

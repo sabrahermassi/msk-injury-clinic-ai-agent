@@ -113,7 +113,7 @@ Also recorded, with no target: retrieval and generation time, only for the quest
 
 - **Task success 85%:** the benchmark measured 47 of 66 (71%) with the best design; 85% is the goal that
   design should reach after the fixes ([decision.md](../redesign/decision.md)).
-- **Groundedness 95%:** an answer that quotes a note must be backed by it. Each miss is a made-up claim in a health journal.
+- **Groundedness 95%:** an answer that quotes a note must be backed by it. Each miss is a made-up claim in health records.
 - **Correct refusals 90%:** a made-up answer is worse than "not found" (the quote check and the model's `found: false` are safeguards, not proof: a quote must exist in the notes, but it may not support the answer; askNotes has a score cutoff, `RERANK_CUTOFF`, but it refuses only a few unanswerable questions, see [the measurement](../redesign/pdf-ingestion-spec.md)).
 - **Wrong refusals 5%:** an agent that refuses everything would pass the refusal target, so a second target stops it. Same 5% as false emergencies: stopping a normal question makes the app unusable.
 - **Tool choice 90%:** the tool-choice eval gave 32 of 41 (78%) before this step; the golden-set baseline is 69% (20 of 29). A wrong tool gives a wrong or empty answer.
@@ -131,7 +131,7 @@ what step 8 works on.
 | Target | Fixed at | Baseline | Verdict |
 | --- | --- | --- | --- |
 | Task success | at least 85% | 55% | Kept. The gap is large, and it is what step 8 is for. |
-| Groundedness | at least 95% | 80% | Kept. A made-up claim in a health journal is the worst failure. |
+| Groundedness | at least 95% | 80% | Kept. A made-up claim in health records is the worst failure. |
 | Correct refusals | at least 90% | 80% | Kept. |
 | Wrong refusals | at most 5% | 11% | Kept. |
 | Tool choice | at least 90% | 69% | Kept. |

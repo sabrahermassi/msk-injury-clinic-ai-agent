@@ -132,7 +132,7 @@ export async function streamTrace(
   onEvent: (event: TraceEvent) => void,
   signal: AbortSignal,
   onRequestId: (id: string) => void, // the server's id for this question, shown with an error so it can be reported
-  patient?: string, // ask about this patient's PDFs, not your journal
+  patient?: string, // ask about this patient's PDFs, not your notes
 ): Promise<void> {
   const response = await callApi(patient ? `/api/clinic/patients/${patient}/agent/stream` : "/api/agent/stream", {
     method: "POST",

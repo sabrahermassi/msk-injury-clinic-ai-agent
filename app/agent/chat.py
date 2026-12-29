@@ -148,7 +148,7 @@ def run(user_id: str, read: Read = input, ask_fn: Ask | None = None, confirm: Co
 def chat_loop(user_id: str, read: Read, ask_fn: Ask | None, confirm: Confirm | None, resume_fn: Resume | None = None) -> None:
     memory = Memory()
     paused: PausedRun | None = None  # the agent is waiting for the answer to its question
-    print("Ask about your injury journal. /memory shows what I remember. Empty line to quit.")
+    print("Ask about your notes. /memory shows what I remember. Empty line to quit.")
     while True:
         question = read("\nYou: ").strip()
         if not question:

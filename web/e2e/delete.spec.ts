@@ -111,12 +111,12 @@ test("the remembered facts load with the Ask page, again after a new one is conf
   });
   await page.goto("/");
   expect(loads).toBe(0); // not before the Ask page is shown
-  await page.getByRole("button", { name: "Ask your journal" }).click();
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: /^Ask/ }).click();
   await expect.poll(() => loads).toBeGreaterThan(0); // ready before the list is opened
   await page.getByText("What the agent remembers").click();
   await expect(page.getByText("Nothing yet.")).toBeVisible();
 
-  await page.getByPlaceholder(/Ask about/).fill("Remember that I am left-handed");
+  await page.getByPlaceholder("Ask a question").filter({ visible: true }).fill("Remember that I am left-handed");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await page.getByRole("button", { name: "Remember", exact: true }).click();
   await expect(page.locator(".fact-text")).toHaveText(["I am left-handed."]);
@@ -135,7 +135,7 @@ test("opening a quote of a deleted note says it was not found", async ({ page })
   await page.route("**/api/agent/stream", (route) => route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(done)}\n\n` }));
   await page.route("**/api/notes/3", (route) => route.fulfill({ status: 404, json: { error: "Note not found." } }));
   await openAsk(page);
-  await page.getByPlaceholder(/Ask about/).fill("How was my knee?");
+  await page.getByPlaceholder("Ask a question").filter({ visible: true }).fill("How was my knee?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await page.getByRole("list", { name: "Quotes from your notes" }).getByRole("button").click();
   await expect(page.getByRole("alert")).toHaveText("This note was not found. It may have been deleted.");

@@ -93,7 +93,7 @@ const WORKING: Record<string, string> = {
   listDocuments: "Listing the documents",
   readPage: "Reading a page",
   searchNotes: "Searching your notes",
-  askDatabase: "Looking through your journal",
+  askDatabase: "Looking through your notes",
   calculator: "Calculating",
   addNote: "Preparing the note",
   rememberFact: "Preparing the fact",
@@ -107,7 +107,7 @@ const CHOSE: Record<string, string> = {
   listDocuments: "Chose to list the documents",
   readPage: "Chose to read a page",
   searchNotes: "Chose to search your notes",
-  askDatabase: "Chose to look through your journal",
+  askDatabase: "Chose to look through your notes",
   calculator: "Chose to calculate",
   addNote: "Chose to prepare the note",
   rememberFact: "Chose to prepare the fact",
@@ -290,7 +290,7 @@ function stepRows(turn: Turn, patient: boolean): Row[] {
       rows.push({ label: CHOSE[step.tools[0]], state: "done", time: `${step.seconds.toFixed(1)} s`, detail: CHOSE_DETAIL[step.tools[0]] });
     }
     if (step.type === "found") {
-      search = { label: patient ? "Searched the documents" : "Searched your journal", state: "done" };
+      search = { label: patient ? "Searched the documents" : "Searched your notes", state: "done" };
       const found: Row = { label: `Found ${counted(step.items.map(foundKey))}`, state: "done" };
       if (!settled(turn)) found.found = step.items;
       rows.push(search, found);
@@ -806,7 +806,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
           <div className={empty ? "chat-start" : "card pane"}>
             <header className={empty ? "page-head start-head" : "pane-head"}>
               <h1>
-                {patient ? `Ask about ${patientLabel(patient)}` : "Ask your journal"} <span className="badge">AI agent</span>
+                {patient ? `Ask about ${patientLabel(patient)}` : "Ask"} <span className="badge">AI agent</span>
               </h1>
               {empty && <p>{patient ? "Ask about this patient's PDFs." : "Ask about your notes and PDFs, or tell it to save a note."}</p>}
             </header>
@@ -856,7 +856,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
                             {turn.done.stop_reason !== "failed_check" && STOP_LABELS[turn.done.stop_reason]}
                             {turn.done.stop_reason === "failed_check" && !patient && (
                               <button type="button" className="secondary retry" onClick={() => onSearch(turn.question)}>
-                                Search your journal for this
+                                Search your notes for this
                               </button>
                             )}
                             {RETRYABLE.includes(turn.done.stop_reason) && (
@@ -868,7 +868,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
                         )}
                         {turn.done.answer === NOT_FOUND && !patient && !onlyTheWarning(turn) && (
                           <button type="button" className="secondary" onClick={() => onSearch(turn.question)}>
-                            Search your journal for this
+                            Search your notes for this
                           </button>
                         )}
                         {turn.done.pending && (
@@ -902,7 +902,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
               <input
                 ref={input}
                 type="search"
-                placeholder={patient ? "Ask a question…" : "Ask about your injuries…"}
+                placeholder="Ask a question…"
                 value={question}
                 maxLength={MAX_QUESTION_LENGTH}
                 onChange={(event) => setQuestion(event.target.value)}
@@ -1101,7 +1101,7 @@ function ConfirmCardView({ card, turn, onDecide }: { card: ConfirmCard; turn: Tu
             (turn.outcome === "ran" || turn.outcome === "replayed") && <p className="confirm-note">The query and what it returned are in the agent history.</p>
           ) : (
             <>
-              <p className="confirm-note">It only reads your journal. Nothing changes.</p>
+              <p className="confirm-note">It only reads your notes. Nothing changes.</p>
               <details className="steps">
                 <summary>Show the query</summary>
                 <p className="confirm-text">{card.text}</p>

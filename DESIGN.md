@@ -1,6 +1,6 @@
 ---
-name: MSK Injury Journal
-description: A calm, sage and forest-green journal for injury records.
+name: MSKQuery AI
+description: A calm, sage and forest-green workspace for clinical records.
 colors:
   bg: "#f2f5f2"
   card: "#ffffff"
@@ -85,13 +85,13 @@ components:
     padding: "4px 10px"
 ---
 
-# Design System: MSK Injury Journal
+# Design System: MSKQuery AI
 
 ## Overview
 
-**Creative North Star: "The Recovery Notebook"**
+**Creative North Star: "The Calm Record"**
 
-A quiet notebook for injuries: a soft sage page, white cards, dark forest green for the one thing to press, and serif headings. It is a tool first, so reading and finding beat decoration. Light theme only.
+A quiet, calm tool: a soft sage page, white cards, dark forest green for the one thing to press, and serif headings. It is a tool first, so reading and finding beat decoration. Light theme only.
 
 **Key Characteristics:**
 - Calm, roomy, one main button per task

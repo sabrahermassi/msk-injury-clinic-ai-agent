@@ -11,13 +11,13 @@ web
 Two kinds of account. The clinic side is partly built: clinicians can manage a patient's PDFs and ask about them ([design](docs/clinic/README.md)).
 
 - **Clinic staff (the main product).** A doctor or physiotherapist picks one of their patients, loads that patient's medical PDFs and asks about them. Nurses and other staff see no clinical documents. An admin assigns patients and reads no documents.
-- **Journal accounts (built).** A person tracking their own muscle and sports injuries with short notes and PDFs.
+- **Your own notes (built).** A person tracking their own muscle and sports injuries with short notes and PDFs.
 
 The clinic is made up: recruiters try it as a demo, and no real patient data is ever used.
 
 ## Product Purpose
 
-An AI agent over injury records. The main job is asking a question and getting an answer that can be trusted: every claim comes from the chosen person's saved PDFs or notes, with its source. When they don't say, the agent says it could not find that.
+MSKQuery AI is an AI agent for clinicians over patients' medical PDFs; it also keeps your own notes. The main job is asking a question and getting an answer that can be trusted: every claim comes from the chosen person's saved PDFs or notes, with its source. When they don't say, the agent says it could not find that.
 
 ## Positioning
 
@@ -26,7 +26,7 @@ Answers carry citations checked word for word against the saved documents, the a
 ## Operating Context
 
 - Built: one patient list for the app, Patient files (upload and manage their PDFs) and asking about the patient on the Ask page. Planned: treatment timeline. The patient in view is always shown.
-- Journal pages, removed after the clinic tabs work: Your progress, New entry, Search your journal, Ask your journal, Doctor summary.
+- Pages for your own notes: Your progress, New entry, Search, Ask, Doctor summary.
 - New entry saves a note or a medical PDF; the fields read from it can be corrected.
 - The doctor summary is printed or saved as PDF for a visit.
 - Settings: your email, log out and delete your account.
@@ -36,13 +36,13 @@ Answers carry citations checked word for word against the saved documents, the a
 
 - The product is an "agent", never an "assistant".
 - No medical advice, diagnosis or judging of lab values. An emergency check runs before any model.
-- Notes and PDFs are treated as health data. A journal user sees only their own, a clinician only their assigned patients.
+- Notes and PDFs are treated as health data. A user sees only their own notes, a clinician only their assigned patients.
 - Only free tools: no paid hosting or services.
 - Open: where the model runs in the live demo.
 
 ## Brand Commitments
 
-- Name: MSK Injury Journal.
+- Name: MSKQuery AI.
 - Copy is plain and calm, and a refusal says why and what to try next.
 
 ## Evidence on Hand
