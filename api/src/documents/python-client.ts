@@ -37,14 +37,14 @@ export interface DocumentsClient {
 }
 
 // `base` is Python's path to one owner's documents: the logged-in user's, or a patient's (clinic/python-client.ts).
-export const documentsClientAt = (base: string): DocumentsClient => ({
+export const documentsClientAt = (base: string, uploadTimeoutMs = DOCUMENT_UPLOAD_TIMEOUT_MS): DocumentsClient => ({
   async upload(name, bytes) {
     const form = new FormData();
     form.append("file", new Blob([bytes as BlobPart], { type: "application/pdf" }), name);
     const response = await callPython(base, {
       method: "POST",
       body: form,
-      signal: AbortSignal.timeout(DOCUMENT_UPLOAD_TIMEOUT_MS), // a 10 MB file to pass on and write
+      signal: AbortSignal.timeout(uploadTimeoutMs), // the file to pass on and write
     });
     if (response.status === 202) return Queued.parse(await response.json());
     if (response.ok) return UploadResult.parse(await response.json());

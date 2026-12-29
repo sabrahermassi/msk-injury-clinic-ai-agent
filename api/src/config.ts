@@ -16,6 +16,9 @@ export const ALLOWED_ORIGINS = fromSetting(process.env.ALLOWED_ORIGINS, ["http:/
 // The upload saves the file and a job; no model runs. Like a plain read.
 export const DOCUMENT_UPLOAD_TIMEOUT_MS = 30_000;
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // the same 10 MB as Python's check
+// A patient's PDFs (Python's clinic limits). A saved file sent again is read again before the answer, for up to 180 s.
+export const CLINIC_MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+export const CLINIC_UPLOAD_TIMEOUT_MS = 240_000;
 
 // Each batch of summary quotes is one model call, and a second if no quote passed the check.
 // A call reads 3 notes and takes a few seconds. 90 s leaves room for one slow call (up to 60 s).

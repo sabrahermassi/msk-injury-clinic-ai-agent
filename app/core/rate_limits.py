@@ -40,6 +40,7 @@ SUMMARIES = Limit("summaries", "summary requests", ((100, 5 * 60), (500, DAY)))
 GUARD_CHECKS = Limit("guard_checks", "emergency guard checks", ((40, 5 * 60),))
 NOTES = Limit("notes", "saved notes", ((100, DAY),))
 UPLOADS = Limit("uploads", "PDF uploads", ((20, DAY),))
+CLINIC_UPLOADS = Limit("clinic_uploads", "PDF uploads for patients", ((1000, DAY),))  # per staff member
 PASSWORDS_BY_EMAIL = Limit("passwords_by_email", "wrong passwords for this email", ((5, 15 * 60),))
 PASSWORDS_BY_ADDRESS = Limit("passwords_by_address", "wrong passwords from this network", ((20, 15 * 60),))
 LINKS = Limit("links", "link tries from this network", ((20, 15 * 60),))
@@ -47,6 +48,9 @@ LINKS = Limit("links", "link tries from this network", ((20, 15 * 60),))
 # PDFs kept, not a rate: how many files and how many bytes one user may have (RATE_LIMIT_PDFS_KEPT, RATE_LIMIT_PDF_BYTES).
 PDFS_KEPT = 200
 PDF_BYTES_KEPT = 500 * 1024 * 1024
+# The clinic's, for all patients together (RATE_LIMIT_CLINIC_PDFS_KEPT, RATE_LIMIT_CLINIC_PDF_BYTES).
+CLINIC_PDFS_KEPT = 5000
+CLINIC_PDF_BYTES_KEPT = 5 * 1024 * 1024 * 1024
 
 
 class RateLimited(Exception):
@@ -71,15 +75,18 @@ def numbers_of(name: str, default: tuple[int, ...]) -> tuple[int, ...]:
 
 def check_settings() -> None:
     """Raise ValueError for a wrongly written limit setting: better at startup than on a user's request."""
-    for limit in (QUESTIONS, SUMMARIES, GUARD_CHECKS, NOTES, UPLOADS, PASSWORDS_BY_EMAIL, PASSWORDS_BY_ADDRESS, LINKS):
+    for limit in (QUESTIONS, SUMMARIES, GUARD_CHECKS, NOTES, UPLOADS, CLINIC_UPLOADS, PASSWORDS_BY_EMAIL, PASSWORDS_BY_ADDRESS, LINKS):
         windows_of(limit)
     kept_limits()
+    kept_limits(clinic=True)
 
 
-def kept_limits() -> tuple[int, int]:
-    """How many PDFs, and how many bytes of them, one user may keep."""
-    (files,) = numbers_of("RATE_LIMIT_PDFS_KEPT", (PDFS_KEPT,))
-    (size,) = numbers_of("RATE_LIMIT_PDF_BYTES", (PDF_BYTES_KEPT,))
+def kept_limits(clinic: bool = False) -> tuple[int, int]:
+    """How many PDFs, and how many bytes of them, one user may keep, or the whole clinic."""
+    name, files_default, size_default = (
+        ("CLINIC_PDF", CLINIC_PDFS_KEPT, CLINIC_PDF_BYTES_KEPT) if clinic else ("PDF", PDFS_KEPT, PDF_BYTES_KEPT))
+    (files,) = numbers_of(f"RATE_LIMIT_{name}S_KEPT", (files_default,))
+    (size,) = numbers_of(f"RATE_LIMIT_{name}_BYTES", (size_default,))
     return files, size
 
 

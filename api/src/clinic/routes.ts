@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { CLINIC_MAX_UPLOAD_BYTES } from "../config.js";
 import { addDocumentRoutes } from "../documents/routes.js";
 import { sendFailure } from "../python-errors.js";
 import type { ClinicClient } from "./python-client.js";
@@ -21,6 +22,11 @@ export function clinicRoutes(python: ClinicClient): Router {
     }
   });
 
-  addDocumentRoutes(router, "/api/clinic/patients/:patient/documents", (req) => python.documents(String(req.params.patient)));
+  addDocumentRoutes(
+    router,
+    "/api/clinic/patients/:patient/documents",
+    (req) => python.documents(String(req.params.patient)),
+    CLINIC_MAX_UPLOAD_BYTES,
+  );
   return router;
 }

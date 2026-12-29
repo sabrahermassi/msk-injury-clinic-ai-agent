@@ -140,6 +140,10 @@ By field, first 2 pages, after the code checks:
 | Parse time | 5 s | FastAPI. The parser runs in a child process that is killed at the limit; the answer is `unreadable`. The route handles at most 2 uploads at once; a third waits there (an `anyio` limiter), not in a thread of the server's shared pool, so other routes keep their threads. The model calls run in the worker, one PDF at a time. A child that dies half way through its answer is `unreadable` too. |
 | Files per request | 1 | Both hops. No file, or a second file, is `bad_upload` `400` in Python (built); the TS API answers its own `400` first (built; [API reference](api-reference.md)). |
 
+- **A patient's PDFs** have their own limits, chosen from the owner's id (`limits_of` in `app/ask_notes/pdf_check.py`): 50 MB,
+  500 pages, 180 s of parse time and 220 MB of extra memory, and their refusals name those numbers. See the
+  [clinic design](../clinic/README.md#limits).
+- **A date the model writes day-first** (`20-06-2022`) is read as that date, and kept only if the text holds it.
 - **A multipart upload:** one file in a field named `file`, nothing else.
 - **Why these numbers:** the system design plans for up to 50 documents of about 30 pages. 50 pages leaves room for a long report, and 10 MB is far above a text PDF of 50 pages. A bigger limit holds the one local model for minutes, and a question asked at the same time waits.
 - **What had to change in the code:**

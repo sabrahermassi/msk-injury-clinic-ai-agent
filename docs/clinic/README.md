@@ -174,15 +174,21 @@ test data, not real medicine.
 ```bash
 python3 eval/clinic/make_pdfs.py
 uv run python eval/clinic/check_answers.py
+uv run --env-file .env python -m app.clinic.load_fake
 ```
 
 - The first builds the blank templates (`docs/clinic/templates/`) and each patient's PDFs (`eval/clinic/patients/`, not in git).
   It needs macOS with Google Chrome.
 - The second checks that each known answer (`eval/clinic/known_answers.json`) is on the page it names.
+- The third adds the made-up patients and queues their PDFs for the worker. Each patient's id comes from their folder, and a
+  PDF is found by its file name, so running it twice adds nothing. To load rebuilt PDFs, remove the patient first.
+  Staff still have to be assigned to them (`app.clinic.manage assign`).
 
 ## Limits
 
-| Limit | Today | Clinic | Counted for |
+A patient's PDFs have the clinic's limits; a journal account keeps its own.
+
+| Limit | Journal | Clinic | Counted for |
 | --- | --- | --- | --- |
 | Pages per PDF | 50 | 500 | One file |
 | File size | 10 MB | 50 MB | One file |
@@ -190,8 +196,23 @@ uv run python eval/clinic/check_answers.py
 | PDFs kept | 200 | 5,000 | The whole clinic |
 | Total storage | 500 MB | 5 GB | The whole clinic |
 
-The new numbers are not tested. The file check today stops after 5 seconds and allows 110 MB of extra memory, both sized
-for 50 pages, and the whole file is held in memory while it is uploaded.
+The file check stops after 180 seconds and allows 220 MB of extra memory on Linux (the journal: 5 seconds, 110 MB). The
+whole file is held in memory while it is uploaded, in the TS API and in the AI service.
+
+Measured on 500 pages of full text in a Linux container on an M4 Mac, reading only: 34 s and 34 MB of extra memory; with
+50 MB of images in the file, 34 s and 61 MB. CI checks that 500 pages pass the clinic's limits.
+
+Measured from upload to searchable, on an M4 Mac with `qwen3.5:4b` and `nomic-embed-text` (one run):
+
+| Load | Time | Peak memory: worker, reading child |
+| --- | --- | --- |
+| 500 pages, 2 MB, 1,048 chunks | 70 s | 250 MB, 176 MB |
+| 500 pages, 45.6 MB | 71 s | 272 MB, 201 MB |
+| The 116 made-up PDFs, 781 pages | about 15 minutes | not measured |
+
+In that run of the 116, three were refused because the model wrote the date day-first; all three read once that was accepted.
+
+A saved PDF sent again is read again before the answer, so a 500-page one answers after about half a minute.
 
 ## Trade-offs
 

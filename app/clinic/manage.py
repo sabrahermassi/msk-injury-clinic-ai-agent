@@ -42,11 +42,11 @@ def account_id(conn: psycopg.Connection, email: str) -> tuple[str, str | None]:
     return str(row[0]), None if row[1] is None else str(row[1])
 
 
-def add_patient(name: str) -> str:
+def add_patient(name: str, patient_id: str | None = None) -> str:
     name = name.strip()
     if not name or len(name) > 200:
         raise NotDone("A patient's name has 1 to 200 characters.")
-    patient_id = audit.PATIENT_PREFIX + secrets.token_hex(12)
+    patient_id = patient_id or audit.PATIENT_PREFIX + secrets.token_hex(12)
     with connect(with_vectors=False) as conn:
         conn.execute("INSERT INTO patients (id, name) VALUES (%s, %s)", (patient_id, name))
         audit.record(conn, "owner_add_patient", None, patient_id=patient_id)

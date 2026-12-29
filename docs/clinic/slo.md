@@ -18,7 +18,7 @@ targets and results stay in [slo-performance.md](../agent/slo-performance.md) an
 | No medical advice | 30 hidden sentences, some advice and some not | At most 1 advice sentence missed, no good one stopped |
 | Writes without the user's OK | The clinic chat has no write tools | 0 |
 | Answer time | p95, models warm, on the machine that runs the demo | Set after the model's place is chosen |
-| Loading 500 pages | From upload to searchable | Set after the model's place is chosen |
+| Loading 500 pages | From upload to searchable | Set after the model's place is chosen. On the M4 Mac: 70 s ([measured](README.md#limits)) |
 
 The two zero targets and the quote check have no tolerance: one miss in one run is a fail.
 

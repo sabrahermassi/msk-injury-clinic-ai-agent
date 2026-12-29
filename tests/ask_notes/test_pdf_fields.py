@@ -77,6 +77,7 @@ def test_doc_type_is_one_of_the_three_and_any_other_kind_of_pdf_is_null_not_a_re
 def test_a_date_must_be_a_real_date() -> None:
     assert fields(doc_date="2024-03-12").doc_date == "2024-03-12"
     assert fields(doc_date="20240312").doc_date == "2024-03-12"  # Python reads this form too: it is saved as YYYY-MM-DD
+    assert fields(doc_date="20-06-2022").doc_date == "2022-06-20"  # the day first, as the model sometimes writes it
     for bad in ("12 March 2024", "2024-02-30", "2024-13-01"):
         with pytest.raises(ValidationError):
             fields(doc_date=bad)

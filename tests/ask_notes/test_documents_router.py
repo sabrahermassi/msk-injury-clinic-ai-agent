@@ -9,11 +9,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api import app
-from app.ask_notes.documents_router import PDF_READS, UPLOAD_BODY_BYTES
+from app.ask_notes.documents_router import PDF_READS, UPLOAD_LIMIT
 from app.ask_notes.ingest_document import Document, UploadResult
 from app.ask_notes.pdf_check import MAX_BYTES, MAX_CHILDREN, REFUSALS
 
 client = TestClient(app, base_url="http://localhost")
+UPLOAD_BODY_BYTES = UPLOAD_LIMIT[0]
 EMBED_MODEL = "nomic-embed-text"
 FAKE_PDFS = Path(__file__).parents[2] / "eval" / "redesign" / "documents"
 

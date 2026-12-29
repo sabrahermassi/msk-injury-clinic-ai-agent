@@ -13,7 +13,7 @@ from app.ask_notes import guard
 from app.ask_notes.best_search import warm_up
 from app.ask_notes.account_router import router as account_router
 from app.ask_notes.delete_account import settle_leftovers
-from app.ask_notes.documents_router import UPLOAD_LIMIT
+from app.ask_notes.documents_router import CLINIC_UPLOAD_LIMIT, UPLOAD_LIMIT
 from app.ask_notes.documents_router import router as documents_router
 from app.ask_notes.ingest_document import remove_leftover_temporary_files
 from app.ask_notes.router import router as ask_notes_router
@@ -70,8 +70,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="Injury AI service", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.state.forget_chats = forget_chats  # for the note and PDF delete routes: app/ask_notes may not import app/agent
 app.state.drop_chats = drop_chats  # the same, for the delete account route
-# refuse huge bodies before they are read; a PDF upload may be 10 MB
-app.add_middleware(BodySizeLimit, path_limits={"/documents": UPLOAD_LIMIT, "/clinic/patients/{patient}/documents": UPLOAD_LIMIT})
+# refuse huge bodies before they are read; a PDF upload may be 10 MB, a patient's 50 MB
+app.add_middleware(BodySizeLimit, path_limits={"/documents": UPLOAD_LIMIT, "/clinic/patients/{patient}/documents": CLINIC_UPLOAD_LIMIT})
 app.add_middleware(audit.RequestId)
 # added last, so it runs first: a foreign website is refused before anything reads its body
 app.add_middleware(AllowedCallersOnly)

@@ -34,7 +34,7 @@ from app.ask_notes.ingest_document import (
     list_documents,
 )
 from app.ask_notes.jobs import Job, list_jobs, submit
-from app.ask_notes.pdf_check import MAX_BYTES, MAX_CHILDREN, REFUSALS, PdfRefused
+from app.ask_notes.pdf_check import CLINIC, JOURNAL, MAX_CHILDREN, REFUSALS, Limits, PdfRefused
 from app.ask_notes.router import reject_nul
 from app.core.auth_router import CurrentUser
 from app.core.env import require_env
@@ -42,10 +42,15 @@ from app.core.request_limits import StrictRequest
 
 router = APIRouter(tags=["documents"])
 
-# The body is the file plus the multipart envelope (boundaries and headers), so its limit is a little over 10 MB.
-# A body over it is refused before it is read, with the same coded refusal as a file over 10 MB.
-UPLOAD_BODY_BYTES = MAX_BYTES + 100_000
-UPLOAD_LIMIT = (UPLOAD_BODY_BYTES, {"code": "too_large", "message": REFUSALS["too_large"][1]})
+def upload_limit(limits: Limits) -> tuple[int, dict[str, str]]:
+    """The largest upload body, and the refusal over it. The body is the file plus the multipart envelope (boundaries and
+    headers), so its limit is a little over the file's. It is refused before it is read, with the same code as the file."""
+    refused = PdfRefused("too_large", limits)
+    return limits.max_bytes + 100_000, {"code": refused.code, "message": refused.message}
+
+
+UPLOAD_LIMIT = upload_limit(JOURNAL)
+CLINIC_UPLOAD_LIMIT = upload_limit(CLINIC)
 
 
 # At most MAX_CHILDREN uploads run at once, because a saved file is checked in a child process. The others wait here, in the
@@ -130,7 +135,7 @@ async def take_upload(request: Request, owner_id: str, actor_id: str | None = No
         # it can wait for a child process and for the database: not on the event loop
         taken = await anyio.to_thread.run_sync(take, limiter=PDF_READS)
     except PdfRefused as error:
-        raise refusal(error.code) from error
+        raise HTTPException(status_code=error.status, detail={"code": error.code, "message": error.message}) from error
     return JSONResponse(status_code=202, content={"job_id": taken}) if isinstance(taken, int) else taken
 
 

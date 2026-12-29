@@ -61,6 +61,9 @@ class FieldsFailed(Exception):
     """The model's answer was not valid twice. The upload is refused with `fields_failed` (the spec's "Refusals")."""
 
 
+DAY_FIRST = re.compile(r"(\d{2})-(\d{2})-(\d{4})")
+
+
 class DocumentFields(BaseModel):
     """The 8 fields, all required: null means the PDF does not say. There is no field for the patient's name, and a key the
     model adds on its own (a "patient" key, say) is ignored, never kept."""
@@ -100,6 +103,10 @@ class DocumentFields(BaseModel):
     @classmethod
     def must_be_a_real_date(cls, value: str | None) -> str | None:
         if value is not None:
+            # qwen3.5:4b also writes 20-06-2022, twice running, which lost the whole PDF. A wrong day and month is dropped later,
+            # because the date must be in the text.
+            if day_first := DAY_FIRST.fullmatch(value):
+                value = f"{day_first[3]}-{day_first[2]}-{day_first[1]}"
             # a ValueError becomes a validation error the model is shown; "20240312" becomes "2024-03-12"
             return date.fromisoformat(value).isoformat()
         return value

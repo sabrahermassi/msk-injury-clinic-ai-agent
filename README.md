@@ -332,6 +332,7 @@ The AI service reads them from `.env`. The TS API does not read `.env`, so set t
 | Emergency guard model | 1 at a time, 40 in 5 minutes, per user; over it the phrase lists still check |
 | Saved notes | 100 a day, per user (a save you confirm is counted, never refused) |
 | PDFs | 20 uploads a day; 200 files and 500 MB kept, per user |
+| Patients' PDFs | 1,000 uploads a day per staff member; 5,000 files and 5 GB kept, for all patients together |
 | Wrong passwords | 5 in 15 minutes per email, 20 per network address |
 | Invite and reset links | 20 tries in 15 minutes per network address |
 

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { clinicClient } from "../src/clinic/python-client.js";
+import { CLINIC_MAX_UPLOAD_BYTES, MAX_UPLOAD_BYTES } from "../src/config.js";
 import { fromPage } from "./from-page.js";
 
 const app = createApp({ clinic: clinicClient });
@@ -49,6 +50,25 @@ describe("The clinic routes", () => {
     pythonAnswers(404, { detail: { code: "no_patient", message: "Patient not found." } });
     const response = await fromPage(app)[method](path);
     expect([response.status, response.body]).toEqual([404, { error: "Patient not found." }]);
+  });
+
+  const pdfOver = (bytes: number) => Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(bytes)]);
+
+  it("passes on a patient's PDF that is over the journal's 10 MB", async () => {
+    pythonAnswers(202, { job_id: 4 });
+    const response = await fromPage(app).post(DOCUMENTS).attach("file", pdfOver(MAX_UPLOAD_BYTES), "long.pdf");
+    expect([response.status, response.body]).toEqual([202, { job_id: 4 }]);
+    expect(asked).toEqual(["POST /clinic/patients/pat_1a/documents"]);
+  });
+
+  it("refuses a patient's PDF over 50 MB and names that limit", async () => {
+    pythonAnswers(202, { job_id: 4 });
+    const response = await fromPage(app).post(DOCUMENTS).attach("file", pdfOver(CLINIC_MAX_UPLOAD_BYTES), "huge.pdf");
+    expect([response.status, response.body]).toEqual([
+      413,
+      { detail: { code: "too_large", message: "This PDF is larger than 50 MB." } },
+    ]);
+    expect(asked).toEqual([]);
   });
 
   it("never sends Python an id that is not a patient's", async () => {

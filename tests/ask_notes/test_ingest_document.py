@@ -96,13 +96,13 @@ def test_the_same_bytes_are_the_same_hash_and_the_path_is_built_from_it() -> Non
 def test_a_repeat_upload_lists_the_blank_pages_again_from_the_file_sent(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ingest, "saved_document", lambda sha, embed_model, user_id: (document(), 3))
     monkeypatch.setattr(ingest, "final_path", lambda sha: Path(__file__))  # the file exists: nothing is written
-    monkeypatch.setattr(ingest, "check_pdf_isolated", lambda data: PdfText(pages=["a", ""], blank_pages=[2], layout=[]))
+    monkeypatch.setattr(ingest, "check_pdf_isolated", lambda data, limits: PdfText(pages=["a", ""], blank_pages=[2], layout=[]))
     result = ingest.ingest_document(b"%PDF-1.4 x", "a.pdf", MODEL, user_id="test-user")
     assert not result.created and result.blank_pages == [2]
 
 
 def test_a_repeat_upload_still_answers_with_the_saved_document_when_the_blank_page_check_fails(monkeypatch: pytest.MonkeyPatch) -> None:
-    def too_slow(data: bytes) -> PdfText:
+    def too_slow(data: bytes, limits: object) -> PdfText:
         raise PdfRefused("unreadable")
 
     monkeypatch.setattr(ingest, "saved_document", lambda sha, embed_model, user_id: (document(), 3))

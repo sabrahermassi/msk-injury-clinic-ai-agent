@@ -143,29 +143,49 @@ def names(text: str, phrase: str) -> bool:
                for word in (phrase, *SPELLED.get(phrase, ())))
 
 
-def follows(words: re.Pattern[str], before: str) -> bool:
-    """`before` ends in one of the words, then space. A \\s+$ pattern takes quadratic time on a long run of spaces."""
-    return before[-1:].isspace() and words.search(before.rstrip()) is not None
+# The words looked for before a body part are short, and searching the whole text before each one took minutes on a long PDF.
+NEAR = 64
 
 
-def precedes(words: re.Pattern[str], after: str) -> bool:
-    """`after` is space, then one of the words."""
-    return after[:1].isspace() and words.match(after.lstrip()) is not None
+def space_before(text: str, end: int) -> int:
+    """Where the run of spaces that ends at `end` begins: `end` when there is none."""
+    while end > 0 and text[end - 1].isspace():
+        end -= 1
+    return end
 
 
-def mentions(text: str) -> Iterator[tuple[str, str]]:
-    """Each body part the text names as a body part, with the text before it."""
+def space_after(text: str, start: int) -> int:
+    """Where the run of spaces that begins at `start` ends: `start` when there is none."""
+    while start < len(text) and text[start].isspace():
+        start += 1
+    return start
+
+
+def follows(words: re.Pattern[str], text: str, end: int) -> re.Match[str] | None:
+    """The text before `end` ends in one of the words, then space. A \\s+$ pattern takes quadratic time on many spaces."""
+    last = space_before(text, end)
+    return words.search(text, max(0, last - NEAR), last) if last < end else None
+
+
+def precedes(words: re.Pattern[str], text: str, start: int) -> bool:
+    """The text from `start` is space, then one of the words."""
+    first = space_after(text, start)
+    return first > start and words.match(text, first) is not None
+
+
+def mentions(text: str) -> Iterator[tuple[str, int]]:
+    """Each body part the text names as a body part, with where it starts."""
     for m in PART_WORD.finditer(text):
-        part, before, after = plain(m[1]), text[:m.start()], text[m.end():]
-        if part == "back" and (precedes(BACK_AFTER, after) or precedes(BACK_OF, after) or follows(BACK_BEFORE, before)):
+        part, start, end = plain(m[1]), m.start(), m.end()
+        if part == "back" and (precedes(BACK_AFTER, text, end) or precedes(BACK_OF, text, end) or follows(BACK_BEFORE, text, start)):
             continue
-        if part == "back" and follows(REPLY_BEFORE, before) and REPLY_AFTER.match(after.lstrip()):
+        if part == "back" and follows(REPLY_BEFORE, text, start) and REPLY_AFTER.match(text, space_after(text, end)):
             continue
-        if part in ("hand", "foot") and follows(HAND_FOOT_BEFORE, before):
+        if part in ("hand", "foot") and follows(HAND_FOOT_BEFORE, text, start):
             continue
-        if part == "neck" and (follows(BONE_BEFORE, before) or precedes(BONE_AFTER, after)):
+        if part == "neck" and (follows(BONE_BEFORE, text, start) or precedes(BONE_AFTER, text, end)):
             continue
-        yield part, before
+        yield part, start
 
 
 def first_part(text: str) -> str | None:
@@ -186,8 +206,8 @@ def all_parts(text: str) -> list[str]:
         text = re.sub(rf"\b({'|'.join(spellings)})\b", part, text, flags=re.IGNORECASE)
     text = SHARED_SIDE.sub(r"\1 \3 and \2 \3", text)
     found = []
-    for part, before in mentions(text):
-        side = SIDE_BEFORE.search(before.rstrip()) if follows(SIDE_BEFORE, before) else None
+    for part, start in mentions(text):
+        side = follows(SIDE_BEFORE, text, start)
         found.append(f"{side[1].lower()} {part}" if side else part)
     return [part for part in dict.fromkeys(found) if not any(other.endswith(f" {part}") for other in found)]
 
