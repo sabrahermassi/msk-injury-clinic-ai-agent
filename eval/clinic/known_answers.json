@@ -17,7 +17,7 @@
   },
   {
     "patient": "sara",
-    "question": "When was Sara first injured, and did she recover?",
+    "question": "When did Sara first hurt the back, and did she recover?",
     "answer": "2018, and she recovered.",
     "document": "2022-06-27-doctor-letter",
     "page": 1,
@@ -60,7 +60,7 @@
     "question": "Which cortisone injection made no difference?",
     "answer": "The one on 5 October 2022.",
     "document": "2024-03-13-northbay-clinic-history",
-    "page": 18,
+    "page": 19,
     "quote": "The cortisone injection on 5 October 2022 made no difference."
   },
   {
@@ -76,7 +76,7 @@
     "question": "What caused the July 2023 flare?",
     "answer": "Two heavy sets of deadlifts.",
     "document": "2024-03-13-northbay-clinic-history",
-    "page": 48,
+    "page": 49,
     "quote": "did two heavy sets of deadlifts"
   },
   {
@@ -92,7 +92,239 @@
     "question": "How was Sara at discharge?",
     "answer": "Much better, not fully gone.",
     "document": "2024-03-13-northbay-clinic-history",
-    "page": 73,
+    "page": 74,
     "quote": "Much better, not fully gone."
+  },
+  {
+    "patient": "nb-0003",
+    "question": "Which shoulder, and was the cuff torn?",
+    "answer": "Right, not torn.",
+    "document": "2022-06-20-ultrasound-right-shoulder",
+    "page": 1,
+    "quote": "Bursitis and tendinopathy, no tear."
+  },
+  {
+    "patient": "nb-0003",
+    "question": "When did Sara Lindqvist get a cortisone injection, and where?",
+    "answer": "6 July 2022, right subacromial bursa.",
+    "document": "2023-02-08-clinic-history",
+    "page": 7,
+    "quote": "Area: Right subacromial bursa"
+  },
+  {
+    "patient": "nb-0004",
+    "question": "What did the MRI show?",
+    "answer": "Right L5-S1 disc protrusion.",
+    "document": "2022-06-20-mri-lumbar-spine",
+    "page": 2,
+    "quote": "Right L5-S1 disc protrusion."
+  },
+  {
+    "patient": "nb-0004",
+    "question": "What made the pain flare in December 2022?",
+    "answer": "Lifting a spare wheel.",
+    "document": "2023-03-29-clinic-history",
+    "page": 27,
+    "quote": "He lifted a spare wheel"
+  },
+  {
+    "patient": "nb-0005",
+    "question": "Which knee operation did Jonas Berg have?",
+    "answer": "Left ACL reconstruction, hamstring graft.",
+    "document": "2023-02-14-surgery-report",
+    "page": 1,
+    "quote": "Left ACL reconstruction with a hamstring graft."
+  },
+  {
+    "patient": "nb-0005",
+    "question": "What is Jonas Berg's known illness?",
+    "answer": "Mild asthma.",
+    "document": "2023-02-14-surgery-report",
+    "page": 1,
+    "quote": "Mild asthma."
+  },
+  {
+    "patient": "nb-0006",
+    "question": "What did the neck MRI conclude?",
+    "answer": "Left C6 root irritation.",
+    "document": "2022-01-19-mri-cervical-spine",
+    "page": 2,
+    "quote": "Left C6 root irritation at C5-C6."
+  },
+  {
+    "patient": "nb-0007",
+    "question": "What is Omar Haddad allergic to?",
+    "answer": "Penicillin.",
+    "document": "2023-04-12-mri-left-shoulder",
+    "page": 1,
+    "quote": "Penicillin, which caused a rash."
+  },
+  {
+    "patient": "nb-0007",
+    "question": "What did the shoulder MRI show?",
+    "answer": "A partial supraspinatus tear.",
+    "document": "2023-04-12-mri-left-shoulder",
+    "page": 2,
+    "quote": "Partial supraspinatus tear, left shoulder."
+  },
+  {
+    "patient": "nb-0008",
+    "question": "Was Maya Sample's ankle broken?",
+    "answer": "No.",
+    "document": "2021-09-22-x-ray-left-ankle",
+    "page": 1,
+    "quote": "No fracture."
+  },
+  {
+    "patient": "nb-0009",
+    "question": "What operation did Erik Novak have?",
+    "answer": "Left L4-L5 microdiscectomy.",
+    "document": "2022-03-15-surgery-report",
+    "page": 1,
+    "quote": "Left L4-L5 microdiscectomy."
+  },
+  {
+    "patient": "nb-0010",
+    "question": "What graft was used for Anna Kowalski?",
+    "answer": "Patellar tendon.",
+    "document": "2023-02-14-surgery-report",
+    "page": 1,
+    "quote": "patellar tendon graft"
+  },
+  {
+    "patient": "nb-0011",
+    "question": "How many times has the right ankle been sprained?",
+    "answer": "Three.",
+    "document": "2023-05-03-physiotherapy-report",
+    "page": 1,
+    "quote": "the third sprain on that side"
+  },
+  {
+    "patient": "nb-0012",
+    "question": "What did David Okafor's scan show?",
+    "answer": "Left mid portion Achilles tendinopathy.",
+    "document": "2022-08-10-ultrasound-left-achilles-tendon",
+    "page": 1,
+    "quote": "Mid portion Achilles tendinopathy, left."
+  },
+  {
+    "patient": "nb-0013",
+    "question": "What was Priya Nair's rheumatoid factor?",
+    "answer": "9 IU/mL.",
+    "document": "2023-01-18-lab-results",
+    "page": 1,
+    "quote": "Rheumatoid factor 9 IU/mL below 14"
+  },
+  {
+    "patient": "nb-0014",
+    "question": "Was a second injection given?",
+    "answer": "No.",
+    "document": "2023-10-11-clinic-history",
+    "page": 11,
+    "quote": "No second injection"
+  },
+  {
+    "patient": "nb-0015",
+    "question": "What did Helen Park's shoulder MRI show?",
+    "answer": "A full thickness supraspinatus tear.",
+    "document": "2022-08-10-mri-right-shoulder",
+    "page": 2,
+    "quote": "Full thickness supraspinatus tear."
+  },
+  {
+    "patient": "nb-0016",
+    "question": "Was there a fracture?",
+    "answer": "A small avulsion fracture.",
+    "document": "2023-01-27-x-ray-right-ankle",
+    "page": 1,
+    "quote": "Small avulsion fracture, right ankle."
+  },
+  {
+    "patient": "nb-0017",
+    "question": "Where was the first prolotherapy injection?",
+    "answer": "The pubic symphysis.",
+    "document": "2023-08-30-clinic-history",
+    "page": 10,
+    "quote": "Area: Pubic symphysis"
+  },
+  {
+    "patient": "nb-0018",
+    "question": "Where was Tom Eriksen treated before?",
+    "answer": "Harbour Physio.",
+    "document": "2023-01-11-clinic-history",
+    "page": 1,
+    "quote": "recovered (Harbour Physio)"
+  },
+  {
+    "patient": "nb-0019",
+    "question": "What was Ingrid Solberg's HbA1c?",
+    "answer": "58 mmol/mol.",
+    "document": "2022-10-05-lab-results",
+    "page": 1,
+    "quote": "HbA1c 58 mmol/mol below 48"
+  },
+  {
+    "patient": "nb-0020",
+    "question": "Did Lucas Moreau have knee surgery?",
+    "answer": "No.",
+    "document": "2022-09-16-physiotherapy-report",
+    "page": 1,
+    "quote": "He chose treatment without surgery."
+  },
+  {
+    "patient": "nb-0021",
+    "question": "What did the elbow scan show?",
+    "answer": "Left common extensor tendinopathy.",
+    "document": "2022-10-05-ultrasound-left-elbow",
+    "page": 1,
+    "quote": "Left common extensor tendinopathy."
+  },
+  {
+    "patient": "nb-0022",
+    "question": "How did David Berg hurt the shoulder?",
+    "answer": "A car accident on 6 September 2021.",
+    "document": "2024-03-13-clinic-history",
+    "page": 2,
+    "quote": "He was hit from the side while driving"
+  },
+  {
+    "patient": "nb-0022",
+    "question": "What was done at the first operation?",
+    "answer": "Keyhole repair of the cuff and labrum.",
+    "document": "2021-10-05-surgery-report",
+    "page": 2,
+    "quote": "Tendons and labrum sewn back to the bone."
+  },
+  {
+    "patient": "nb-0022",
+    "question": "Why was a second operation needed?",
+    "answer": "The repair tore again and the shoulder was stiff.",
+    "document": "2023-02-14-surgery-report",
+    "page": 1,
+    "quote": "Re-tear of the repair with a stiff shoulder."
+  },
+  {
+    "patient": "nb-0022",
+    "question": "What was used in the second operation?",
+    "answer": "A donor tendon graft and three anchors.",
+    "document": "2023-02-14-surgery-report",
+    "page": 2,
+    "quote": "One donor graft and three suture anchors."
+  },
+  {
+    "patient": "nb-0022",
+    "question": "Was the nerve cut?",
+    "answer": "No, bruised.",
+    "document": "2024-03-13-clinic-history",
+    "page": 24,
+    "quote": "not cut."
+  },
+  {
+    "patient": "nb-0022",
+    "question": "Did function return in full?",
+    "answer": "No.",
+    "document": "2024-03-18-doctor-letter",
+    "page": 2,
+    "quote": "Function has not returned in full."
   }
 ]

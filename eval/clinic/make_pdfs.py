@@ -19,6 +19,8 @@ NOTICE = "Made-up record. Not a real person."
 sys.path.insert(0, str(FOLDER))
 templates = importlib.import_module("templates")
 sara = importlib.import_module("sara")
+story = importlib.import_module("story")
+roster = importlib.import_module("roster")
 
 
 def build(folder: Path, documents: dict[str, str]) -> None:
@@ -35,6 +37,8 @@ def main() -> None:
     templates.shared.STYLE += "h2, .caps { break-after: avoid; }"  # no heading alone at the foot of a page
     build(BLANKS, templates.blanks())
     build(PATIENTS / "sara", sara.documents())
+    for patient in roster.PATIENTS:
+        build(PATIENTS / patient.folder, story.documents(patient))
 
 
 if __name__ == "__main__":

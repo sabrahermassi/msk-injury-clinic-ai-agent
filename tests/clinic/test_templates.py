@@ -22,7 +22,9 @@ SECTIONS = {
     "04-clinic-history": ["Health background", "Diagnosis", "Goals", "Discharge"],
     "05-physiotherapy-report": ["Patient information", "First assessment", "Goals", "Sessions", "Home exercises", "Pain and movement"],
     "06-surgery-report": ["Patient information", "Diagnosis before the operation", "Operation and side", "Surgeon", "Anaesthetic", "Findings",
-                          "What was done", "Implants", "Problems", "Plan after"],
+                          "What was done", "Implants", "Problems", "Plan after", "Assistant and anaesthetist", "Start and end", "Antibiotics",
+                          "Position and tourniquet", "Blood loss", "Specimens", "Closure and dressing", "Diagnosis after the operation",
+                          "Blood clot prevention", "Signature"],
     "07-doctor-letter": ["Patient information", "To", "From", "Reason", "History", "Examination", "Scan results", "Assessment", "Red flags", "Diagnosis",
                          "What is asked or advised"],
     "08-prescription": ["Patient information", "Medicines", "Reason", "Prescriber", "Date collected", "Price"],
@@ -112,10 +114,56 @@ def test_the_history_agrees_with_her_other_documents() -> None:
     assert "The the" not in documents[HISTORY]
 
 
+def everyone() -> dict[str, dict[str, str]]:
+    """Each patient's folder and documents."""
+    others = {p.folder: clinic.story.documents(p) for p in clinic.roster.PATIENTS}
+    return {"sara": clinic.sara.documents(), **others}
+
+
+def test_the_patients_their_injuries_and_their_visits() -> None:
+    patients = clinic.roster.PATIENTS
+    assert len(patients) == 20 and len({p.number for p in patients}) == 20
+    assert len({p.kind.diagnosis for p in patients}) == 8  # seven shared injuries and one car accident
+    for p in patients:
+        documents = clinic.story.documents(p)
+        assert documents == clinic.story.documents(p)
+        for name, body in documents.items():
+            assert p.name in body and p.number in body and "{side}" not in body, (p.number, name)
+        for day in clinic.story.visit_days(p):
+            assert day.weekday() < 5, (p.number, day)
+        assert not {op.date for op in p.surgeries} & set(clinic.story.visit_days(p)), p.number
+
+
+def test_the_planned_overlaps_hold() -> None:
+    by = {p.number: p for p in clinic.roster.PATIENTS}
+    day = clinic.sara.dt.date
+    assert by["NB-0004"].name == by["NB-0005"].name and by["NB-0004"].born != by["NB-0005"].born
+    assert by["NB-0006"].born == clinic.sara.SARA["born"]
+    assert by["NB-0007"].born == by["NB-0014"].born and by["NB-0004"].born == by["NB-0021"].born
+    assert day(2022, 7, 6) in clinic.sara.EVENTS
+    assert all(day(2022, 7, 6) in by[n].injections for n in ("NB-0003", "NB-0004"))
+    assert day(2023, 1, 18) in clinic.sara.EVENTS
+    assert all(day(2023, 1, 18) in by[n].injections for n in ("NB-0011", "NB-0017", "NB-0021"))
+    assert all(day(2023, 3, 8) in days for days in (clinic.sara.EVENTS, by["NB-0012"].injections))
+    assert by["NB-0005"].surgeries[0].date == by["NB-0010"].surgeries[0].date == by["NB-0022"].surgeries[1].date
+    assert by["NB-0009"].first == day(2021, 9, 15) == by["NB-0008"].first
+    assert all(by[n].health["allergies"] == clinic.roster.PENICILLIN for n in ("NB-0007", "NB-0015", "NB-0022"))
+    assert by["NB-0022"].born == by["NB-0012"].born
+
+
+def test_the_car_accident_case_has_two_operations_that_the_history_reports() -> None:
+    (complex_case,) = [p for p in clinic.roster.PATIENTS if len(p.surgeries) == 2]
+    documents = clinic.story.documents(complex_case)
+    assert len([name for name in documents if name.endswith("surgery-report")]) == 2
+    history = documents[f"{complex_case.last}-clinic-history"]
+    for op in complex_case.surgeries:
+        assert f"{op.operation} was done on {clinic.sara.long_date(op.date)}." in history
+
+
 def test_each_known_answer_is_quoted_from_its_document() -> None:
-    documents = clinic.sara.documents()
+    patients = everyone()
     for known in json.loads((SCRIPT.parent / "known_answers.json").read_text(encoding="utf-8")):
-        text = re.sub(r"<[^>]+>", " ", documents[known["document"]])
+        text = re.sub(r"<[^>]+>", " ", patients[known["patient"]][known["document"]])
         assert " ".join(known["quote"].split()) in " ".join(text.split()), known["question"]
 
 
@@ -123,3 +171,47 @@ def test_saras_physiotherapy_reports_measure_the_hip_not_the_knee() -> None:
     for name, body in clinic.sara.documents().items():
         if name.endswith("physiotherapy-report"):
             assert "<th>Straight leg raise</th>" in body and "Knee" not in body, name
+
+
+def test_after_an_operation_the_records_report_it() -> None:
+    for p in clinic.roster.PATIENTS:
+        if not p.surgeries:
+            continue
+        documents = clinic.story.documents(p)
+        history = documents[f"{p.last}-clinic-history"]
+        (letter,) = [body for name, body in documents.items() if name.endswith("doctor-letter")]
+        assert "No operations" not in history, p.number
+        if any(op.implants != "None." for op in p.surgeries):
+            assert "Implants or pacemaker: None." not in history, p.number
+        for op in p.surgeries:
+            assert f"Operation: {clinic.story.operated(op)}" in letter, p.number
+
+
+def test_no_scar_or_resistance_work_before_the_surgeons_plan_allows_it() -> None:
+    for p in clinic.roster.PATIENTS:
+        _, seen = clinic.story.history(p)
+        for op in p.surgeries:
+            for visit in seen:
+                if 0 < (visit.day - op.date).days < 12 * 7:
+                    assert "band" not in visit.stage and "jumping" not in visit.stage, (p.number, visit.day)
+        if p.surgeries:
+            history = clinic.story.documents(p)[f"{p.last}-clinic-history"]
+            before_first = history.split(f"{p.surgeries[0].operation} was done on")[0]
+            assert "Scar" not in before_first, p.number
+
+
+def test_the_failed_repair_shows_in_how_far_the_arm_lifts() -> None:
+    (p,) = [p for p in clinic.roster.PATIENTS if p.failing]
+    _, seen = clinic.story.history(p)
+    assert p.failing
+    start, end = p.failing[:2]
+    before = [s.value for s in seen if s.day < start][-1]
+    at_the_scan = [s.value for s in seen if s.day <= end][-1]
+    assert at_the_scan < before - 20 and at_the_scan < seen[-1].value - 20
+    assert max(s.value for s in seen) <= seen[-1].value + 5
+
+
+def test_a_result_outside_its_range_is_flagged() -> None:
+    assert clinic.templates.flag(["Vitamin D", "41", "nmol/L", "50-125"]) == "Low"
+    assert clinic.templates.flag(["HbA1c", "58", "mmol/mol", "below 48"]) == "High"
+    assert clinic.templates.flag(["CRP", "1", "mg/L", "below 5"]) == ""

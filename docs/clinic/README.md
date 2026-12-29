@@ -142,7 +142,8 @@ saved in its own table, designed in its ticket
 
 ## Fake data
 
-Every clinic, person and value is made up.
+Every clinic, person and value is made up. The medical details are invented too, and no clinician has checked them: they are
+test data, not real medicine.
 
 ```bash
 python3 eval/clinic/make_pdfs.py

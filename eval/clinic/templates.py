@@ -51,7 +51,13 @@ def document(title: str, patient: Patient, date: str, author: str, *parts: str) 
         f"<h1>{patient['clinic']}</h1><p>{patient['address']}</p><h2>{title}</h2>"
         f"<p>Patient: {patient['name']}<br>Date of birth: {patient['born']}<br>Patient number: {patient['number']}<br>"
         f"Date: {date}<br>Author: {author}</p>"
-    ) + "".join(parts)
+    ) + "".join(parts) + signature(date, author)
+
+
+def signature(date: str, author: str) -> str:
+    """Made-up registration numbers, the same for one author every build."""
+    number = BLANK if author == BLANK else f"REG-{sum(map(ord, author)) * 37 % 100000:05d}"
+    return part("Signature", f"Electronically signed by {author}, registration {number}, {date}.")
 
 
 def mri_report(patient: Patient, date: str, author: str, *, health: Health, referred_by: str, question: str, body_part: str,
@@ -133,12 +139,18 @@ def physio_report(patient: Patient, date: str, author: str, *, health: Health, a
 
 
 def surgery_report(patient: Patient, date: str, author: str, *, health: Health, diagnosis: str, operation: str, surgeon: str,
-                   anaesthetic: str, findings: str, done: str, implants: str, problems: str, plan: str) -> str:
+                   anaesthetic: str, findings: str, done: str, implants: str, problems: str, plan: str,
+                   after: str, team: str, times: str, antibiotics: str, position: str, blood_loss: str, specimens: str,
+                   closure: str, clots: str) -> str:
     return document(
         "Surgery report", patient, date, author, facts("Patient information", health, *PRESCRIBING),
         part("Diagnosis before the operation", diagnosis), part("Operation and side", operation),
-        part("Surgeon", surgeon), part("Anaesthetic", anaesthetic), part("Findings", findings),
-        part("What was done", done), part("Implants", implants), part("Problems", problems), part("Plan after", plan),
+        part("Surgeon", surgeon), part("Assistant and anaesthetist", team), part("Anaesthetic", anaesthetic),
+        part("Start and end", times), part("Antibiotics", antibiotics), part("Position and tourniquet", position),
+        part("Findings", findings), part("What was done", done), part("Implants", implants),
+        part("Blood loss", blood_loss), part("Specimens", specimens), part("Closure and dressing", closure),
+        part("Problems", problems), part("Diagnosis after the operation", after),
+        part("Blood clot prevention", clots), part("Plan after", plan),
     )
 
 
@@ -167,8 +179,19 @@ def lab_results(patient: Patient, date: str, author: str, *, health: Health, sam
     return document(
         "Lab results", patient, date, author, facts("Patient information", health, "insurance"),
         part("Sample date", sampled), part("Ordered by", ordered_by),
-        part("Results", table(["Test", "Result", "Unit", "Normal range"], results)), part("Comment", comment),
+        part("Results", table(["Test", "Result", "Unit", "Normal range", "Flag"], [[*row, flag(row)] for row in results])),
+        part("Comment", comment),
     )
+
+
+def flag(row: list[str]) -> str:
+    """High or Low when the result is outside a range written "below 5" or "50-125"."""
+    try:
+        value, limits = float(row[1]), row[3].removeprefix("below ").split("-")
+        low, high = (float(limits[0]), float(limits[1])) if len(limits) == 2 else (float("-inf"), float(limits[0]))
+    except ValueError:
+        return ""
+    return "Low" if value < low else "High" if value > high else ""
 
 
 def blanks() -> dict[str, str]:
@@ -198,7 +221,8 @@ def blanks() -> dict[str, str]:
                                                  movements=["Movement: " + b, "Movement: " + b],
                                                  measures=rows(4)),
         "06-surgery-report": surgery_report(who, b, b, health=empty, diagnosis=b, operation=b, surgeon=b, anaesthetic=b, findings=b,
-                                            done=b, implants=b, problems=b, plan=b),
+                                            done=b, implants=b, problems=b, plan=b, after=b, team=b, times=b,
+                                            antibiotics=b, position=b, blood_loss=b, specimens=b, closure=b, clots=b),
         "07-doctor-letter": doctor_letter(who, b, b, health=empty, to=b, reason=b, history=b, red_flags=b, examination=b,
                                           scans=b, diagnosis=b,
                                           assessment=b, request=b),

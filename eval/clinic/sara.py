@@ -16,6 +16,7 @@ PHYSIO = "Sam Holt, physiotherapist"
 ACUPUNCTURIST = "Min Seo Park, Korean medicine practitioner"
 HARBOUR_PHYSIO = "Jo Marsh, physiotherapist"
 RADIOLOGIST = "Dr Kim Vale, radiologist"
+LABORATORY = "Dr Ari Stone, laboratory doctor"
 SPOT = "the spot just above the left iliolumbar ligament"
 
 HEALTH = {
@@ -35,6 +36,8 @@ HEALTH = {
 }
 
 
+WITH_VITAMIN_D = "Salbutamol inhaler when needed. Vitamin D 800 IU daily since July 2022."
+
 NO_RED_FLAGS = ("No night pain that does not ease, no numbness in the saddle area, no bladder or bowel change, no fever, "
                 "no unexplained weight loss.")
 
@@ -51,7 +54,9 @@ def injection_record(day: dt.date, what: str) -> dict[str, str]:
         "guidance": "Ultrasound guided.",
         "batch": f"{code}-{day:%y%m%d}",
         "aftercare": "No heavy loading for one week. Contact the clinic if there is fever, redness or swelling.",
-        "reaction": "None in the 15 minutes after.",
+        "reaction": random.Random(f"{day}{what}").choice([
+            "None in the 15 minutes after.", "Mild soreness at the site, settled within 15 minutes.",
+            "Felt light-headed for a few minutes, then well."]),
     }
 
 
@@ -109,7 +114,7 @@ PROGRAMMES = [
     (dt.date(2022, 6, 29), "no exercise programme yet, only gentle walking", True),
     (dt.date(2022, 7, 20), "programme 1: bridges, dead bugs and front planks", False),
     (dt.date(2022, 9, 21), "programme 2: clamshells, side planks and hip hinges", False),
-    (dt.date(2023, 1, 4), "programme 3: light deadlifts, split squats and carries", False),
+    (dt.date(2023, 1, 4), "programme 3: hip hinges and split squats with body weight only", False),
     (dt.date(2023, 8, 9), "programme 4: slow graded loading, starting with breathing, holds and short walks", True),
 ]
 
@@ -129,7 +134,7 @@ SYMPTOMS = [
 ]
 TRIGGERS = [
     "sitting at work for more than half an hour", "standing on the left leg to get dressed", "walking uphill",
-    "lying on the left side", "getting out of the car", "carrying shopping", "climbing stairs", "a long bus ride",
+    "lying on the left side", "getting out of the car", "carrying shopping", "climbing stairs", "riding a long way on the bus",
 ]
 SLEEP = [
     "Sleep was broken on most nights.", "Sleep was fair.", "She woke once or twice from hip pain.",
@@ -155,8 +160,8 @@ MEASURED = {dt.date(2023, 8, 9): (6, 90, 55), dt.date(2024, 3, 13): (2, 115, 75)
 # What the clinician says at a visit about a scan or test.
 REVIEWS = {
     dt.date(2022, 6, 29): "The MRI of 20 June 2022 and Dr Noa Lind's letter of 27 June 2022 were explained to her: mild disc "
-                          "bulges without clear nerve compression, and mild irritation at the pubic symphysis and outer left hip.",
-    dt.date(2022, 7, 6): "Blood tests of 1 July 2022 show no sign of inflammatory disease (CRP 1, ESR 7). Vitamin D is low at 41.",
+                          "bulges without clear nerve compression, and mild irritation at the pubic symphysis and outer left hip. Blood tests requested.",
+    dt.date(2022, 7, 6): "Blood tests of 1 July 2022 show no sign of inflammatory disease (CRP 1, ESR 7). Vitamin D is low at 41: advised vitamin D 800 IU daily.",
     dt.date(2022, 8, 10): "Ultrasound today: left trochanteric bursitis with mild gluteal tendinopathy.",
     dt.date(2023, 7, 19): "Ultrasound today: no tear and no new injury after the flare.",
 }
@@ -199,7 +204,9 @@ def northbay_history() -> list[str]:
         (dt.date(2022, 6, 15), "Follow-up", "After nine months of training on the pain she can no longer train. Radiating pain "
          "down the left leg, tingling in the calf, pain all over the pelvis.", 8, "Marked worsening with signs of nerve "
          "irritation. MRI of the lumbar spine and pelvis requested. All lifting stopped.",
-         [("MRI requested.", "Lumbar spine and pelvis"), ("Gabapentin 300 mg at night, to be reviewed in four weeks.", "By mouth")]),
+         [("MRI requested.", "Lumbar spine and pelvis"), ("Gabapentin 300 mg at night, to be reviewed in four weeks.", "By mouth"),
+          ("Paracetamol 500 mg, 2 tablets up to four times a day for 2 weeks.", "By mouth"),
+          ("Referred to Dr Noa Lind, orthopaedic doctor.", "Lower back and pelvis")]),
     ]
     for day, kind, says, pain, notes, treatments in early:
         visits.append(t.visit(day, DOCTOR, kind, says=f"{says} Today the pain is {pain} of 10. {rng.choice(SLEEP)}",
@@ -240,7 +247,8 @@ def northbay_history() -> list[str]:
             notes += f"Tolerating {programme}. Loading goes up only if the next day is calm. "
         else:
             notes += f"Current plan: {programme}. "
-        notes += f"Compared with the last visit, the main complaint is now {first}."
+        complaint = "sharp pain in the left lower back and down the leg" if day == FLARE_DAY else first
+        notes += f"Compared with the last visit, the main complaint is now {complaint}."
         if day in REVIEWS:
             notes += f" {REVIEWS[day]}"
 
@@ -266,7 +274,8 @@ def northbay_history() -> list[str]:
             short, seen_by, effect = "new prescription", DOCTOR, "some"
         if day == dt.date(2022, 8, 3):
             treatments.append(("Ultrasound requested.", "Left hip"))
-        treatments.append((f"Home: {programme}.", "Lower back, pelvis and hips"))
+        home = "programme paused until the next review" if day == FLARE_DAY else programme
+        treatments.append((f"Home: {home}.", "Lower back, pelvis and hips"))
 
         record = injection_record(day, event[0]) if event and event[0].startswith(("Cortisone", "Prolotherapy")) else None
         visits.append(t.visit(day, seen_by, "Follow-up", says=says, examination=examine(rng, pain, MEASURED.get(day)), notes=notes,
@@ -346,11 +355,11 @@ def documents() -> dict[str, str]:
             findings=[["Pubic symphysis", "Mild bone marrow oedema."], ["Left trochanteric bursa", "Small amount of fluid."],
                       ["Left gluteus medius tendon", "Mild tendinopathy."], ["Sacroiliac joints", "Normal."]],
             conclusion="Mild irritation at the pubic symphysis and at the outer left hip."),
-        "2022-06-22-prescription": t.prescription(
-            SARA, long_date(d(2022, 6, 22)), DOCTOR, health=health(),
+        "2022-06-15-prescription": t.prescription(
+            SARA, long_date(d(2022, 6, 15)), DOCTOR, health=health(),
             medicines=[["Gabapentin", "300 mg", "1 capsule", "At night", "4 weeks"],
                        ["Paracetamol", "500 mg", "2 tablets", "Up to four times a day", "2 weeks"]],
-            reason="Radiating pain in the left leg and pelvis.", collected="22 June 2022", price="164 SEK"),
+            reason="Radiating pain in the left leg and pelvis.", collected="15 June 2022", price="164 SEK"),
         "2022-06-27-doctor-letter": t.doctor_letter(
             SARA, long_date(d(2022, 6, 27)), "Dr Noa Lind, orthopaedic doctor", to=DOCTOR,
             health=health(medicines="Gabapentin 300 mg at night, paracetamol, salbutamol inhaler."),
@@ -363,7 +372,7 @@ def documents() -> dict[str, str]:
             assessment="Sciatic nerve irritation is possible near the iliolumbar region but cannot be confirmed. No surgery.",
             request="Targeted injections and a graded exercise programme."),
         "2022-07-04-lab-results": t.lab_results(
-            SARA, long_date(d(2022, 7, 4)), "Northbay laboratory", health=health(), sampled="1 July 2022", ordered_by=DOCTOR,
+            SARA, long_date(d(2022, 7, 4)), LABORATORY, health=health(), sampled="1 July 2022", ordered_by=DOCTOR,
             results=[["CRP", "1", "mg/L", "below 5"], ["ESR", "7", "mm/h", "below 20"],
                      ["Vitamin D", "41", "nmol/L", "50-125"], ["Haemoglobin", "128", "g/L", "117-153"]],
             comment="Taken to look for inflammatory disease."),
@@ -378,12 +387,12 @@ def documents() -> dict[str, str]:
             findings="No tear. No bursa fluid. Gluteus medius tendon unchanged since 10 August 2022.",
             conclusion="No new injury seen after the flare."),
         "2023-07-12-prescription": t.prescription(
-            SARA, long_date(d(2023, 7, 12)), DOCTOR, health=health(),
+            SARA, long_date(d(2023, 7, 12)), DOCTOR, health=health(medicines=WITH_VITAMIN_D),
             medicines=[["Celecoxib", "200 mg", "1 capsule", "Once a day", "14 days"]],
             reason="Flare after returning to heavy lifting.", collected="12 July 2023", price="97 SEK"),
         "2024-03-13-northbay-clinic-history": t.clinic_history(
             SARA, long_date(d(2024, 3, 13)), DOCTOR,
-            health=health(earlier="Left ankle sprain in 2012. Left lower back and pelvis pain in 2018, recovered after six "
+            health=health(medicines=WITH_VITAMIN_D, earlier="Left ankle sprain in 2012. Left lower back and pelvis pain in 2018, recovered after six "
                                   "months at Harbour Physio. No operations and no fractures."),
             diagnoses=[
                 "March 2018: overload of the left lower back and pelvis, recovered (Harbour Physio).",
@@ -412,7 +421,7 @@ def documents() -> dict[str, str]:
                       for day, (pain, hip, leg) in MEASURED.items()]),
         "2024-03-18-doctor-letter": t.doctor_letter(
             SARA, long_date(d(2024, 3, 18)), DOCTOR, to="Dr Jo Berg, family doctor", reason="Summary after treatment.",
-            health=health(),
+            health=health(medicines=WITH_VITAMIN_D),
             history="Weekly treatment from June 2022: cortisone injections, prolotherapy, shockwave, acupuncture, acupotomy, "
                     "manual therapy and four exercise programmes.",
             red_flags=NO_RED_FLAGS,
