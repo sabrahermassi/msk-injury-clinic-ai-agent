@@ -270,3 +270,18 @@ def test_the_guard_runs_when_the_count_cannot_be_saved(fake_guard: list[str], mo
 def test_without_a_user_the_guard_is_not_limited(fake_guard: list[str]) -> None:
     assert [guard.guard_says_crisis(f"terminal {i}") for i in range(41)] == [False] * 41
     assert rows() == []
+
+
+@pytest.mark.parametrize(("name", "value"), [
+    ("RATE_LIMIT_QUESTIONS", "50"), ("RATE_LIMIT_GUARD_CHECKS", "many"), ("RATE_LIMIT_PDF_BYTES", "-1")])
+def test_a_wrongly_written_setting_is_refused_at_startup(monkeypatch: pytest.MonkeyPatch, name: str, value: str) -> None:
+    rate_limits.check_settings()
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ValueError):
+        rate_limits.check_settings()
+
+
+def test_the_guard_runs_when_its_setting_is_wrong(fake_guard: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(rate_limits, "count", count)
+    monkeypatch.setenv("RATE_LIMIT_GUARD_CHECKS", "many")
+    assert check_as("one", "how is my knee") is False

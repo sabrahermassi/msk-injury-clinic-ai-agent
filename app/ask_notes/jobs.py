@@ -78,8 +78,7 @@ def submit(data: bytes, original_name: str | None, embed_model: str, user_id: st
 
 def check_library(conn: psycopg.Connection, user_id: str, size: int) -> None:
     """Refuse a new file when this user's saved documents and unfinished jobs are at the limit. Sizes come from the files."""
-    (most_files,), (most_bytes,) = (rate_limits.numbers_of("RATE_LIMIT_PDFS_KEPT", (rate_limits.PDFS_KEPT,)),
-                                    rate_limits.numbers_of("RATE_LIMIT_PDF_BYTES", (rate_limits.PDF_BYTES_KEPT,)))
+    most_files, most_bytes = rate_limits.kept_limits()
     saved = conn.execute("SELECT file_hash FROM documents WHERE user_id = %s", (user_id,)).fetchall()
     waiting = conn.execute(
         "SELECT file_hash FROM jobs WHERE user_id = %s AND state IN ('uploading', 'waiting', 'running')", (user_id,)

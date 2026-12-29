@@ -462,7 +462,7 @@ def take_place(user_id: str, question: str) -> list[int] | Response | None:
     refusal, and any other question raises the refusal (over a limit: a 429)."""
     try:
         return rate_limits.start_question(user_id)
-    except (rate_limits.RateLimited, psycopg.Error) as refused:
+    except Exception as refused:  # noqa: BLE001 - whatever failed, a crisis still gets its reply
         if is_database_down(refused):
             raise  # EmergencyFirst answers it
         level = emergency_level(question)

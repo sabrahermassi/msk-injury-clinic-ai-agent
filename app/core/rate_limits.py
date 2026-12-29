@@ -59,7 +59,7 @@ class RateLimited(Exception):
 
 
 def numbers_of(name: str, default: tuple[int, ...]) -> tuple[int, ...]:
-    """The setting's whole numbers, or the default when it is not set. A wrong one stops the request, never "no limit"."""
+    """The setting's whole numbers, or the default when it is not set. A wrong one is an error, never "no limit"."""
     value = os.environ.get(name, "").strip()  # noqa: TID251 - optional, with a default
     if not value:
         return default
@@ -67,6 +67,20 @@ def numbers_of(name: str, default: tuple[int, ...]) -> tuple[int, ...]:
     if len(numbers) != len(default) or min(numbers) < 0:
         raise ValueError(f"{name} needs {len(default)} whole number(s), separated by commas")
     return numbers
+
+
+def check_settings() -> None:
+    """Raise ValueError for a wrongly written limit setting: better at startup than on a user's request."""
+    for limit in (QUESTIONS, SUMMARIES, GUARD_CHECKS, NOTES, UPLOADS, PASSWORDS_BY_EMAIL, PASSWORDS_BY_ADDRESS, LINKS):
+        windows_of(limit)
+    kept_limits()
+
+
+def kept_limits() -> tuple[int, int]:
+    """How many PDFs, and how many bytes of them, one user may keep."""
+    (files,) = numbers_of("RATE_LIMIT_PDFS_KEPT", (PDFS_KEPT,))
+    (size,) = numbers_of("RATE_LIMIT_PDF_BYTES", (PDF_BYTES_KEPT,))
+    return files, size
 
 
 def windows_of(limit: Limit) -> list[tuple[int, int]]:
@@ -243,7 +257,7 @@ def guard_place(user_id: str) -> Iterator[bool]:
             allowed = True
         except RateLimited:
             allowed = False
-        except psycopg.Error as error:  # a safety check must not depend on the counter: the guard runs
+        except Exception as error:  # noqa: BLE001 - a safety check must not depend on the counter: the guard runs
             logger.warning("guard check not counted (%s)", type(error).__name__)
             allowed = True
         yield allowed

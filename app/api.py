@@ -47,6 +47,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     Then the chat and embedding models, so the first question doesn't wait for Ollama to load them.
     Tests use TestClient(app) without `with`, so this doesn't run in tests."""
     require_env(rate_limits.KEY_ENV)  # stop now, not at the first log in
+    rate_limits.check_settings()
     install_log_redaction()  # names, emails and phone numbers never reach a log line, whoever wrote it
     step_log.setup()
     tracing.setup()

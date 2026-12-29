@@ -64,10 +64,10 @@ def test_a_crisis_is_answered_over_the_limit(monkeypatch: pytest.MonkeyPatch, ov
     assert answer.status_code == 200 and "988" in answer.text
 
 
-@pytest.fixture
-def broken_counter(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.fixture(params=[psycopg.DataError, ValueError])
+def broken_counter(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
     def broken(*wanted: rate_limits.Counted, refuse: bool = True) -> list[int]:
-        raise psycopg.DataError("broken")
+        raise request.param("broken")
 
     monkeypatch.setattr(rate_limits, "count", broken)
 
