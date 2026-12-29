@@ -1604,12 +1604,15 @@ def test_a_follow_up_draft_with_new_facts_is_still_refused() -> None:
 
 @pytest.mark.parametrize("between", [[], [
     {"role": "user", "content": "And the other one?"}, {"role": "assistant", "content": "Which one do you mean?"}]])
-@pytest.mark.parametrize("window", [6, 0])  # 0: the first question has moved to "the user said earlier"
-def test_the_same_question_twice_is_not_answered_from_the_users_own_words(between: list[dict[str, str]], window: int) -> None:
-    memory = Memory(summarize=lambda summary, old: "You asked if your knee is fine.", window=window)
+@pytest.mark.parametrize("older", [False, True])
+def test_the_same_question_twice_is_not_answered_from_the_users_own_words(between: list[dict[str, str]], older: bool) -> None:
+    memory = Memory(summarize=lambda summary, old: "You asked if your knee is fine.", window=2 if older else 6)
     memory.add("Is my knee fine?", "I could not find that in your notes.")
     for question, answer in zip(between[::2], between[1::2]):
         memory.add(question["content"], answer["content"])
+    if older:  # pushes the first question out of the recent messages, into "the user said earlier" and the summary
+        memory.add("Thanks.", "You are welcome.")
+        assert "Is my knee fine?" in memory.said_earlier and memory.summary
     model = FakeModel(tool_call("askNotes", question="Is my knee fine?"), text("Yes, your knee is fine."))
     result = run_agent("Is my knee fine?", refusing_notes_registry([]), chat=model, history=memory.context())
     assert result.answer == "I could not find that in your notes."
