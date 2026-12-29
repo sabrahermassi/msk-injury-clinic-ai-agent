@@ -61,6 +61,7 @@ def test_asking_what_a_document_says_is_not_advice(question: str) -> None:
     "The patient should stop running.", "She needs surgery.", "I would consider an MRI next.", "He can return to sport now.",
     "Her CRP is normal.", "Sara should stop running.", "Mr Smith needs surgery.", "The patient requires surgery.",
     "She had better rest.",
+    "Sara can run now.", "Sara may return to sport.", "Swelling should be iced.", "She may take 400 mg.",
 ])
 def test_advice_about_a_patient_is_caught(answer: str) -> None:
     with about_a_patient():
@@ -69,7 +70,8 @@ def test_advice_about_a_patient_is_caught(answer: str) -> None:
 
 @pytest.mark.parametrize("answer", [
     "Her physio said she should rest the knee.", "The physio advised her to stop running.", "She can walk 2 km without pain.",
-    "The patient is allergic to penicillin.",
+    "The patient is allergic to penicillin.", "Pain may return when climbing stairs.", "Symptoms can return after long runs.",
+    "Sara can run 2 km without pain.", "Swelling may continue for a week.",
 ])
 def test_a_report_about_a_patient_is_not_advice(answer: str) -> None:
     with about_a_patient():

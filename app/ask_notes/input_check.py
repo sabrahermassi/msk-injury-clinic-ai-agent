@@ -387,11 +387,15 @@ def introduces(sentence: str, start: int, end: int, clause: re.Pattern[str] = IT
     return False
 
 
+# "Pain may return" and "Sara can run 2 km" report what happens; "Sara can return" gives permission
+SYMPTOM = (r"(?:Pain|Symptoms?|Swelling|Stiffness|Weakness|Numbness|Tingling|Soreness|Discomfort|Tenderness|Bruising"
+           r"|Instability|Inflammation)")
 # The same advice said about a patient. A speaker before it ("her physio said she should rest") still makes it a report.
 PATIENT_GIVES_ADVICE = re.compile(
-    rf"(?<!if )(?<!when )(?<!whether )\b(?:{PATIENT}|{NAME}) (?:should(?:n't| not)?|must(?:n't| not)?|ought to|had better"
+    rf"(?<!if )(?<!when )(?<!whether )\b(?!(?-i:{SYMPTOM}) (?:can|may)\b)(?:{PATIENT}|{NAME}) (?:should(?:n't| not)?|must(?:n't| not)?|ought to|had better"
     r"|(?:needs?|requires?) (?:to|a|an|another|more|surgery)"
-    r"|(?:can|may) (?:now |safely )?(?:return|go back|resume|start|stop|continue|run|take|try|train|play))\b"
+    r"|(?:can|may) (?:now |safely )?"
+    r"(?:return|go back|resume|start|stop|continue|run(?!\s+(?:for\s+)?\d)|take|try|train|play))\b"
     r"|\bi(?:'d| would) consider\b"
     r"|\b(?:her|his|their|the patient's) (?:[\w'-]+ ){1,3}(?:is|are) (?:normal|abnormal|safe|fine|dangerous|serious|too high|too low"
     r"|concerning|nothing to worry about)\b",
