@@ -1,4 +1,4 @@
-"""Every Python route needs a session, except the few that make one."""
+"""Every Python route needs a session, except the few that make one and the health checks."""
 
 import json
 import re
@@ -20,7 +20,8 @@ from app.core.db import DATABASE_DOWN
 pytestmark = pytest.mark.usefixtures("real_sessions")
 client = TestClient(app, base_url="http://localhost")
 
-OPEN = {("POST", "/auth/login"), ("POST", "/auth/invite"), ("POST", "/auth/reset")}  # how someone gets a session
+OPEN = {("POST", "/auth/login"), ("POST", "/auth/invite"), ("POST", "/auth/reset"),  # how someone gets a session
+        ("GET", "/health"), ("GET", "/ready")}  # asked by a server or a deploy: no user data
 NO_SESSION = {"detail": {"code": "no_session", "message": "You are not logged in. Log in and try again."}}
 
 

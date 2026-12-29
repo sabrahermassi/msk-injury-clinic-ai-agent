@@ -8,6 +8,8 @@ import type { AgentClient } from "./agent/python-client.js";
 import type { AskNotesClient } from "./ask-notes/python-client.js";
 import { documentsRoutes } from "./documents/routes.js";
 import type { DocumentsClient } from "./documents/python-client.js";
+import { healthRoutes } from "./health/routes.js";
+import type { HealthClient } from "./health/python-client.js";
 import { journalRoutes } from "./journal/routes.js";
 import type { JournalClient } from "./journal/python-client.js";
 import { withSession } from "./python.js";
@@ -15,6 +17,7 @@ import { privateAnswers } from "./response-headers.js";
 
 // The Python clients each project needs. Tests pass fakes.
 export type Clients = {
+  health?: HealthClient;
   auth?: AuthClient;
   journal?: JournalClient;
   askNotes?: AskNotesClient;
@@ -39,6 +42,7 @@ export function createApp(clients: Clients) {
   app.use(express.json());
   app.use(badBody);
   app.use(withSession);
+  if (clients.health) app.use(healthRoutes(clients.health));
   if (clients.auth) app.use(authRoutes(clients.auth));
   if (clients.journal) app.use(journalRoutes(clients.journal));
   if (clients.askNotes) app.use(askNotesRoutes(clients.askNotes));

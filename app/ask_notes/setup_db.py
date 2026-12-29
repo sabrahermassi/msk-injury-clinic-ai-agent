@@ -27,7 +27,7 @@ def setup_db() -> None:
 # The tables the service reads and writes. A new table is added here, then setup_db is run again.
 WRITER_TABLES = ("notes", "chunks", "documents", "query_log", "memory_facts", "write_requests",
                  "users", "sessions", "login_links", "deleted_users",
-                 "proposals", "jobs")
+                 "proposals", "jobs", "worker_reports")
 
 
 def user_of(url_name: str) -> tuple[str, str] | None:
@@ -78,6 +78,7 @@ def setup_writer(conn: psycopg.Connection) -> str | None:
     conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON {} TO {}").format(tables, name))
     conn.execute(sql.SQL("GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO {}").format(name))
     conn.execute(sql.SQL("GRANT SELECT, INSERT ON audit_log TO {}").format(name))  # append-only: not in WRITER_TABLES
+    conn.execute(sql.SQL("GRANT SELECT ON schema_migrations TO {}").format(name))  # the ready check compares it with the code
     conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION {} TO {}").format(sql.SQL(UPLOAD_LOCK), name))
     conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION public.delete_audit_of(text), public.delete_old_audit() TO {}").format(name))
     check_writer_limited(conn, user)
@@ -86,7 +87,8 @@ def setup_writer(conn: psycopg.Connection) -> str | None:
 
 # The worker's rights, and nothing else. An audit row can be added, not read.
 WORKER_RIGHTS = {"jobs": "SELECT, UPDATE, DELETE", "documents": "SELECT, INSERT", "chunks": "SELECT, INSERT", "audit_log": "INSERT",
-                 "query_log": "SELECT, DELETE"}  # it deletes the old rows
+                 "query_log": "SELECT, DELETE",  # it deletes the old rows
+                 "worker_reports": "SELECT, INSERT, UPDATE, DELETE"}
 
 
 def setup_worker(conn: psycopg.Connection) -> str | None:
@@ -266,7 +268,7 @@ def check_admin_only_functions(conn: psycopg.Connection) -> None:
 def main() -> None:
     setup_db()
     print("Database ready: tables notes, documents, chunks, query_log, write_requests, memory_facts, "
-          "users, sessions, login_links and jobs, view journal.")
+          "users, sessions, login_links, jobs and worker_reports, view journal.")
     if not os.environ.get("ADMIN_DATABASE_URL"):  # noqa: TID251 - may be unset
         print("ADMIN_DATABASE_URL is not set: no writer user, so the service still runs as DATABASE_URL's user, "
               "which can also change the schema. Set it to the admin user and DATABASE_URL to a new writer user.")

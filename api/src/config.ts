@@ -21,6 +21,9 @@ export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // the same 10 MB as Python's 
 // A call reads 3 notes and takes a few seconds. 90 s leaves room for one slow call (up to 60 s).
 export const HIGHLIGHTS_TIMEOUT_MS = 90_000;
 
+// The ready check: Python gives up connecting to the database and to Ollama after 3 s each.
+export const READY_TIMEOUT_MS = 15_000;
+
 // How long the other calls to Python may take. Without a limit, a stuck Python service leaves the page waiting for minutes.
 // Plain reads and field fixes: only the database works, and it answers in well under a second.
 export const READ_TIMEOUT_MS = 30_000;
