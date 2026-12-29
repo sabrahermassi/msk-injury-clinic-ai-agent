@@ -824,6 +824,14 @@ The golden set: same 39 questions, same machine and models, 3 runs (all 3 gave t
 - The 39 questions: all code checks passed 30/39 in each run, as in the baseline, and the same nine failed. Tool choice 24/29, correct refusals 5/5, wrong refusals 1/19, emergencies 6/6, false 0/4, asked before saving 4/5.
 - Slower times: search and model steps both took longer. The fix adds no model call. The cause was not measured.
 
+| Search, from the traces of the story runs | Baseline | Fix |
+|---|---|---|
+| Cited the right source, of 213 answers that need one | 176 | 182 |
+| One search, average and p95 (`search_chunks`, 303 searches) | 0.29 s, 0.50 s | 0.35 s, 0.58 s |
+| Reranking, average (`CrossEncoderRetriever.search`) | 0.26 s | 0.31 s |
+
+The retrieval evals (`app.rag_evals.compare`) were not run: the fix does not touch search.
+
 ### Fix: no answer when the notes search fails
 
 - **Problem:** when a notes tool crashed or timed out, the model could still answer from its own head ("Your knee is fine.").
