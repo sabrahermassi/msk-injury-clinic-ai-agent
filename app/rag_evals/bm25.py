@@ -38,6 +38,7 @@ WITH eligible AS (
       AND (%(min_severity)s::int IS NULL OR n.severity >= %(min_severity)s)
       AND (%(date_from)s::date IS NULL OR n.note_date >= %(date_from)s)
       AND (%(date_to)s::date IS NULL OR n.note_date <= %(date_to)s)
+      AND %(document_id)s::bigint IS NULL
     UNION ALL
     SELECT c.id, NULL::bigint, c.document_id, c.position, NULL::int, NULL::int, c.text,
            d.body_part, NULL::int, d.doc_date, c.page, c.section_title, d.original_name, d.doctor
@@ -53,6 +54,7 @@ WITH eligible AS (
       AND (%(doctor)s::text IS NULL OR d.doctor ~* %(doctor)s)
       AND (%(doc_date_from)s::date IS NULL OR d.doc_date >= %(doc_date_from)s)
       AND (%(doc_date_to)s::date IS NULL OR d.doc_date <= %(doc_date_to)s)
+      AND (%(document_id)s::bigint IS NULL OR d.id = %(document_id)s)
 )
 SELECT e.id, e.note_id, e.document_id, e.position, e.start_offset, e.end_offset, e.text,
        e.body_part, e.severity, e.note_date, e.page, e.section_title, e.title, e.doctor,

@@ -18,20 +18,22 @@ export interface AgentClient {
   forgetFact(id: number): Promise<boolean>; // false: not this user's fact
 }
 
+export async function* streamAt(path: string, ...[request, signal, onRequestId]: Parameters<AgentClient["stream"]>) {
+  const response = await callPython(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+    signal,
+  });
+  const id = RequestId.safeParse(response.headers.get("X-Request-ID"));
+  if (id.success) onRequestId(id.data);
+  if (!response.ok) return failed(response, path);
+  if (response.body === null) throw new Error(`Python service answered nothing on ${path}`);
+  yield* readEvents(response.body);
+}
+
 export const agentClient: AgentClient = {
-  async *stream(request, signal, onRequestId) {
-    const response = await callPython(`/agent/stream`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(request),
-      signal,
-    });
-    const id = RequestId.safeParse(response.headers.get("X-Request-ID"));
-    if (id.success) onRequestId(id.data);
-    if (!response.ok) return failed(response, "/agent/stream");
-    if (response.body === null) throw new Error("Python service answered nothing on /agent/stream");
-    yield* readEvents(response.body);
-  },
+  stream: (request, signal, onRequestId) => streamAt("/agent/stream", request, signal, onRequestId),
   async confirm(request) {
     const response = await callPython(`/agent/confirm`, {
       method: "POST",

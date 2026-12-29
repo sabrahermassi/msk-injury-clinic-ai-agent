@@ -7,7 +7,7 @@ The [clinic demo](docs/clinic/README.md) replaces what is left of P4.2 and P4.3;
 
 ## Priorities
 
-- Grounded answers: a claim in an answer comes from the user's saved notes, with the note's id, or from a saved PDF, with its document, page and quote. When the notes and documents don't say, the agent answers "I could not find that in your notes." (`NOT_FOUND` in `app/ask_notes/answer.py`), never a plausible guess.
+- Grounded answers: a claim in an answer comes from the user's saved notes, with the note's id, or from a saved PDF, with its document, page and quote. When the notes and documents don't say, the agent answers "I could not find that in your notes." (`NOT_FOUND` in `app/ask_notes/answer.py`; a patient chat says "in this patient's documents"), never a plausible guess.
 - Safety before cleverness: the emergency check runs before any model. The agent never judges a lab value, diagnoses or gives medical advice. That is a prompt rule, and a phrase list checks the answer for advice; it misses some wordings (see `docs/redesign/threat-model.md`).
 - Measured, not judged by eye: a change to search, the agent or a prompt is checked on the golden set (`eval/agent/golden.json`) or the retrieval evals, and the numbers go in the project's docs. Compare every experiment with "Final baseline" in `docs/agent/slo-performance.md`, which also has the command for its 106 story questions.
 
@@ -51,7 +51,7 @@ The [clinic demo](docs/clinic/README.md) replaces what is left of P4.2 and P4.3;
 
 Run the checks for what you changed, never the whole suite; this also holds inside `/work-next`. New functions get tests; tests fake the models (monkeypatch), never call Ollama. Don't invent commands: use the ones above or in a project's README.
 
-A change to search, the agent, a prompt, the emergency check or the embeddings also needs its eval, and the numbers go in the docs: the golden set (`python -m app.agent.golden_run`), the retrieval evals (`python -m app.rag_evals.compare`), the injection eval (`python -m app.agent.injection_eval`), the PDF golden run (`python -m app.ask_notes.evaluation.pdf_golden_run`) or the doctor summary highlights eval (`python -m app.journal.highlights_eval`).
+A change to search, the agent, a prompt, the emergency check or the embeddings also needs its eval, and the numbers go in the docs: the golden set (`python -m app.agent.golden_run`), the retrieval evals (`python -m app.rag_evals.compare`), the injection eval (`python -m app.agent.injection_eval`), the PDF golden run (`python -m app.ask_notes.evaluation.pdf_golden_run`), the doctor summary highlights eval (`python -m app.journal.highlights_eval`) or the patient questions (`python -m app.clinic.ask_eval`).
 
 The eval questions, expected answers and targets are fixed: `tests/test_fixed_evals.py` locks them. Never change one, or its hash in `tests/fixed_evals.sha256`, without the owner's OK. A ticket that asks for new cases is the OK to add them, not to change old ones.
 

@@ -19,6 +19,7 @@ Action = Literal[
     "note_deleted", "pdf_deleted", "fact_deleted", "fact_saved", "proposal_confirmed", "proposal_cancelled",
     "pdf_opened", "account_deleted", "owner_invite", "owner_reset", "owner_end_sessions", "owner_move_data",
     "owner_restart_job", "owner_add_patient", "owner_set_role", "owner_assign", "owner_unassign", "owner_remove_patient", "pdf_uploaded",
+    "patient_asked",
 ]
 
 PATIENT_PREFIX = "pat_"  # a patient's id: it stands where a user's id does on their documents, never on an account
@@ -38,6 +39,11 @@ class RequestId:
             await self.app(scope, receive, send)
         finally:
             _request_id.reset(token)
+
+
+def request_id() -> uuid.UUID | None:
+    """This request's id, so a query log row and the audit rows of one request share it."""
+    return _request_id.get()
 
 
 def lock_user(conn: psycopg.Connection, user_id: str) -> None:

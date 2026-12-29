@@ -719,6 +719,20 @@ class AgentResult:
     as_shown: bool = False
 
 
+@dataclass(frozen=True)
+class OwnRules:
+    """For a run over documents that are not the user's own journal. The same loop, with these instead of the journal's rules:
+    their instructions, no code replies about the journal, and an answer that is never the model's text."""
+
+    prompt: str
+    ask_tool: str  # the tool that writes the checked answer: code runs it when the model did not
+    # the checked answers, once the tool gave one that is not a refusal; the steps are the run's, for the parts it missed
+    answer: Callable[[list["ToolStep"]], str | None]
+    # the question the tool is run with: from the user's words, every rewording in the model's reply, and this call's own
+    asks: Callable[[str, list[str], str], str]
+    instead_of_text: Callable[[str, list["ToolStep"]], str | None]  # the reply when the model writes text; None: run ask_tool
+
+
 @logged
 def crisis_result(question: str) -> AgentResult | None:
     """Level 1: a crisis gets only the fixed crisis message. Plain code: no model call, no tool, no search,
@@ -1040,8 +1054,11 @@ def run_agent(
     resume: PausedRun | None = None,
     notes_failed: bool = False,
     stream: StreamChatFn | None = None,
+    rules: OwnRules | None = None,
 ) -> AgentResult:
-    """history: earlier messages of this conversation (memory), placed between the rules
+    """rules: see OwnRules. None: the journal's.
+
+    history: earlier messages of this conversation (memory), placed between the rules
     and the new question. Only questions, final answers and the memory message: never tool chatter.
     History may not hold a system message: earlier text is never promoted to the trusted rules.
 
@@ -1054,7 +1071,9 @@ def run_agent(
     crisis = crisis_result(question)  # also a reply to a clarifying question
     if crisis is not None:
         return crisis
-    replied = code_reply(question) if resume is None else None  # a reply to askUser is often a statement
+    replied = code_reply(question) if resume is None and rules is None else None  # a reply to askUser is often a statement
+    if rules is not None and refused_as_advice(question):
+        replied = AgentResult(answer=ADVICE, stop_reason="answered", model_calls=0)
     if replied is not None:
         return replied
     tools = registry.schemas()
@@ -1072,7 +1091,8 @@ def run_agent(
         older = resume.older
         replies = f"{resume.replies}\n{question}"
     else:
-        messages = [{"role": "system", "content": system_prompt()}, *[dict(m) for m in history],
+        prompt = system_prompt() if rules is None else f"{rules.prompt} Today is {(_today.get() or date.today()).isoformat()}."
+        messages = [{"role": "system", "content": prompt}, *[dict(m) for m in history],
                     {"role": "user", "content": question}]
         said, asked, replies = question, 0, ""
         older = len(history)
@@ -1207,6 +1227,13 @@ def run_agent(
         content, status = run_tool("askNotes", arguments)
         add_step(ToolStep("askNotes", arguments, content, status, round(clock() - tool_started, 3)))
 
+    def run_by_code(name: str, arguments: dict[str, Any]) -> None:
+        tool_started = clock()
+        result.messages[-1] = {"role": "assistant", "content": "",
+                               "tool_calls": [{"function": {"name": name, "arguments": arguments}}]}
+        content, status = run_tool(name, arguments)
+        add_step(ToolStep(name, arguments, content, status, round(clock() - tool_started, 3)))
+
     advised = False  # an answer or a question of this run already gave medical advice
 
     def stop_advice() -> bool:
@@ -1223,7 +1250,7 @@ def run_agent(
     # a question about the notes, answered before any tool was even tried in this run
     # "My knee", in reply to "Which one?": answered without a search, the model can only guess
     named_it = resume is not None and resume.by_code and resume.messages[-1].get("content") == WHICH_ONE and is_answer(question)
-    needs_tool = (not ASKS_TO_WRITE.search(said) and not CHANGES_NOTES.search(said)
+    needs_tool = (rules is None and not ASKS_TO_WRITE.search(said) and not CHANGES_NOTES.search(said)
                   and (named_it or (bool(ASKS_ABOUT_NOTES.search(said.translate(CURLY)))
                                     and bool(PERSONAL.search(said) or COUNTS_OR_RANKS.search(said))))
                   and not (resume and resume.ran.strip()) and not answered_by_a_fact(said, remembered))
@@ -1266,6 +1293,16 @@ def run_agent(
         reads_notes = reads_notes or (empty and not result.steps and bool(ABOUT_MY_RECORDS.search(said))
                                       and not ABOUT_THIS_CHAT.search(said) and not ASKS_TO_WRITE.search(said)
                                       and "askNotes" in registry.names())
+        if rules is not None and not calls:
+            emit(call_event)
+            instead = rules.instead_of_text(said, result.steps)
+            if instead is None:
+                run_by_code(rules.ask_tool, {"question": rules.asks(said, [], "")})
+                instead = rules.instead_of_text(said, result.steps)
+            if rules.answer(result.steps) is not None:
+                emit({"type": "check", "round": 1, "problems": []})  # ask() checked every quote
+            result.answer, result.stop_reason = (instead, "answered") if instead is not None else (GAVE_UP, "max_steps")
+            return result
         if empty:
             call_event["empty"] = "ran_notes" if reads_notes else "stopped" if nudged else "asked_again"
         emit(call_event)
@@ -1373,6 +1410,8 @@ def run_agent(
             result.messages.append({"role": "user", "content": REPAIR.format(problems="\n".join(problems))})
             continue
 
+        rewordings = [str(c.function.arguments.get("question") or "") for c in calls
+                      if rules is not None and c.function.name == rules.ask_tool]
         for number, call in enumerate(calls, start=1):
             name, arguments = call.function.name, dict(call.function.arguments)
             tool_started = clock()
@@ -1382,6 +1421,8 @@ def run_agent(
             if name == "askNotes" and drops_a_body_part(said, str(arguments.get("question") or "")):
                 # "This knee pain is killing me" was asked as "How bad was it?" and answered about a heel
                 arguments = {**arguments, "question": for_ask_notes(said, str(arguments.get("question") or ""))}
+            if rules is not None and name == rules.ask_tool:
+                arguments = {**arguments, "question": rules.asks(said, rewordings, str(arguments.get("question") or ""))}
             if (name == "askDatabase" and not ABOUT_TYPED_NOTES.search(said.translate(CURLY)) and not REFERS_BACK.search(said)
                     and not COUNTS_ENTRIES.search(said) and "askNotes" in registry.names() and saved_pdfs(registry)):
                 name, arguments, swapped = "askNotes", {"question": for_ask_notes(said)}, True
@@ -1427,6 +1468,8 @@ def run_agent(
                 if asked >= MAX_CLARIFICATIONS:
                     add_step(ToolStep(name, arguments, NO_MORE_QUESTIONS.format(n=asked), "error", 0.0))
                     continue
+                if rules is not None and passed_on_links(clarifying, said):  # a PDF can plant a link for the question to carry
+                    clarifying = WHICH_ONE
                 if gives_advice(clarifying, ran_so_far(), warned):
                     add_step(ToolStep(name, arguments, NO_ADVICE, "error", 0.0))
                     if stop_advice():
@@ -1489,6 +1532,15 @@ def run_agent(
             content, status = run_tool(name, arguments)
             add_step(ToolStep(name, arguments, content, status, round(clock() - tool_started, 3)))
 
+        # after the last call, so a two-part question gets both parts; calls over the limit get another round
+        if (rules is not None and len(calls) <= MAX_CALLS_PER_REPLY
+                and (checked_answer := rules.answer(result.steps)) is not None):
+            emit({"type": "check", "round": 1, "problems": []})  # ask() checked every quote
+            result.answer, result.stop_reason = checked_answer, "answered"
+            return result
+
+    if rules is not None and (instead := rules.instead_of_text(said, result.steps)) is not None:
+        result.answer, result.stop_reason = instead, "answered"
     return result  # max_steps reached: answer stays GAVE_UP
 
 

@@ -88,8 +88,10 @@ No session is needed, so a server, a deploy and an uptime check can ask. The Hos
 | `DELETE /api/clinic/patients/:patient/documents/:id` | `204` |
 
 - **Every route with a patient** is for a clinician assigned to that patient. Anyone else, and an unknown patient, get the same `404` `{"error": "Patient not found.", "code": "no_patient"}`.
-- **The body, limits and other refusals** are those of the document routes. The upload limit counts the staff member, and the library limits count the patient's PDFs.
+- **The body, limits and other refusals** are those of the document routes. The upload limit counts the staff member, and the library limits count all patients' PDFs together.
 - **The audit log** gets the staff member and the patient: `pdf_uploaded` when the file arrives, and each correction, opening and deletion. The worker's `pdf_saved` row names the patient only.
+
+- **`POST /api/clinic/patients/:patient/agent/stream`** (Python: the same path without `/api`) asks about one patient's PDFs. The body, events, question limit and emergency messages are those of `POST /api/agent/stream`, without confirm cards. The limit and the query log count the staff member, and each question adds `patient_asked` to the audit log. A crisis message is answered also without access.
 
 ### `POST /api/agent/stream`
 

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { streamQuestion } from "../agent/routes.js";
 import { CLINIC_MAX_UPLOAD_BYTES } from "../config.js";
 import { addDocumentRoutes } from "../documents/routes.js";
 import { sendFailure } from "../python-errors.js";
@@ -21,6 +22,11 @@ export function clinicRoutes(python: ClinicClient): Router {
       sendFailure(res, error, "The clinic service is not available.");
     }
   });
+
+  router.post(
+    "/api/clinic/patients/:patient/agent/stream",
+    streamQuestion((req, ...sent) => python.ask(String(req.params.patient), ...sent)),
+  );
 
   addDocumentRoutes(
     router,

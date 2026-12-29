@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import AgentPage from "./agent/AgentPage";
+import AskPage from "./agent/AskPage";
 import PatientsPage from "./clinic/PatientsPage";
 import type { Note } from "./ask-notes/api";
 import JournalPage from "./journal/JournalPage";
@@ -175,7 +175,8 @@ function App({
           </div>
         )}
         <div className="page" hidden={page !== "agent"}>
-          <AgentPage
+          <AskPage
+            clinician={isClinician}
             visible={page === "agent"}
             askFor={askFor}
             onSearch={(text) => {
