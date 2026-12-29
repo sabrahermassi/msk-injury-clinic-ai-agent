@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 
 from app.ask_notes import worker
+from app.ask_notes.setup_db import setup_db
 from app.clinic import load_fake, manage
 from tests.ask_notes.test_ingest_document import MODEL, Models, models, pdf  # noqa: F401
-from tests.clinic.test_access import schema  # noqa: F401
 
 needs_database = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
 PATIENTS = [("Loaded Made Up", "one"), ("Loaded Made Up", "two")]  # two people with one name
@@ -26,7 +26,8 @@ def test_it_stops_before_adding_anyone_when_a_pdf_folder_is_empty(tmp_path: Path
 
 
 @needs_database
-def test_a_second_run_adds_nothing(tmp_path: Path, schema: None, models: Models) -> None:  # noqa: F811
+def test_a_second_run_adds_nothing(tmp_path: Path, models: Models) -> None:  # noqa: F811
+    setup_db()
     for number, sub in enumerate(("one", "two")):
         (tmp_path / sub).mkdir()
         (tmp_path / sub / "knee.pdf").write_bytes(pdf() + b"\n" * number)

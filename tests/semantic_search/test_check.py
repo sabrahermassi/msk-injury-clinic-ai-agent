@@ -4,6 +4,7 @@ import pytest
 
 from app.semantic_search.extraction.check import (
     check_body_part,
+    first_part,
     check_date,
     check_fields,
     check_severity,
@@ -150,3 +151,8 @@ def test_a_long_run_of_spaces_before_a_body_part() -> None:
                                                  ("l spine", "l spine"), ("L 4", "l 4")])
 def test_a_short_side_is_written_out(saved: str, expected: str) -> None:
     assert check_body_part("It hurts, pain 3: hip, wrist, lower back, l spine, L 4.", saved, True) == expected
+
+
+def test_a_wide_gap_does_not_turn_a_bones_neck_into_yours() -> None:
+    gap = " " * 80
+    assert first_part(f"femoral{gap}head{gap}and{gap}neck fracture") is None

@@ -61,7 +61,7 @@ class FieldsFailed(Exception):
     """The model's answer was not valid twice. The upload is refused with `fields_failed` (the spec's "Refusals")."""
 
 
-DAY_FIRST = re.compile(r"(\d{2})-(\d{2})-(\d{4})")
+DAY_FIRST = re.compile(r"\b(\d{2})-(\d{2})-(\d{4})\b")
 
 
 class DocumentFields(BaseModel):
@@ -282,7 +282,7 @@ def names_a_person(line: str) -> bool:
 
 
 def dates_in(text: str) -> set[date]:
-    """Every date the text writes in a form we read: "12 March 2024", "March 12, 2024", "2024-09-18", "3/4/22".
+    """Every date the text writes in a form we read: "12 March 2024", "March 12, 2024", "2024-09-18", "20-06-2022", "3/4/22".
     A slash date can be read two ways (March 4 or April 3), so both count."""
     found: set[date] = set()
 
@@ -299,6 +299,8 @@ def dates_in(text: str) -> set[date]:
         add(int(m[3]), month_number(m[1]), int(m[2]))
     for m in re.finditer(r"\b(\d{4})-(\d{2})-(\d{2})\b", text):
         add(int(m[1]), int(m[2]), int(m[3]))
+    for m in DAY_FIRST.finditer(text):
+        add(int(m[3]), int(m[2]), int(m[1]))
     for m in re.finditer(r"\b(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})\b", text):
         add(year_number(m[3]), int(m[1]), int(m[2]))
         add(year_number(m[3]), int(m[2]), int(m[1]))

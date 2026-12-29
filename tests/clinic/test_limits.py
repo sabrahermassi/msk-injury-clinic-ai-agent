@@ -7,12 +7,13 @@ from collections.abc import Iterator
 import pytest
 
 from app.ask_notes import jobs
+from app.ask_notes.setup_db import setup_db
 from app.ask_notes.pdf_check import CLINIC, CLINIC_MESSAGES, JOURNAL, REFUSALS, PdfRefused, check_bytes, check_pdf_isolated, limits_of
 from app.core import rate_limits
 from app.core.audit import PATIENT_PREFIX
 from tests.ask_notes.test_ingest_document import pdf
 from tests.ask_notes.test_pdf_check import dense_report
-from tests.clinic.test_access import account, patients, schema  # noqa: F401
+from tests.clinic.test_access import account, patients  # noqa: F401
 
 needs_database = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
 
@@ -52,8 +53,14 @@ def test_500_full_pages_fit_under_the_clinics_time_and_memory() -> None:
     assert len(check_pdf_isolated(dense_report(500), limits=CLINIC).pages) == 500
 
 
+# Asked for by the database tests only: test_access's `schema` runs for every test of a module that imports it.
+@pytest.fixture(scope="module")
+def database() -> None:
+    setup_db()
+
+
 @pytest.fixture
-def empty_queue(patients: tuple[str, str]) -> Iterator[tuple[str, str]]:  # noqa: F811
+def empty_queue(database: None, patients: tuple[str, str]) -> Iterator[tuple[str, str]]:  # noqa: F811
     from app.core.db import connect
 
     yield patients
