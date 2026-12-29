@@ -49,6 +49,11 @@ clinic route calls it before anything else. A patient who does not exist and a p
 the same `404`. The model never sees or picks the owner: the tools are made for one patient, as they are made for
 one user today.
 
+**The clinic's web routes** list my patients, and upload, list, edit, delete and open one patient's PDFs, with the
+upload status. They come with the access check
+([#339](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/339)); the chat comes with the agent
+([#342](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/342)).
+
 ### What this does not give for free
 
 Today one id is both the owner and the person acting, so these change:
@@ -60,7 +65,9 @@ Today one id is both the owner and the person acting, so these change:
 | Upload, edit, delete and open write `user_id` to the audit log | The log loses who did it | Record the staff member and the patient |
 | Deleting a PDF forgets the caller's chats | Other staff keep the deleted text in chat | Forget every chat about that patient |
 | Delete my account removes the account's audit rows | The record of who asked about whom goes too | An account with a role can't delete itself |
-| Delete my account needs a password and a `users` row | It can't remove a patient | An owner command, which locks the patient's row and adds the id to `deleted_users`, so a running job saves nothing |
+| Delete my account needs a password and a `users` row | It can't remove a patient | An owner command, which locks the patient's row and adds the id to `deleted_users`, so a running job saves nothing. It removes the patient's files too |
+| The clean-up of renamed files knows only accounts | A failed removal leaves a patient's files renamed | It checks patients too |
+| The worker's `pdf_saved` row writes `user_id` | The patient's id lands where the staff member belongs | Leave `user_id` empty and fill `patient_id` |
 
 ## The parts
 

@@ -350,6 +350,9 @@ ALTER TABLE audit_log ADD COLUMN patient_id TEXT;    -- whose data the action to
   the `patients` row (`FOR KEY SHARE`). Removal first locks that row (`FOR UPDATE`), then adds the id and deletes, all in
   one transaction. A save under way finishes first and is deleted with the rest; a later one is refused.
 - A test must run a removal and a worker's save at the same time, and find no document or chunk afterwards.
+- **Removal removes the files too.** The clean-up of renamed files (`settle`) looks in `patients` as well as `users`, so a
+  removal that fails puts a patient's files back.
+- `patient_access` has a `user_id`, so it gets the `refuse_deleted_user` trigger like the other such tables.
 - `patients` and `patient_access` are added to `WRITER_TABLES`.
 - A test must show that no clinic route reaches documents without the access check.
 
