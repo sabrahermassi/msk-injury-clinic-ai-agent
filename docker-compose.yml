@@ -1,4 +1,4 @@
-# Local development only: Postgres 17 with the pgvector extension built in.
+# Postgres 17 with the pgvector extension built in, and Phoenix, which shows the app's traces.
 services:
   db:
     image: pgvector/pgvector:pg17
@@ -16,5 +16,28 @@ services:
       timeout: 3s
       retries: 10
 
+  phoenix:
+    image: arizephoenix/phoenix:version-23.3.0
+    environment:
+      PHOENIX_WORKING_DIR: /phoenix-data
+      PHOENIX_DEFAULT_RETENTION_POLICY_DAYS: "30"
+      # nothing leaves this computer: no usage tracking, no downloads, and no built-in chat over the traces
+      PHOENIX_TELEMETRY_ENABLED: "false"
+      PHOENIX_ALLOW_EXTERNAL_RESOURCES: "false"
+      PHOENIX_DISABLE_AGENT_ASSISTANT: "true"
+      # the login: off on your own computer; a server sets both (README)
+      PHOENIX_ENABLE_AUTH: ${PHOENIX_ENABLE_AUTH:-false}
+      PHOENIX_SECRET:
+    ports:
+      - "127.0.0.1:6007:6006" # this computer only; 6006 stays for the test-run Phoenix, which holds text
+    volumes:
+      - phoenixdata:/phoenix-data
+    healthcheck:
+      test: ["CMD", "/usr/bin/python3.13", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:6006/healthz')"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
 volumes:
   pgdata:
+  phoenixdata:
