@@ -243,7 +243,7 @@ The Phoenix on port 6006 is another one: it shows [test runs](docs/agent/README.
 On a server, Phoenix listens on that server only, with its login on:
 
 1. In the `.env` next to `docker-compose.yml`, set `PHOENIX_ENABLE_AUTH=true` and `PHOENIX_SECRET=` to a long random string (`openssl rand -hex 32`), then start it.
-2. From your computer: `ssh -N -L 6008:127.0.0.1:6007 <you>@<server>`, and open http://127.0.0.1:6008 (6007 on your computer is your own Phoenix).
+2. From your computer: `ssh -N -o ExitOnForwardFailure=yes -L 6008:127.0.0.1:6007 <you>@<server>`, and open http://127.0.0.1:6008 (6007 on your computer is your own Phoenix).
 3. Log in as `admin@localhost` with the password `admin`, and choose a new one.
 4. Set the clean-up schedule there too. In Settings, make a system API key, put it in `.env` as `PHOENIX_API_KEY`, and restart the AI service and the PDF worker.
 
