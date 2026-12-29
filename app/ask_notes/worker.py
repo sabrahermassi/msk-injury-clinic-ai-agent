@@ -80,7 +80,7 @@ def clean_query_log() -> None:
     try:
         with connect(with_vectors=False) as conn:
             removed = conn.execute(
-                "DELETE FROM query_log WHERE run_id IS NULL AND created_at < now() - make_interval(days => %s)", (LOG_DAYS,)
+                "DELETE FROM query_log WHERE run_id IS NULL AND feature <> 'eval' AND created_at < now() - make_interval(days => %s)", (LOG_DAYS,)
             ).rowcount
     except psycopg.Error as error:
         logger.warning("old query log rows not deleted: %s", type(error).__name__)

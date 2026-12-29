@@ -2353,3 +2353,16 @@ def test_dropping_the_chat_for_a_count_drops_it_from_the_count_too(monkeypatch: 
     model = FakeModel(*[text("You have 4 knee notes.")] * 4)
     run_agent("How many knee notes do I have?", search_registry([]), chat=model, history=history)
     assert kept[0] == len(history) and kept[1] == 0
+
+
+def test_a_tools_too_long_prompt_ends_the_run_instead_of_going_to_the_model() -> None:
+    class NoArgs(BaseModel):
+        pass
+
+    def too_long(args: NoArgs) -> str:
+        raise llm.PromptTooLongError(llm.TOO_LONG)
+
+    registry = ToolRegistry("test-user")
+    registry.register(Tool(name="lookup", description="Looks up.", args_model=NoArgs, run=too_long))
+    with pytest.raises(llm.PromptTooLongError):
+        run_agent("go", registry=registry, chat=FakeModel(tool_call("lookup")))

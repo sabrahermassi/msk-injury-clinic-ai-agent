@@ -657,14 +657,15 @@ def answer_from_chunks(
     stream: the answer's text goes to the page as it is written, not checked yet. If the check fails the text
     is cleared (stream.reset) before the second try, or before the refusal.
     """
-    messages = build_messages(question, chunks)
-    while len(chunks) > 1 and llm.prompt_chars(messages) > llm.MAX_PROMPT_CHARS:
-        chunks = chunks[:-1]  # the lowest-ranked passage; the others keep their numbers
-        messages = build_messages(question, chunks)
-        tracing.note(**{"prompt.shortened": True})
+    retry: list[dict[str, str]] = []
     may_hand_over = hand_over and bool(ASKS_FOR_SUM.search(question))  # once: the same lines give the same values
     for attempt in (1, 2):
         refusal = REFUSAL
+        messages = build_messages(question, chunks) + retry
+        while len(chunks) > 1 and llm.prompt_chars(messages) > llm.MAX_PROMPT_CHARS:
+            chunks = chunks[:-1]  # the lowest-ranked passage; the others keep their numbers
+            messages = build_messages(question, chunks) + retry
+            tracing.note(**{"prompt.shortened": True})
         with query_log.timed("generation_ms"):
             raw, sent = generate(messages, stream, model)
         try:
@@ -715,7 +716,7 @@ def answer_from_chunks(
         if sent and stream is not None:
             stream.reset()  # the text that was shown is not the answer
         logger.warning("answer attempt %s rejected", attempt)  # never log the question or note text
-        messages = messages + [
+        retry = [
             {"role": "assistant", "content": raw},
             {"role": "user", "content": f"{problem} Fix it, with every quote copied exactly from its passage. Return JSON only."},
         ]

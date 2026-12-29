@@ -58,3 +58,14 @@ def test_the_rules_and_the_question_are_never_cut_and_the_model_is_not_called(mo
                  lambda: llm.chat_with_tools_stream(result, None, print)):
         with pytest.raises(llm.PromptTooLongError, match="Ask a narrower question"):
             call()
+
+
+def test_a_note_of_several_lines_is_dropped_whole(monkeypatch: pytest.MonkeyPatch) -> None:
+    found = notes(3)
+    found["content"] = found["content"].replace("2. note 2, ", "2. note 2, Pain stopped.\nCorrection: it did not. ")
+    result = fit(monkeypatch, llm.prompt_chars([RULES, QUESTION, found]) - 1, [RULES, QUESTION, found], 0)
+    cut = result[-1]["content"]
+    assert "3. note 3," not in cut and "Correction" in cut
+    result = fit(monkeypatch, llm.prompt_chars(result) - 1, [RULES, QUESTION, found], 0)
+    cut = result[-1]["content"]
+    assert "1. note 1," in cut and "Pain stopped" not in cut and "Correction" not in cut and "(2 more left out" in cut

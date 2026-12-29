@@ -54,8 +54,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     guard.warm_up()
     llm.warm_up()
     embed.warm_up()
-    yield
-    tracing.shutdown()
+    try:
+        yield
+    finally:
+        tracing.shutdown()
 
 
 # One Python service for every project: each project adds its own router here.

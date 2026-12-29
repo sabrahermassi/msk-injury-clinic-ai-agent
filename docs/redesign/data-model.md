@@ -85,7 +85,7 @@ Written by the agent's questions, the doctor summary highlights and the eval run
 | `fingerprint` | `TEXT` | HMAC-SHA256 of the user id and the question (trimmed, lower case, one space between words), keyed by `FINGERPRINT_KEY`, to count repeats. Set for the agent's questions only. Null with no key. |
 | `run_id`, `case_id`, `search_mode`, `k`, `hit`, `recall`, `reciprocal_rank`, `faithful`, `answer_relevant` | various | Eval rows only. Null for real questions. |
 
-- **Kept 30 days:** once a day the PDF worker deletes older rows of every user. Eval rows (with a `run_id`) stay. So no rows are deleted while the worker is not running.
+- **Kept 30 days:** once a day the PDF worker deletes older rows of every user. Eval rows (feature `eval`, or with a `run_id`) stay. So no rows are deleted while the worker is not running.
 - **Indexes:** `(feature, created_at)` for per-feature summaries, and `(run_id)` where `run_id` is not null, for one eval run.
 
 ### `memory_facts`: long-term facts the user asked the agent to remember

@@ -13,24 +13,28 @@ FOUND_NOTE = re.compile(r"^\d+\. note \d+")  # searchNotes: best first
 LEFT_OUT = "({} more left out to fit)"
 
 
-def first_row(lines: list[str]) -> int:
+def row_starts(lines: list[str]) -> list[int]:
+    """Where each database row begins: a row is one line."""
     counted = next((i for i, line in enumerate(lines) if ROW_COUNT.match(line)), None)
-    return len(lines) if counted is None else counted + 2
+    return [] if counted is None else list(range(counted + 2, len(lines)))
 
 
-def first_note(lines: list[str]) -> int:
-    return next((i for i, line in enumerate(lines) if FOUND_NOTE.match(line)), len(lines))
+def note_starts(lines: list[str]) -> list[int]:
+    """Where each found note begins: its text can run over several lines."""
+    return [i for i, line in enumerate(lines) if FOUND_NOTE.match(line)]
 
 
-def cut_lines(content: str, starts: Callable[[list[str]], int], over: int) -> str:
-    """Drop lines from the end of the list in this tool result until `over` characters are gone or none is left."""
+def cut_records(content: str, starts: Callable[[list[str]], list[int]], over: int) -> str:
+    """Drop whole records from the end of this tool result until `over` characters are gone or none is left."""
     body, marker, tail = content.rpartition(END_OF_DATA)
     if not marker:
         body, tail = content, ""
     lines = body.split("\n")
-    start, dropped, saved = starts(lines), 0, 0
-    while len(lines) > start and saved <= over + len(LEFT_OUT):
-        saved += len(lines.pop()) + 1
+    begins, dropped, saved = starts(lines), 0, 0
+    while begins and saved <= over + len(LEFT_OUT):
+        start = begins.pop()
+        saved += sum(len(line) + 1 for line in lines[start:])
+        del lines[start:]
         dropped += 1
     if not dropped:
         return content
@@ -46,17 +50,17 @@ def shorten(
     def over() -> int:
         return llm.prompt_chars(kept, tools) - llm.MAX_PROMPT_CHARS
 
-    def cut_results(tool: str, starts: Callable[[list[str]], int]) -> None:
+    def cut_results(tool: str, starts: Callable[[list[str]], list[int]]) -> None:
         for message in kept:  # oldest first
             if over() > 0 and message.get("role") == "tool" and message.get("tool_name") == tool:
-                message["content"] = cut_lines(str(message["content"]), starts, over())
+                message["content"] = cut_records(str(message["content"]), starts, over())
 
     if over() <= 0:
         return kept
     tracing.note(**{"prompt.shortened": True})
-    cut_results("askDatabase", first_row)
+    cut_results("askDatabase", row_starts)
     while older and over() > 0:
         del kept[1]
         older -= 1
-    cut_results("searchNotes", first_note)
+    cut_results("searchNotes", note_starts)
     return kept
