@@ -80,14 +80,14 @@ No session is needed, so a server, a deploy and an uptime check can ask. The Hos
 
 | Route | Success |
 | --- | --- |
-| `GET /api/clinic/patients` | `200` `{patients: [{id, name}]}`: a clinician's assigned patients, every patient for an admin, none for anyone else |
+| `GET /api/clinic/patients` | `200` `{patients: [{id, name, born}]}` (`born`: `YYYY-MM-DD`, or null): a clinician's assigned patients, every patient for an admin, none for anyone else |
 | `POST /api/clinic/patients/:patient/documents` | as `POST /api/documents`, with the clinic's limits: 50 MB, 500 pages, 1,000 a day per staff member, 5,000 PDFs and 5 GB for all patients; the TS API waits 240 s |
 | `GET /api/clinic/patients/:patient/documents`, `.../documents/jobs` | as `GET /api/documents` and `/api/documents/jobs` |
 | `PUT /api/clinic/patients/:patient/documents/:id/fields` | as `PUT /api/documents/:id/fields` |
 | `GET /api/clinic/patients/:patient/documents/:id/file` | the PDF |
 | `DELETE /api/clinic/patients/:patient/documents/:id` | `204` |
 
-- **Every route with a patient** is for a clinician assigned to that patient. Anyone else, and an unknown patient, get the same `404` `{"error": "Patient not found."}`.
+- **Every route with a patient** is for a clinician assigned to that patient. Anyone else, and an unknown patient, get the same `404` `{"error": "Patient not found.", "code": "no_patient"}`.
 - **The body, limits and other refusals** are those of the document routes. The upload limit counts the staff member, and the library limits count the patient's PDFs.
 - **The audit log** gets the staff member and the patient: `pdf_uploaded` when the file arrives, and each correction, opening and deletion. The worker's `pdf_saved` row names the patient only.
 
@@ -473,7 +473,7 @@ One list for the whole app. The page shows the `error` text as it is.
 | `422` | Python | The body fails the Pydantic model. The TS API checks the same rules first. The page never sees a `422`: the TS API turns it into `502` (on the agent stream, into an `error` event). The one exception is a PDF upload: its `empty` refusal is `422` with a `code`, passed through. | A bug in the schemas. The contract test (`api/tests/python-contract.test.ts`) compares the main schema properties, not every validator, so drift can go unseen. |
 | `502` | TS API | Python can't be reached, failed, or answered something the schema does not allow. | Start the AI service, then try again. |
 | `504` | TS API | Python did not answer within the call's time limit: `{"error": "The AI service took too long to answer. Try again. If it happens again, restart the AI service."}`. Saving a note, Confirm and the highlights have their own text, above. | Try again. If it happens again, restart the AI service. |
-| `504` | TS API | A PDF upload took longer than 30 seconds. Python may still queue it. `{"error": "Uploading this PDF took too long. It may still be read: check your documents, then try again."}` | Check the document list. Uploading the same file again gives the same job, or says "already saved". |
+| `504` | TS API | A PDF upload took longer than 30 seconds. Python may still queue it. `{"error": "Uploading this PDF took too long. It may still be read: check the saved documents, then try again."}` | Check the document list. Uploading the same file again gives the same job, or says "already saved". |
 | `503` | TS API, Python | The database can't be reached (`The journal is unavailable. Is the database running? Try again.`), Ollama is down or too slow, a model is not installed (`The embedding model is not installed. Run: ollama pull nomic-embed-text`, with the real name), a confirmed write failed (nothing saved), or a PDF's file could not be removed (nothing deleted). The TS API passes Python's message on as `{"error": ...}`, on every route above that lists a `502`, and the page shows it. | Start the database or Ollama, or run the `ollama pull` command, whichever the message names, or press Confirm again. It can't save twice. |
 | `500` | Python | An unexpected bug. The TS API turns it into `502`, except `save_failed` on a PDF upload, which keeps its `500` and its `code`. | Report it, with the `X-Request-ID` if there is one. |
 | `error` event | Agent stream | The run failed after the stream started. | Ask again. |

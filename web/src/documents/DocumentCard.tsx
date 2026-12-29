@@ -8,10 +8,12 @@ import { FixRefused, messageFor } from "../server-message";
 // A wrong field otherwise ends up silently in Search's filters, like a note's fields.
 export default function DocumentCard({
   document,
+  base,
   onChanged,
   onDeleted,
 }: {
   document: SavedDocument;
+  base: string;
   onChanged: (fixed: SavedDocument) => void;
   onDeleted: () => void;
 }) {
@@ -29,7 +31,7 @@ export default function DocumentCard({
     event.preventDefault();
     setSaving(true);
     setError("");
-    fixDocumentFields(document.id, fromForm(form))
+    fixDocumentFields(document.id, fromForm(form), base)
       .then((fixed) => {
         onChanged(fixed);
         setForm(toForm(fixed));
@@ -47,7 +49,7 @@ export default function DocumentCard({
 
   return (
     <li className="doc-card">
-      <DeleteButton url={`/api/documents/${document.id}`} what="PDF" onDeleted={onDeleted}>
+      <DeleteButton url={`${base}/${document.id}`} what="PDF" onDeleted={onDeleted}>
         {(remove, question) => (
           <>
             <div className="doc-head">
@@ -64,7 +66,7 @@ export default function DocumentCard({
                 </p>
               </div>
               <div className="doc-actions">
-                <a className="button-link" href={documentFileUrl(document.id)} target="_blank" rel="noopener noreferrer">
+                <a className="button-link" href={documentFileUrl(document.id, undefined, base)} target="_blank" rel="noopener noreferrer">
                   Open PDF
                 </a>
                 <button

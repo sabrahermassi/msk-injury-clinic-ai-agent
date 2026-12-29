@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Two kinds of account. The clinic side is planned, not built ([design](docs/clinic/README.md)).
+Two kinds of account. The clinic side is partly built: clinicians can manage a patient's PDFs; the chat is planned ([design](docs/clinic/README.md)).
 
 - **Clinic staff (the main product).** A doctor or physiotherapist picks one of their patients, loads that patient's medical PDFs and asks about them. Nurses and other staff see no clinical documents. An admin assigns patients and reads no documents.
 - **Journal accounts (built).** A person tracking their own muscle and sports injuries with short notes and PDFs.
@@ -25,7 +25,7 @@ Answers carry citations checked word for word against the saved documents, the a
 
 ## Operating Context
 
-- Planned clinic tabs: pick a patient, upload PDFs, chat, treatment timeline. The patient in view is always shown.
+- Built: Patient files (pick a patient, upload and manage their PDFs). Planned: chat, treatment timeline. The patient in view is always shown.
 - Journal pages, removed after the clinic tabs work: Your progress, New entry, Search your journal, Ask your journal, Doctor summary.
 - New entry saves a note or a medical PDF; the fields read from it can be corrected.
 - The doctor summary is printed or saved as PDF for a visit.

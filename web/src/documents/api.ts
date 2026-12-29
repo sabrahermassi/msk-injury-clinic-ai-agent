@@ -1,7 +1,9 @@
-// Project 4.2, Medical PDFs: the shapes the TS API sends back, and the calls the Upload page makes.
+// Medical PDFs: the shapes the TS API sends back, and the calls for them. `base` is whose PDFs: yours, or one patient's.
 
 import { callApi } from "../call-api";
 import { failure, fixFailure } from "../server-message";
+
+export const MY_DOCUMENTS = "/api/documents";
 
 export type DocType = "report" | "letter" | "lab_result";
 
@@ -60,12 +62,12 @@ async function uploadFailure(response: Response): Promise<UploadFailed> {
 }
 
 // One PDF. A new file is queued to be read; a file saved before comes back at once.
-export async function uploadDocument(file: File): Promise<UploadResult | Queued> {
+export async function uploadDocument(file: File, base: string): Promise<UploadResult | Queued> {
   const form = new FormData();
   form.append("file", file);
   let response: Response;
   try {
-    response = await callApi("/api/documents", { method: "POST", body: form });
+    response = await callApi(base, { method: "POST", body: form });
   } catch {
     throw new UploadFailed(UPLOAD_FALLBACK, true);
   }
@@ -73,25 +75,25 @@ export async function uploadDocument(file: File): Promise<UploadResult | Queued>
   try {
     return await response.json();
   } catch {
-    throw new UploadFailed("The answer could not be read. The file may have been saved: check your documents.", true);
+    throw new UploadFailed("The answer could not be read. The file may have been saved: check the saved documents.", true);
   }
 }
 
-export async function fetchJobs(): Promise<Job[]> {
-  const response = await callApi("/api/documents/jobs");
+export async function fetchJobs(base: string): Promise<Job[]> {
+  const response = await callApi(`${base}/jobs`);
   if (!response.ok) throw await failure(response, "Could not check on your uploads");
   return (await response.json()).jobs;
 }
 
-export async function fetchDocuments(): Promise<SavedDocument[]> {
-  const response = await callApi("/api/documents");
+export async function fetchDocuments(base = MY_DOCUMENTS): Promise<SavedDocument[]> {
+  const response = await callApi(base);
   if (!response.ok) throw await failure(response, "Could not load the documents");
   return (await response.json()).documents;
 }
 
 // All 8 fields are sent; null means unknown.
-export async function fixDocumentFields(id: number, fields: DocumentFields): Promise<SavedDocument> {
-  const response = await callApi(`/api/documents/${id}/fields`, {
+export async function fixDocumentFields(id: number, fields: DocumentFields, base: string): Promise<SavedDocument> {
+  const response = await callApi(`${base}/${id}/fields`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(fields),
@@ -101,8 +103,8 @@ export async function fixDocumentFields(id: number, fields: DocumentFields): Pro
 }
 
 // The saved PDF, for the browser's own viewer. `#page=N` opens it at that page.
-export function documentFileUrl(id: number, page?: number): string {
-  return `/api/documents/${id}/file${page ? `#page=${page}` : ""}`;
+export function documentFileUrl(id: number, page?: number, base = MY_DOCUMENTS): string {
+  return `${base}/${id}/file${page ? `#page=${page}` : ""}`;
 }
 
 // "2026-04-02" → "Apr 2, 2026" in the browser's language. Read as a local date, so it never shifts a day.

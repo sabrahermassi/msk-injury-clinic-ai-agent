@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import AgentPage from "./agent/AgentPage";
+import PatientsPage from "./clinic/PatientsPage";
 import type { Note } from "./ask-notes/api";
 import JournalPage from "./journal/JournalPage";
 import NewEntryPage, { type EntryKind } from "./journal/NewEntryPage";
@@ -11,16 +12,30 @@ import SettingsPage from "./auth/SettingsPage";
 import Brand from "./Brand";
 import Icon from "./Icon";
 
-type Page = "today" | "agent" | "new" | "journal" | "summary" | "settings" | "delete";
+type Page = "today" | "agent" | "new" | "journal" | "summary" | "patients" | "settings" | "delete";
 
-const PAGES: { id: Page; label: string; tag?: string; icon: React.ReactNode }[] = [
+type NavItem = { id: Page; label: string; tag?: string; icon: React.ReactNode };
+
+const CLINIC_PAGES: NavItem[] = [{ id: "patients", label: "Patient files", icon: <FolderIcon /> }];
+
+const PAGES: NavItem[] = [
   { id: "today", label: "Your progress", icon: <GridIcon /> },
   { id: "journal", label: "Search your journal", icon: <SearchIcon /> },
   { id: "agent", label: "Ask your journal", tag: "AI agent", icon: <ChatIcon /> },
   { id: "summary", label: "Doctor summary", icon: <ClipboardIcon /> },
 ];
 
-function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: () => void; onDeleted: () => void }) {
+function App({
+  email,
+  isClinician,
+  onLogOut,
+  onDeleted,
+}: {
+  email: string | null;
+  isClinician: boolean;
+  onLogOut: () => void;
+  onDeleted: () => void;
+}) {
   const [page, setPage] = useState<Page>("today");
   const [menuOpen, setMenuOpen] = useState(false); // phone only: the sidebar slides in
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -39,6 +54,8 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
   const [journalVisit, setJournalVisit] = useState(0); // goes up each time Search is opened: it reloads
   const [summaryVisit, setSummaryVisit] = useState(0); // and for the Doctor summary
   const [newVisit, setNewVisit] = useState(0); // and for New entry
+
+  const [patientsVisit, setPatientsVisit] = useState(0); // and for Patient files
 
   // Notes deleted on New entry or in Search. Kept here because Search keeps its results while it is hidden.
   const [deletedNotes, setDeletedNotes] = useState<ReadonlySet<number>>(new Set());
@@ -76,6 +93,7 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
     if (to === "journal" && page !== "journal") setJournalVisit((n) => n + 1);
     if (to === "summary" && page !== "summary") setSummaryVisit((n) => n + 1);
     if (to === "new" && page !== "new") setNewVisit((n) => n + 1);
+    if (to === "patients" && page !== "patients") setPatientsVisit((n) => n + 1);
     setPage(to);
     setMenuOpen(false);
   }
@@ -109,7 +127,7 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
         </button>
 
         <nav aria-label="Pages">
-          {PAGES.map((item) => (
+          {(isClinician ? [...CLINIC_PAGES, ...PAGES] : PAGES).map((item) => (
             <button
               key={item.id}
               type="button"
@@ -171,6 +189,11 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
             <NewEntryPage visit={newVisit} kind={entryKind} onKind={setEntryKind} uploads={uploads} deleted={deletedNotes} onDeleted={noteDeleted} edits={edits} onEdited={noteEdited} />
           </div>
         )}
+        {patientsVisit > 0 && (
+          <div className="page" hidden={page !== "patients"}>
+            <PatientsPage visit={patientsVisit} />
+          </div>
+        )}
         <div className="page" hidden={page !== "journal"}>
           <JournalPage visit={journalVisit} searchFor={searchFor} deleted={deletedNotes} onDeleted={noteDeleted} edits={edits} corrected={corrected} onEdited={noteEdited} onAsk={(text) => {
             setAskFor({ text });
@@ -211,6 +234,10 @@ function SearchIcon() {
 
 function ClipboardIcon() {
   return <Icon><rect x="6" y="4" width="12" height="17" rx="2" /><path d="M9 4V3h6v1M9 11h6M9 15h6" /></Icon>;
+}
+
+function FolderIcon() {
+  return <Icon><path d="M3 6h6l2 2h10v11H3z" /></Icon>;
 }
 
 function GearIcon() {
