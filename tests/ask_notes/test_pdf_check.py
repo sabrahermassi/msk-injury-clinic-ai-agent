@@ -195,7 +195,7 @@ def test_a_normal_file_is_not_slowed_to_the_limit() -> None:
     assert time.monotonic() - started < CHECK_SECONDS / 2
 
 
-def dies_without_answering(connection: Any, data: bytes) -> None:
+def dies_without_answering(connection: Any, data: bytes, limits: Any) -> None:
     os._exit(1)  # like a child that ran out of memory: no answer, no error
 
 
@@ -214,7 +214,7 @@ def test_a_file_refused_for_its_bytes_alone_starts_no_child(monkeypatch: pytest.
     assert refused_isolated(b"%PDF-" + b"0" * MAX_BYTES).code == "too_large"
 
 
-def dies_half_way_through_answering(connection: Any, data: bytes) -> None:
+def dies_half_way_through_answering(connection: Any, data: bytes, limits: Any) -> None:
     os.write(connection.fileno(), struct.pack("!i", 1000) + b"abc")  # a message that says 1000 bytes, then 3, then death
     os._exit(1)
 

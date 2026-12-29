@@ -17,6 +17,7 @@ from pathlib import Path
 import pdfplumber
 
 from app.ask_notes.pdf_layout import Item, read_page
+from app.core.audit import PATIENT_PREFIX
 from app.core.step_log import logged
 
 logger = logging.getLogger(__name__)
@@ -42,6 +43,26 @@ MAX_CHILDREN = 2
 # Room to spare is meant. Linux only, because macOS does not enforce an address space limit.
 EXTRA_MEMORY_BYTES = 110 * 1024 * 1024
 
+
+
+@dataclass(frozen=True)
+class Limits:
+    max_bytes: int
+    max_pages: int
+    check_seconds: float
+    extra_memory: int
+
+
+JOURNAL = Limits(MAX_BYTES, MAX_PAGES, CHECK_SECONDS, EXTRA_MEMORY_BYTES)
+# Measured on Linux with 500 pages of full text: 34 s, 34 MB of extra memory, and 61 MB with 50 MB of images in the file.
+CLINIC = Limits(50 * 1024 * 1024, 500, 180.0, 220 * 1024 * 1024)
+
+
+def limits_of(owner_id: str) -> Limits:
+    """A patient's PDFs have the clinic's limits, an account's the journal's."""
+    return CLINIC if owner_id.startswith(PATIENT_PREFIX) else JOURNAL
+
+
 # code: (status, message). The same table as "Refusals" in the spec; the model and disk refusals are made by ingest_document.py.
 REFUSALS: dict[str, tuple[int, str]] = {
     "not_pdf": (415, "This file is not a PDF. Upload a PDF."),
@@ -58,12 +79,22 @@ REFUSALS: dict[str, tuple[int, str]] = {
 }
 
 
+# The refusals that name a limit, in the clinic's numbers.
+CLINIC_MESSAGES = {
+    "too_large": "This PDF is larger than 50 MB.",
+    "too_many_pages": "This PDF has more than 500 pages.",
+    "library_full": "The clinic's library is full (5,000 PDFs or 5 GB). Delete a PDF first.",
+}
+
+
 class PdfRefused(Exception):
     """The upload is refused. `status`, `code` and `message` go to the user; nothing else does."""
 
-    def __init__(self, code: str) -> None:
+    def __init__(self, code: str, limits: Limits = JOURNAL) -> None:
         self.code = code
         self.status, self.message = REFUSALS[code]
+        if limits == CLINIC:
+            self.message = CLINIC_MESSAGES.get(code, self.message)
         super().__init__(self.message)
 
 
@@ -81,23 +112,23 @@ def looks_like_scan(pages: list[str]) -> bool:
 
 
 @logged
-def check_bytes(data: bytes) -> None:
+def check_bytes(data: bytes, limits: Limits = JOURNAL) -> None:
     """The checks that need no parser: empty, type by content, size. Raises PdfRefused."""
     if not data:
         raise PdfRefused("empty")
     if not data.startswith(b"%PDF-"):  # by content, not by the file name or the type the browser sends
         raise PdfRefused("not_pdf")
-    if len(data) > MAX_BYTES:
-        raise PdfRefused("too_large")
+    if len(data) > limits.max_bytes:
+        raise PdfRefused("too_large", limits)
 
 
-def check_pdf(data: bytes) -> PdfText:
+def check_pdf(data: bytes, limits: Limits = JOURNAL) -> PdfText:
     """Check an uploaded file and read its text layer. Returns the text, or raises PdfRefused."""
-    check_bytes(data)
+    check_bytes(data, limits)
     try:
         with pdfplumber.open(io.BytesIO(data)) as pdf:
-            if len(pdf.pages) > MAX_PAGES:  # before reading any text
-                raise PdfRefused("too_many_pages")
+            if len(pdf.pages) > limits.max_pages:  # before reading any text
+                raise PdfRefused("too_many_pages", limits)
             pages, layout = [], []
             for number, page in enumerate(pdf.pages, start=1):
                 pages.append((page.extract_text() or "").strip())
@@ -118,28 +149,28 @@ def check_pdf(data: bytes) -> PdfText:
     return PdfText(pages=pages, blank_pages=[number for number, text in enumerate(pages, start=1) if not text], layout=layout)
 
 
-def check_within_memory(data: bytes) -> PdfText:
-    """check_pdf with this process's address space capped at what it uses now plus EXTRA_MEMORY_BYTES (Linux only)."""
+def check_within_memory(data: bytes, limits: Limits = JOURNAL) -> PdfText:
+    """check_pdf with this process's address space capped at what it uses now plus the limit's extra memory (Linux only)."""
     if sys.platform != "linux":
-        return check_pdf(data)
+        return check_pdf(data, limits)
     import resource  # not on Windows
 
     used = next(line for line in Path("/proc/self/status").read_text(encoding="utf-8").splitlines() if line.startswith("VmSize:"))
-    cap = int(used.split()[1]) * 1024 + EXTRA_MEMORY_BYTES
+    cap = int(used.split()[1]) * 1024 + limits.extra_memory
     before = resource.getrlimit(resource.RLIMIT_AS)
     if before[0] != resource.RLIM_INFINITY and before[0] <= cap:  # already tighter; over a lower hard limit, setrlimit raises
-        return check_pdf(data)
+        return check_pdf(data, limits)
     resource.setrlimit(resource.RLIMIT_AS, (cap, before[1]))
     try:
-        return check_pdf(data)  # over the limit, the parser raises MemoryError, which is `unreadable`
+        return check_pdf(data, limits)  # over the limit, the parser raises MemoryError, which is `unreadable`
     finally:
         resource.setrlimit(resource.RLIMIT_AS, before)  # the answer still has to be sent
 
 
-def run_check_in_child(connection: Connection, data: bytes) -> None:
+def run_check_in_child(connection: Connection, data: bytes, limits: Limits) -> None:
     """The child process: run the check and send back the text, or the refusal's code. Nothing else leaves it."""
     try:
-        connection.send(("text", check_within_memory(data)))
+        connection.send(("text", check_within_memory(data, limits)))
     except PdfRefused as error:
         connection.send(("refused", error.code))
     finally:
@@ -147,18 +178,19 @@ def run_check_in_child(connection: Connection, data: bytes) -> None:
 
 
 @logged
-def check_pdf_isolated(data: bytes, seconds: float = CHECK_SECONDS) -> PdfText:
-    """check_pdf in a short-lived child process that is killed when it runs over `seconds`.
+def check_pdf_isolated(data: bytes, seconds: float | None = None, *, limits: Limits = JOURNAL) -> PdfText:
+    """check_pdf in a short-lived child process that is killed when it runs over `seconds` (the limit's, when not given).
 
     The size and page caps count the compressed file, not the work the parser does: a few KB of repeated drawing
     commands can take minutes and gigabytes. In a child, such a file costs the child, not the API. A child that is
     killed, or that dies, is `unreadable`, the same refusal as a damaged file. "spawn" starts a clean process: forking
     a server that has threads can copy a held lock into the child.
     """
-    check_bytes(data)  # a file refused for its bytes alone costs no process
+    check_bytes(data, limits)  # a file refused for its bytes alone costs no process
+    seconds = limits.check_seconds if seconds is None else seconds
     context = multiprocessing.get_context("spawn")
     receiver, sender = context.Pipe(duplex=False)
-    child = context.Process(target=run_check_in_child, args=(sender, data), daemon=True)
+    child = context.Process(target=run_check_in_child, args=(sender, data, limits), daemon=True)
     child.start()
     sender.close()  # only the child holds the sending end, so a child that dies ends the wait at once
     try:
@@ -176,6 +208,6 @@ def check_pdf_isolated(data: bytes, seconds: float = CHECK_SECONDS) -> PdfText:
         child.join()
         receiver.close()
     if kind == "refused":
-        raise PdfRefused(value)
+        raise PdfRefused(value, limits)
     assert isinstance(value, PdfText)
     return value

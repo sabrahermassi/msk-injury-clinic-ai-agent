@@ -3,17 +3,22 @@
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
+import anyio
 import pytest
+from fastapi import Request
 from fastapi.testclient import TestClient
 
 from app.api import app
-from app.ask_notes.documents_router import PDF_READS, UPLOAD_BODY_BYTES
+from app.ask_notes import documents_router
+from app.ask_notes.documents_router import CLINIC_PDF_READS, PDF_READS, UPLOAD_LIMIT, take_upload
 from app.ask_notes.ingest_document import Document, UploadResult
 from app.ask_notes.pdf_check import MAX_BYTES, MAX_CHILDREN, REFUSALS
+from app.core.audit import PATIENT_PREFIX
 
 client = TestClient(app, base_url="http://localhost")
+UPLOAD_BODY_BYTES = UPLOAD_LIMIT[0]
 EMBED_MODEL = "nomic-embed-text"
 FAKE_PDFS = Path(__file__).parents[2] / "eval" / "redesign" / "documents"
 
@@ -147,6 +152,24 @@ def test_other_routes_keep_the_1_mb_limit() -> None:
 
 def test_the_wait_for_a_free_child_is_a_limiter_of_two_not_a_thread_of_the_shared_pool() -> None:
     assert PDF_READS.total_tokens == MAX_CHILDREN == 2
+
+
+def test_a_patients_upload_does_not_take_a_journal_place(monkeypatch: pytest.MonkeyPatch) -> None:
+    taken: list[tuple[float, float]] = []
+
+    async def one_file(request: object) -> tuple[str, bytes]:
+        return "made-up.pdf", b"%PDF-"
+
+    def submit(*args: object, **kwargs: object) -> int:
+        taken.append((PDF_READS.borrowed_tokens, CLINIC_PDF_READS.borrowed_tokens))
+        return 1
+
+    monkeypatch.setattr(documents_router, "read_one_file", one_file)
+    monkeypatch.setattr(documents_router, "submit", submit)
+    monkeypatch.setenv("EMBED_MODEL", "made-up-model")
+    for owner in (f"{PATIENT_PREFIX}made-up", "u_made_up"):
+        anyio.run(take_upload, cast(Request, None), owner)
+    assert taken == [(0, 1), (1, 0)]
 
 
 def test_more_uploads_than_places_all_get_their_answer(monkeypatch: pytest.MonkeyPatch) -> None:

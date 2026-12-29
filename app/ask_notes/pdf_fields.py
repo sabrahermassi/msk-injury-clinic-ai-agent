@@ -61,6 +61,9 @@ class FieldsFailed(Exception):
     """The model's answer was not valid twice. The upload is refused with `fields_failed` (the spec's "Refusals")."""
 
 
+DAY_FIRST = re.compile(r"\b(\d{2})-(\d{2})-(\d{4})\b")
+
+
 class DocumentFields(BaseModel):
     """The 8 fields, all required: null means the PDF does not say. There is no field for the patient's name, and a key the
     model adds on its own (a "patient" key, say) is ignored, never kept."""
@@ -100,6 +103,10 @@ class DocumentFields(BaseModel):
     @classmethod
     def must_be_a_real_date(cls, value: str | None) -> str | None:
         if value is not None:
+            # qwen3.5:4b also writes 20-06-2022, twice running, which lost the whole PDF. A wrong day and month is dropped later,
+            # because the date must be in the text.
+            if day_first := DAY_FIRST.fullmatch(value):
+                value = f"{day_first[3]}-{day_first[2]}-{day_first[1]}"
             # a ValueError becomes a validation error the model is shown; "20240312" becomes "2024-03-12"
             return date.fromisoformat(value).isoformat()
         return value
@@ -275,7 +282,7 @@ def names_a_person(line: str) -> bool:
 
 
 def dates_in(text: str) -> set[date]:
-    """Every date the text writes in a form we read: "12 March 2024", "March 12, 2024", "2024-09-18", "3/4/22".
+    """Every date the text writes in a form we read: "12 March 2024", "March 12, 2024", "2024-09-18", "20-06-2022", "3/4/22".
     A slash date can be read two ways (March 4 or April 3), so both count."""
     found: set[date] = set()
 
@@ -292,6 +299,8 @@ def dates_in(text: str) -> set[date]:
         add(int(m[3]), month_number(m[1]), int(m[2]))
     for m in re.finditer(r"\b(\d{4})-(\d{2})-(\d{2})\b", text):
         add(int(m[1]), int(m[2]), int(m[3]))
+    for m in DAY_FIRST.finditer(text):
+        add(int(m[3]), int(m[2]), int(m[1]))
     for m in re.finditer(r"\b(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})\b", text):
         add(year_number(m[3]), int(m[1]), int(m[2]))
         add(year_number(m[3]), int(m[2]), int(m[1]))

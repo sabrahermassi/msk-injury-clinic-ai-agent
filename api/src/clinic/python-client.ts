@@ -1,4 +1,4 @@
-import { READ_TIMEOUT_MS } from "../config.js";
+import { CLINIC_UPLOAD_TIMEOUT_MS, READ_TIMEOUT_MS } from "../config.js";
 import { documentsClientAt, type DocumentsClient } from "../documents/python-client.js";
 import { callPython } from "../python.js";
 import { failed } from "../python-errors.js";
@@ -16,5 +16,5 @@ export const clinicClient: ClinicClient = {
     if (!response.ok) return failed(response, "/clinic/patients");
     return PatientList.parse(await response.json()).patients;
   },
-  documents: (patient) => documentsClientAt(`/clinic/patients/${patient}/documents`),
+  documents: (patient) => documentsClientAt(`/clinic/patients/${patient}/documents`, CLINIC_UPLOAD_TIMEOUT_MS),
 };

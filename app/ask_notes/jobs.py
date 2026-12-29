@@ -22,7 +22,7 @@ from app.ask_notes.ingest_document import (
     saved_again,
     write_file,
 )
-from app.ask_notes.pdf_check import REFUSALS, PdfRefused, check_bytes
+from app.ask_notes.pdf_check import CLINIC, CLINIC_MESSAGES, REFUSALS, PdfRefused, check_bytes, limits_of
 from app.core import audit, rate_limits
 from app.core.db import connect
 
@@ -55,7 +55,7 @@ def submit(data: bytes, original_name: str | None, embed_model: str, user_id: st
     """Take an upload: the saved document if this file is already searchable, else the id of the job that will read it.
     `limited` is for the web page: a new file counts against the upload and library limits. Owner commands have none.
     `actor_id` is the staff member uploading for a patient (`user_id`): the upload limit and the audit row are theirs."""
-    check_bytes(data)  # empty, not a PDF, over 10 MB: no job for these
+    check_bytes(data, limits_of(user_id))  # empty, not a PDF, too large: no job for these
     sha = file_hash(data)
     again = saved_again(data, sha, embed_model, user_id)
     if again is not None:
@@ -83,16 +83,26 @@ def submit(data: bytes, original_name: str | None, embed_model: str, user_id: st
 
 
 def check_library(conn: psycopg.Connection, user_id: str, size: int) -> None:
-    """Refuse a new file when this user's saved documents and unfinished jobs are at the limit. Sizes come from the files."""
-    most_files, most_bytes = rate_limits.kept_limits()
-    saved = conn.execute("SELECT file_hash FROM documents WHERE user_id = %s", (user_id,)).fetchall()
-    waiting = conn.execute(
-        "SELECT file_hash FROM jobs WHERE user_id = %s AND state IN ('uploading', 'waiting', 'running')", (user_id,)
-    ).fetchall()
+    """Refuse a new file when the saved documents and unfinished jobs are at the limit: this account's, or for a
+    patient all patients' together. Sizes come from the files."""
+    limits = limits_of(user_id)
+    most_files, most_bytes = rate_limits.kept_limits(clinic=limits == CLINIC)
+    if limits == CLINIC:
+        # All patients on purpose: the clinic has one library. Only file hashes are read.
+        saved =conn.execute("SELECT d.file_hash FROM documents d JOIN patients p ON p.id = d.user_id").fetchall()
+        waiting = conn.execute(
+            "SELECT j.file_hash FROM jobs j JOIN patients p ON p.id = j.user_id"
+            " WHERE j.state IN ('uploading', 'waiting', 'running')"
+        ).fetchall()
+    else:
+        saved = conn.execute("SELECT file_hash FROM documents WHERE user_id = %s", (user_id,)).fetchall()
+        waiting = conn.execute(
+            "SELECT file_hash FROM jobs WHERE user_id = %s AND state IN ('uploading', 'waiting', 'running')", (user_id,)
+        ).fetchall()
     files = [final_path(row[0]) for row in saved] + [queued_path(conn, row[0]) for row in waiting]
     kept = sum(path.stat().st_size for path in files if path.is_file())
     if len(files) >= most_files or kept + size > most_bytes:
-        raise PdfRefused("library_full")
+        raise PdfRefused("library_full", limits)
 
 
 def new_job(sha: str, title: str, user_id: str, size: int | None = None, counted: list[int] | None = None,
@@ -101,15 +111,18 @@ def new_job(sha: str, title: str, user_id: str, size: int | None = None, counted
     With a size, a new job must fit the limits. What it counted goes into `counted`, to give back if the file is not stored."""
     with connect(with_vectors=False) as conn:
         if size is not None:
-            # One upload of this user at a time gets here, so two can't both take the last place.
-            conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"library:{user_id}",))
+            # One upload to a library at a time gets here, so two can't both take the last place. The clinic has one library.
+            clinic = limits_of(user_id) == CLINIC
+            library = "library:clinic" if clinic else f"library:{user_id}"
+            conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (library,))
             waiting = conn.execute(
                 "SELECT 1 FROM jobs WHERE user_id = %s AND file_hash = %s AND state IN ('uploading', 'waiting', 'running')",
                 (user_id, sha),
             ).fetchone()
             if waiting is None:  # the same file again is the same job: not a new upload
                 check_library(conn, user_id, size)
-                ids = rate_limits.count(rate_limits.of_user(rate_limits.UPLOADS, actor_id or user_id))
+                uploads = rate_limits.CLINIC_UPLOADS if clinic else rate_limits.UPLOADS
+                ids = rate_limits.count(rate_limits.of_user(uploads, actor_id or user_id))
                 if counted is not None:
                     counted.extend(ids)
         conn.execute("DELETE FROM jobs WHERE user_id = %s AND file_hash = %s AND state = 'dead'", (user_id, sha))
@@ -164,8 +177,9 @@ def list_jobs(user_id: str) -> list[Job]:
             " ORDER BY created_at DESC, id DESC",
             (user_id,),
         ).fetchall()
+    messages = MESSAGES | CLINIC_MESSAGES if limits_of(user_id) == CLINIC else MESSAGES
     return [
-        Job(id=row[0], title=row[1], state=row[2], code=row[3], message=MESSAGES.get(row[3]), document_id=row[4],
+        Job(id=row[0], title=row[1], state=row[2], code=row[3], message=messages.get(row[3]), document_id=row[4],
             chunks=row[5], blank_pages=row[6] or [], tries=row[7], created_at=row[8])
         for row in rows
     ]

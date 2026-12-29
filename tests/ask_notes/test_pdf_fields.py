@@ -77,6 +77,7 @@ def test_doc_type_is_one_of_the_three_and_any_other_kind_of_pdf_is_null_not_a_re
 def test_a_date_must_be_a_real_date() -> None:
     assert fields(doc_date="2024-03-12").doc_date == "2024-03-12"
     assert fields(doc_date="20240312").doc_date == "2024-03-12"  # Python reads this form too: it is saved as YYYY-MM-DD
+    assert fields(doc_date="20-06-2022").doc_date == "2022-06-20"  # the day first, as the model sometimes writes it
     for bad in ("12 March 2024", "2024-02-30", "2024-13-01"):
         with pytest.raises(ValidationError):
             fields(doc_date=bad)
@@ -232,6 +233,11 @@ def test_a_value_ending_in_a_vowel_sign_is_kept() -> None:
 def test_dates_in_reads_the_usual_forms() -> None:
     text = "12 March 2024, March 12, 2024, 2024-09-18, 3rd April 2025, 31 February 2024"
     assert dates_in(text) == {date(2024, 3, 12), date(2024, 9, 18), date(2025, 4, 3)}  # the 31st of February is no date
+
+
+def test_dates_in_reads_a_date_written_day_first() -> None:
+    assert dates_in("seen on 20-06-2022") == {date(2022, 6, 20)}
+    assert dates_in("ref 120-06-2022, code 20-13-2022") == set()
 
 
 def test_a_slash_date_can_be_read_two_ways_and_both_count() -> None:

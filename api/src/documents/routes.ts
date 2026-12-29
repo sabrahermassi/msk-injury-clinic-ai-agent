@@ -6,16 +6,17 @@ import { FieldTooLong, sendFailure } from "../python-errors.js";
 import { UploadRefused, type DocumentsClient } from "./python-client.js";
 import { DocumentFieldsRequest, REFUSALS, type RefusalCode } from "./schemas.js";
 
-const BODY_CAP = MAX_UPLOAD_BYTES + 100_000; // the file and the multipart framing, like Python's UPLOAD_BODY_BYTES
+const FRAMING_BYTES = 100_000; // the multipart framing around the file, like Python's upload_limit
 const PDF_START = new TextEncoder().encode("%PDF-");
 const NOT_AVAILABLE = "The documents service is not available.";
 
 // The refusals this API makes itself, before Python sees the file. The messages are the spec's "Refusals" (Python says the same).
 const OWN_MESSAGES = {
   not_pdf: "This file is not a PDF. Upload a PDF.",
-  too_large: "This PDF is larger than 10 MB.",
   empty: "This file is empty.",
 } as const;
+
+const tooLarge = (maxBytes: number) => `This PDF is larger than ${maxBytes / (1024 * 1024)} MB.`;
 
 function refuse(res: ExpressResponse, code: RefusalCode, message: string): void {
   res.status(REFUSALS[code]).json({ detail: { code, message } }); // Python's body shape, so the page reads one
@@ -29,7 +30,13 @@ function badUpload(res: ExpressResponse): void {
 const startsLikePdf = (bytes: Uint8Array) => PDF_START.every((byte, index) => bytes[index] === byte);
 
 // base (upload, list), base/jobs, base/:id (delete), and its /fields and /file. `python` gives the client for a request's owner.
-export function addDocumentRoutes(router: Router, base: string, python: (req: Request) => DocumentsClient): void {
+export function addDocumentRoutes(
+  router: Router,
+  base: string,
+  python: (req: Request) => DocumentsClient,
+  maxBytes = MAX_UPLOAD_BYTES,
+): void {
+  const bodyCap = maxBytes + FRAMING_BYTES;
   router.post(base, async (req, res) => {
     const type = req.headers["content-type"] ?? "";
     if (!/^multipart\/form-data;\s*boundary=/i.test(type)) {
@@ -37,8 +44,8 @@ export function addDocumentRoutes(router: Router, base: string, python: (req: Re
       return;
     }
     const declared = Number(req.headers["content-length"]);
-    if (Number.isFinite(declared) && declared > BODY_CAP) {
-      refuse(res, "too_large", OWN_MESSAGES.too_large); // refused before a byte is read
+    if (Number.isFinite(declared) && declared > bodyCap) {
+      refuse(res, "too_large", tooLarge(maxBytes)); // refused before a byte is read
       return;
     }
 
@@ -49,7 +56,7 @@ export function addDocumentRoutes(router: Router, base: string, python: (req: Re
       new TransformStream<Uint8Array, Uint8Array>({
         transform(chunk, controller) {
           seen += chunk.length;
-          if (seen > BODY_CAP) {
+          if (seen > bodyCap) {
             overflow = true;
             controller.error(new Error("body too large"));
           } else {
@@ -63,7 +70,7 @@ export function addDocumentRoutes(router: Router, base: string, python: (req: Re
     try {
       form = await new Response(counted, { headers: { "content-type": type } }).formData();
     } catch {
-      if (overflow) refuse(res, "too_large", OWN_MESSAGES.too_large);
+      if (overflow) refuse(res, "too_large", tooLarge(maxBytes));
       else badUpload(res);
       return;
     }
@@ -79,8 +86,8 @@ export function addDocumentRoutes(router: Router, base: string, python: (req: Re
       refuse(res, "empty", OWN_MESSAGES.empty);
       return;
     }
-    if (file.size > MAX_UPLOAD_BYTES) {
-      refuse(res, "too_large", OWN_MESSAGES.too_large);
+    if (file.size > maxBytes) {
+      refuse(res, "too_large", tooLarge(maxBytes));
       return;
     }
     const bytes = new Uint8Array(await file.arrayBuffer());

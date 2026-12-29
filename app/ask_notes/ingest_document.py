@@ -23,7 +23,7 @@ from typing import Literal
 import psycopg
 from pydantic import BaseModel
 
-from app.ask_notes.pdf_check import PdfRefused, check_bytes, check_pdf_isolated
+from app.ask_notes.pdf_check import JOURNAL, Limits, PdfRefused, check_bytes, check_pdf_isolated, limits_of
 from app.ask_notes.pdf_chunker import chunk_pdf, join_small_chunks
 from app.ask_notes.pdf_fields import DocumentFields, FieldsFailed, fields_of
 from app.ask_notes.pdf_prefix import texts_to_embed
@@ -198,10 +198,10 @@ def refuse_for(error: Exception) -> PdfRefused:
 
 
 @logged
-def read_and_embed(data: bytes, embed_model: str) -> tuple[int, list[int], DocumentFields, list[tuple[int, str | None, str, list[float]]]]:
+def read_and_embed(data: bytes, embed_model: str, limits: Limits = JOURNAL) -> tuple[int, list[int], DocumentFields, list[tuple[int, str | None, str, list[float]]]]:
     """The slow part, outside any transaction: the text check, the chunks, the 8 fields, the vectors.
     Returns the page count, the pages with no text, the fields and (page, section title, text, vector) per chunk, in order."""
-    text = check_pdf_isolated(data)
+    text = check_pdf_isolated(data, limits=limits)
     chunks = chunk_pdf(text.layout)
     if not chunks:
         raise PdfRefused("unreadable")  # text, but no passage Ask could ever use: saving it would be a success that does nothing
@@ -240,7 +240,7 @@ def saved_again(data: bytes, sha: str, embed_model: str, user_id: str) -> Upload
     # Blank pages are not saved, so they are found again: the first upload's answer, with its warning, may never have arrived.
     # If this check fails, the document is still saved, so the answer is the document without the list.
     try:
-        blank_pages = check_pdf_isolated(data).blank_pages
+        blank_pages = check_pdf_isolated(data, limits=limits_of(user_id)).blank_pages
     except PdfRefused as error:
         logger.warning("blank pages of a saved document not checked: %s", error.code)
         blank_pages = []
@@ -251,7 +251,8 @@ def saved_again(data: bytes, sha: str, embed_model: str, user_id: str) -> Upload
 def ingest_document(data: bytes, original_name: str | None, embed_model: str, user_id: str,
                     finish: Finish | None = None) -> UploadResult:
     """Read and save one PDF. Raises PdfRefused (a refusal from the spec's table); returns the document and whether it is new."""
-    check_bytes(data)  # empty, not a PDF, over 10 MB: no parser, no database
+    limits = limits_of(user_id)
+    check_bytes(data, limits)  # empty, not a PDF, too large: no parser, no database
     sha = file_hash(data)
     path = final_path(sha)
 
@@ -266,7 +267,7 @@ def ingest_document(data: bytes, original_name: str | None, embed_model: str, us
                 raise PdfRefused("save_failed") from error
         return again
 
-    page_count, blank_pages, fields, chunks = read_and_embed(data, embed_model)
+    page_count, blank_pages, fields, chunks = read_and_embed(data, embed_model, limits)
 
     temporary = path.with_name(f"{sha}.{secrets.token_hex(8)}.tmp")
     try:
