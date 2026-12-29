@@ -7,7 +7,7 @@ Written by hand from the SQL files in the repo and the [system design](system-de
 ## Overview
 
 - **One database:** Postgres 17 with the pgvector extension (Docker, `pgvector/pgvector:pg17`), database `injury_ai`.
-- **Twelve tables and one view:** `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, `users`, `sessions`, `login_links`, `deleted_users`, `proposals`, `audit_log`, and the view `journal`. One more table, `schema_migrations`, only records which [schema changes](#schema-changes) were applied.
+- **Thirteen tables and one view:** `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, `users`, `sessions`, `login_links`, `deleted_users`, `proposals`, `audit_log`, `worker_reports`, and the view `journal`. One more table, `schema_migrations`, only records which [schema changes](#schema-changes) were applied.
 - **A second database for evals:** `injury_eval` has the same schema. The golden runner loads the 80 synthetic notes there. Every eval that opens a database refuses any whose name does not end in `_eval`, except `measure_data`, which the owner runs on the real notes.
 - **A third database for the Python tests:** `injury_test` has the same schema. The tests refuse any database whose name does not end in `_test`, and use their own reader, `injury_reader_test`, because Postgres users are shared by all databases on a server.
 - **No real note text in git.** The notes and facts hold real health text, so `data/` and `.env` are git-ignored. `query_log` and `write_requests` hold ids, numbers and fingerprints only.
@@ -252,7 +252,7 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 
 - **Numbered files:** one SQL file per change in `app/core/migrations/` (`001_...sql`, `002_...sql`). `setup_db` applies the ones a database does not have yet, in number order, then creates the database users. Users are not in a migration, because their passwords come from the settings.
 - **Migration 001** is the whole schema from before the files were numbered. Every statement in it is safe to run twice, so it also runs on a database that already has the tables, and keeps the rows.
-- **The record:** the table `schema_migrations`, described below. Only the admin reads or writes it.
+- **The record:** the table `schema_migrations`, described below. Only the admin writes it; the writer may read it, for the ready check.
 - **Rules:**
   - Forward only. A mistake is fixed by a new file, never by editing one that was applied.
   - A test checks each change on a fresh database and on one from before the change.
@@ -284,9 +284,9 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 | Role | Where it comes from | What it can do | Used by |
 | --- | --- | --- | --- |
 | `injury` | `POSTGRES_USER` in `docker-compose.yml`, a superuser | Everything. Owns the tables. | `setup_db` and the benchmark's role setup (`ADMIN_DATABASE_URL`). Also the AI service, until `ADMIN_DATABASE_URL` is set. |
-| `injury_writer` | `DATABASE_URL`, made by `setup_db` when `ADMIN_DATABASE_URL` is set | Log in; `SELECT`, `INSERT`, `UPDATE`, `DELETE` on the tables in `WRITER_TABLES`, `SELECT` and `INSERT` on `audit_log`; use their sequences. Nothing else. | The AI service for every read and write. |
+| `injury_writer` | `DATABASE_URL`, made by `setup_db` when `ADMIN_DATABASE_URL` is set | Log in; `SELECT`, `INSERT`, `UPDATE`, `DELETE` on the tables in `WRITER_TABLES`, `SELECT` and `INSERT` on `audit_log`; `SELECT` on `schema_migrations`; use their sequences. Nothing else. | The AI service for every read and write. |
 | `injury_reader` | `READER_DATABASE_URL`, made by `setup_db` | Log in, and `SELECT` on the `journal` view, which shows the user set for the query. Nothing else. | The agent's SQL tool (`askDatabase`). |
-| `injury_worker` | `WORKER_DATABASE_URL`, made by `setup_db` | Log in; `SELECT`, `UPDATE`, `DELETE` on `jobs`; `SELECT`, `INSERT` on `documents` and `chunks`; `INSERT` on `audit_log`; `SELECT`, `DELETE` on `query_log` (the daily clean-up); their sequences; the upload lock. | The PDF worker. |
+| `injury_worker` | `WORKER_DATABASE_URL`, made by `setup_db` | Log in; `SELECT`, `UPDATE`, `DELETE` on `jobs`; `SELECT`, `INSERT` on `documents` and `chunks`; `INSERT` on `audit_log`; `SELECT`, `DELETE` on `query_log` (the daily clean-up); `SELECT`, `INSERT`, `UPDATE`, `DELETE` on `worker_reports`; their sequences; the upload lock. | The PDF worker. |
 | `redesign_eval` | Made by `app/redesign/compare.py`, `NOLOGIN` | Reads one temporary copy of one user's rows. | The re-architecture benchmark, for the model's untrusted SQL. |
 
 **`injury_reader` in detail**
@@ -302,7 +302,8 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 
 - Two connection URLs. `ADMIN_DATABASE_URL` is the database owner (`injury`): only `setup_db` and the benchmark's role setup use it (`connect(admin=True)`). `DATABASE_URL` is the writer: the service uses it for everything else.
 - Created `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`. `REVOKE ALL` on every table and sequence in `public`, then `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, `users`, `sessions`, `login_links`, `deleted_users` and `proposals` (the `WRITER_TABLES` list), only `SELECT` and `INSERT` on `audit_log`, and `USAGE` on the sequences. No `CREATE`, no `ALTER`, no `DROP`, no `TRUNCATE`. The owner keeps the tables, so the writer can't change them.
-- It has no right on `schema_migrations`.
+- It may read `schema_migrations`, never change it: the ready check compares it with the code's files.
+- It has `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `worker_reports` too: without `WORKER_DATABASE_URL` the worker runs as the writer.
 - It may run one advisory lock function, `pg_advisory_xact_lock(bigint)`: a PDF upload or delete holds it, so two of them never touch the same file at once.
 - `setup_db` then checks what the role can really do, through role membership or `PUBLIC` too, and stops with an error if it owns a table, can truncate, can create a schema or an object anywhere, or belongs to any other role. A role it can `SET ROLE` to counts, even with `INHERIT FALSE`, because it lends that role's rights (owning a table, making roles).
 - It cannot be the admin, the reader or a superuser, and `DATABASE_URL` must name the same database as `ADMIN_DATABASE_URL`.
@@ -336,7 +337,7 @@ the migration may differ in detail, and its pull request lists each difference.
 | `jobs` | PDF jobs | `user_id` | #222, built |
 | `chunks.generation`, `documents.active_generation` | Generations | through `documents` | #225 |
 | `query_steps` | The steps of a question or job | `user_id` | #229 |
-| `worker_reports` | A worker is alive | none | #234 |
+| `worker_reports` | A worker is alive | none | #234, built |
 | `rate_events` | What counts against a limit | `user_id` or a hashed key | #235 |
 | `answer_reports` | A question and answer the user chose to send | `user_id` | #245 |
 | `deletions`, `backup_runs` | What was deleted, and backups | none | #236 |
@@ -442,10 +443,16 @@ fixed list, its start and time, how it ended (with the error's type), tokens, an
 span also holds `question_chars`, `answer_chars`, `ttft_ms`, `outcome` and `bad_answer`; a PDF job's holds `job_id`.
 No span holds a user id. `query_log` got one column, `fingerprint` (above).
 
+**Worker reports are built (#234)** (`013_worker_reports.sql`). Every 20 s each worker saves when it was last alive,
+under a random id, from its own thread, and removes rows older than a day. Ready means one report in the last minute.
+
+```sql
+CREATE TABLE worker_reports (worker_id TEXT PRIMARY KEY, seen_at TIMESTAMPTZ NOT NULL);  -- built
+```
+
 The rest of this section is planned:
 
 ```sql
-CREATE TABLE worker_reports (worker_id TEXT PRIMARY KEY, seen_at TIMESTAMPTZ NOT NULL);
 CREATE TABLE rate_events (
     id BIGSERIAL PRIMARY KEY, user_id TEXT, key_hmac TEXT, kind TEXT NOT NULL,
     at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -490,7 +497,7 @@ days. Only the admin reads them. A backup holds them until it is deleted, after 
 | User | Setting | May | Issue |
 | --- | --- | --- | --- |
 | `injury` (admin) | `ADMIN_DATABASE_URL` | Everything. Migrations and setup only | built |
-| `injury_writer` | `DATABASE_URL` | Read and change the app's rows; audit log: add and read only; `answer_reports`: add, delete, read `user_id` only; read `schema_migrations`, from #234 | #218 to #236 |
+| `injury_writer` | `DATABASE_URL` | Read and change the app's rows; audit log: add and read only; `answer_reports`: add, delete, read `user_id` only; read `schema_migrations` | #218 to #236 |
 | `injury_reader` | `READER_DATABASE_URL` | Read the `journal` view of the user set for the query | built |
 | `injury_worker` | `WORKER_DATABASE_URL` | Jobs: read, change, delete. Documents, chunks, steps: read and add. From #225 also: switch the active generation, delete old chunks. Audit: add, and read `at` and `action`, for the alerts. Worker reports: all. `answer_reports`: delete old rows, read `created_at` only. Query log and steps: also read, for the alerts, and delete old rows. `backup_runs`: read, for the late-backup alert | #222, #225, #229, #230, #234, #236, #245 |
 | `injury_backup` | `BACKUP_DATABASE_URL` | Read every table and every sequence, run `set_config`. Write backup records only | #236 |

@@ -21,6 +21,7 @@ from app.core.allowed_callers import AllowedCallersOnly
 from app.core import audit, embed, llm, step_log, tracing
 from app.core.auth_router import router as auth_router
 from app.core.db import DATABASE_DOWN, is_database_down
+from app.core.health import router as health_router
 from app.core.model_call import ModelUnavailableError
 from app.core.request_limits import BodySizeLimit
 from app.core.redact import install_log_redaction
@@ -70,6 +71,7 @@ app.add_middleware(BodySizeLimit, path_limits={"/documents": UPLOAD_LIMIT})
 app.add_middleware(audit.RequestId)
 # added last, so it runs first: a foreign website is refused before anything reads its body
 app.add_middleware(AllowedCallersOnly)
+app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(account_router)
 app.include_router(ask_notes_router)

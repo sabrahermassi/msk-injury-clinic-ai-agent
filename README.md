@@ -222,6 +222,8 @@ Open http://localhost:5173.
 
 An uploaded PDF waits until the worker reads it, so without terminal 5 it stays on "Waiting". Run one worker only.
 
+To see whether the app can answer, ask `http://localhost:3000/api/ready`. It says `ready`, or `not ready` when the database, Ollama, a model or the worker is missing. The part is named in the Python terminal's log, and by `http://localhost:8000/ready`. `/api/health` only says that the TS API is running.
+
 A PDF that fails for a temporary reason (the model or the database is down) is tried 4 times. After that it is a dead job, kept 30 days. Fix the cause, then list the dead jobs and start them again:
 
 ```bash

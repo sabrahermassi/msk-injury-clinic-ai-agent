@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 # 14,156 tokens (full memory and 100 database rows) and the highlights may write 1,500 (slo-performance.md).
 NUM_CTX = 16_384
 REPLY_TOKENS = 1_500  # kept free for the reply
+LIST_TIMEOUT_S = 3.0  # listing the models, for the ready check
 CHARS_PER_TOKEN = 3  # a careful guess: counting tokens needs the model's own tokenizer
 MAX_PROMPT_CHARS = (NUM_CTX - REPLY_TOKENS) * CHARS_PER_TOKEN
 DIGIT = re.compile(r"\d")
@@ -79,6 +80,17 @@ def warm_up() -> None:
         )
     except model_call.ModelUnavailableError as error:
         logger.warning("chat model warm-up failed: %s", error)
+
+
+def installed_models() -> set[str]:
+    """The names Ollama lists, each with its tag. No model is loaded and there is no retry, so it answers fast."""
+    client = Client(host=require_env("OLLAMA_URL"), timeout=LIST_TIMEOUT_S)
+    return {tagged(found.model) for found in client.list().models if found.model}
+
+
+def tagged(model: str) -> str:
+    """Ollama lists "nomic-embed-text" as "nomic-embed-text:latest"."""
+    return model if ":" in model.rsplit("/", 1)[-1] else f"{model}:latest"
 
 
 def log_if_empty(content: str, calls: object, written: int | None) -> None:

@@ -28,6 +28,7 @@ flowchart LR
 
 | Method and path | What it does | Calls in Python |
 | --- | --- | --- |
+| `GET /api/health`, `GET /api/ready` | [Health checks](#health-checks), no session | None, and `GET /ready` |
 | `POST /api/auth/login`, `/logout`, `/logout-all`, `/invite`, `/reset`, and `GET /api/auth/me` | [Accounts](#accounts-apiauth) | The same path without `/api` |
 | `POST /api/agent/stream` | Ask the agent a question; the steps stream back | `POST /agent/stream` |
 | `POST /api/agent/confirm` | Confirm or cancel a write the agent proposed | `POST /agent/confirm` |
@@ -48,6 +49,15 @@ flowchart LR
 | `PUT /api/documents/:id/fields` | Correct a document's extracted fields | `PUT /documents/{document_id}/fields` |
 | `GET /api/documents/:id/file` | The saved PDF, to open at a cited page | `GET /documents/{document_id}/file` |
 | `DELETE /api/documents/:id` | Delete a saved PDF for good | `DELETE /documents/{document_id}` |
+
+### Health checks
+
+No session is needed, so a server, a deploy and an uptime check can ask. The Host check still applies.
+
+| Route | Answer |
+| --- | --- |
+| `GET /api/health` | `200` `{"status": "ok"}`: the TS API is alive. It asks nothing else |
+| `GET /api/ready` | `200` `{"status": "ready"}`, or `503` `{"status": "not ready"}`, also when Python doesn't answer in 15 s. It never says which part is down |
 
 ### Accounts: `/api/auth/...`
 
@@ -306,6 +316,8 @@ FastAPI answers on `:8000`. The page never calls it directly. FastAPI's own page
 
 | Method and path | Request | Success | Called by |
 | --- | --- | --- | --- |
+| `GET /health` | none | `200` `{"status": "ok"}`: the process is alive. It checks nothing else. No session | none |
+| `GET /ready` | none | `200` `{"status": "ready"}`, or `503` `{"status": "not ready", "failing": [...]}` with any of `database`, `migrations`, `ollama`, `models`, `worker`. It only lists Ollama's models, keeps its result for 10 s, and logs what failed. No session | TS API |
 | `POST /agent/stream` | as `/api/agent/stream` | `200`, the event stream, and the `X-Request-ID` header | TS API |
 | `POST /agent/confirm` | as `/api/agent/confirm` | `200`, the confirm result | TS API |
 | `GET /facts` | none | `200`, `{facts: [{id, text}]}` | TS API |
@@ -514,15 +526,6 @@ A switched-off route answers `503` with a fixed code and a message the page show
 | Saves | `saves_off` | Adding or editing a note or its fields, a PDF's fields, and confirming a save. A waiting save is kept. Cancel, confirming a database question and deletes still work |
 | Uploads | `uploads_off` | PDF upload |
 | Demo (#238) | `demo_off` | Starting a demo: "The demo is closed for now." |
-
-### Health (#234)
-
-| Route | Who | Answer |
-| --- | --- | --- |
-| `GET /api/health` | anyone | `200`, the TS API is alive |
-| `GET /api/ready` | anyone | `200` ready, or `503` not ready. Never says which part |
-| `GET /health` (Python) | inside only | `200`, alive. Checks nothing else, under 100 ms |
-| `GET /ready` (Python) | inside only | `200`, or `503` naming the failing part: database, migrations, Ollama and its models, worker. Kept 10 s |
 
 ### The answer stream
 

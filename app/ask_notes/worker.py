@@ -10,7 +10,9 @@ A temporary failure is tried again after a wait; the last try makes the job `dea
 import logging
 import os
 import random
+import threading
 import time
+import uuid
 from dataclasses import dataclass
 from typing import Literal
 
@@ -31,6 +33,7 @@ MAX_TRIES = 4  # a job started this often without finishing is `dead`
 WAITS_S = (30, 120, 600)  # before the 2nd, 3rd and 4th try
 LOG_DAYS = 30  # query log rows older than this are deleted; eval rows stay
 LOG_CLEAN_UP_S = 24 * 60 * 60
+REPORT_S = 20.0  # how often the worker says it is alive; the ready check allows 60 s
 JITTER = 0.2  # each wait is up to this much shorter or longer, so jobs don't all come back at once
 RETRIED = {"model_down", "fields_failed", "save_failed"}  # every other refusal gives the same answer each time
 
@@ -87,6 +90,26 @@ def clean_query_log() -> None:
         return
     if removed:
         logger.info("deleted %s old query log rows", removed)
+
+
+def report_alive(worker_id: str) -> None:
+    """Save that this worker is alive now, and remove reports older than a day."""
+    with connect(with_vectors=False) as conn:
+        conn.execute(
+            "INSERT INTO worker_reports (worker_id, seen_at) VALUES (%s, now())"
+            " ON CONFLICT (worker_id) DO UPDATE SET seen_at = now()", (worker_id,))
+        conn.execute("DELETE FROM worker_reports WHERE seen_at < now() - interval '1 day'")
+
+
+def keep_reporting(worker_id: str, stop: threading.Event) -> None:
+    """Report until `stop` is set, in its own thread, so it goes on while a PDF is read."""
+    while True:
+        try:
+            report_alive(worker_id)
+        except Exception as error:  # noqa: BLE001 - a failed report must not end the reports
+            logger.warning("worker report not saved: %s", type(error).__name__)
+        if stop.wait(REPORT_S):
+            return
 
 
 def claim() -> Claimed | None:
@@ -207,6 +230,8 @@ def main() -> None:
     embed_model = require_env("EMBED_MODEL")
     stopped = True  # a job may be left `running`
     logger.info("worker started")
+    # A random id: a computer's name can hold its owner's name.
+    threading.Thread(target=keep_reporting, args=(uuid.uuid4().hex, threading.Event()), daemon=True).start()
     log_cleaned = float("-inf")
     while True:
         try:
