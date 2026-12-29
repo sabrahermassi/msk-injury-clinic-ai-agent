@@ -1,8 +1,10 @@
 # System design: the injury journal for one user
 
+This is the personal journal. The clinic project that builds on it has its own [design](../clinic/README.md).
+
 Project 4.1, step "System design".
 - **This design:** the MVP. One user, one machine, local models, notes and medical PDFs.
-- **Production (Project 4.2):** many users, login, queue and workers, hosting. It builds on this design.
+- **Production (Project 4.2):** replaced by the [clinic demo](../clinic/README.md). Login, the queue and the worker are built.
 
 ## Problem and users
 
@@ -504,6 +506,10 @@ What can go wrong, what guards against it, and what exists today.
 - The cache can serve a stale answer after a new note, unless that user's entries are cleared.
 
 ## Production (Project 4.2), planned
+
+**Dropped:** the project became the [clinic demo](../clinic/README.md), so these planned parts will not be built:
+leases (#227), alerts (#230), backups (#236), privacy text and download (#239), the runbook (#240), remote MCP (#243),
+reports of a wrong answer (#245), off switches (#278) and the waiting line (#332).
 
 **Planned. Some of this is already built.** It changes the MVP above for an app on the internet with several users. Each part names the
 issue that builds it. Tables are in the [data model](data-model.md#planned-for-project-42), routes in the

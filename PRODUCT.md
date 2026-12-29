@@ -8,31 +8,37 @@ web
 
 ## Users
 
-Everyone who has an account, the owner included, tracking their own muscle and sports injuries. They write short notes about pain, activity and what helped, sometimes on a phone, and come back later to find things or to prepare a doctor visit.
+Two kinds of account. The clinic side is planned, not built ([design](docs/clinic/README.md)).
+
+- **Clinic staff (the main product).** A doctor or physiotherapist picks one of their patients, loads that patient's medical PDFs and asks about them. Nurses and other staff see no clinical documents. An admin assigns patients and reads no documents.
+- **Journal accounts (built).** A person tracking their own muscle and sports injuries with short notes and PDFs.
+
+The clinic is made up: recruiters try it as a demo, and no real patient data is ever used.
 
 ## Product Purpose
 
-A journal for injury records with an AI agent over it. The main job is asking a question and getting an answer that can be trusted: every claim comes from the user's saved notes or PDFs, with its source. When they don't say, the agent says it could not find that.
+An AI agent over injury records. The main job is asking a question and getting an answer that can be trusted: every claim comes from the chosen person's saved PDFs or notes, with its source. When they don't say, the agent says it could not find that.
 
 ## Positioning
 
-Answers carry citations checked word for word against the user's own notes and PDFs, the agent refuses instead of guessing, and nothing is saved or changed without the user's approval.
+Answers carry citations checked word for word against the saved documents, the agent refuses instead of guessing, one patient's data never appears for another, and nothing is saved or changed without the user's approval.
 
 ## Operating Context
 
-- Pages: Your progress, New entry, Search your journal, Ask your journal, Doctor summary.
+- Planned clinic tabs: pick a patient, upload PDFs, chat, treatment timeline. The patient in view is always shown.
+- Journal pages, removed after the clinic tabs work: Your progress, New entry, Search your journal, Ask your journal, Doctor summary.
 - New entry saves a note or a medical PDF; the fields read from it can be corrected.
 - The doctor summary is printed or saved as PDF for a visit.
 - Settings: your email, log out and delete your account.
-- The app runs on local models and Postgres on the owner's machine.
+- The app runs on local models and Postgres on the owner's machine. The live demo is planned.
 
 ## Capabilities and Constraints
 
 - The product is an "agent", never an "assistant".
 - No medical advice, diagnosis or judging of lab values. An emergency check runs before any model.
-- Notes are health data. Each user sees only their own.
+- Notes and PDFs are treated as health data. A journal user sees only their own, a clinician only their assigned patients.
 - Only free tools: no paid hosting or services.
-- Open: whether the app will be hosted.
+- Open: where the model runs in the live demo.
 
 ## Brand Commitments
 
