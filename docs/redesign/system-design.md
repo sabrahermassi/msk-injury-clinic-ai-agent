@@ -574,7 +574,7 @@ small query and close:
 
 - Postgres allows 100 connections. With one question at a time, the app holds far fewer.
 - One question opens 4 connections on average (100 questions, server test on the Mac): about 50 ms alone, 150 ms with 11 threads at once, in an answer that takes 3 s. A pool (a new dependency) is **not needed**.
-- The threads stand in for 10 users and a worker, which is not built yet. The server test measures the same on the server.
+- The threads stand in for 10 users and a worker. The server test measures the same on the server.
 
 ### PDF jobs (#222 to #228)
 
