@@ -23,7 +23,7 @@ from app.ask_notes.ingest_document import (
     write_file,
 )
 from app.ask_notes.pdf_check import REFUSALS, PdfRefused, check_bytes
-from app.core import rate_limits
+from app.core import audit, rate_limits
 from app.core.db import connect
 
 logger = logging.getLogger(__name__)
@@ -50,20 +50,26 @@ class Job(BaseModel):
     created_at: datetime
 
 
-def submit(data: bytes, original_name: str | None, embed_model: str, user_id: str, limited: bool = False) -> UploadResult | int:
+def submit(data: bytes, original_name: str | None, embed_model: str, user_id: str, limited: bool = False,
+           actor_id: str | None = None) -> UploadResult | int:
     """Take an upload: the saved document if this file is already searchable, else the id of the job that will read it.
-    `limited` is for the web page: a new file counts against the upload and library limits. Owner commands have none."""
+    `limited` is for the web page: a new file counts against the upload and library limits. Owner commands have none.
+    `actor_id` is the staff member uploading for a patient (`user_id`): the upload limit and the audit row are theirs."""
     check_bytes(data)  # empty, not a PDF, over 10 MB: no job for these
     sha = file_hash(data)
     again = saved_again(data, sha, embed_model, user_id)
     if again is not None:
+        if actor_id is not None:
+            with connect(with_vectors=False) as conn:
+                # no job for a saved file: this row holds the document's id, the others the job's
+                audit.record(conn, "pdf_uploaded", actor_id, again.document.id, "already_saved", user_id)
         return again
     try:
         for _ in range(2):  # a second try: the job shared with another upload of this file can vanish or fail
             counted: list[int] = []
             try:
-                job_id = new_job(sha, clean_title(original_name), user_id, len(data) if limited else None, counted)
-                if store_file(job_id, sha, data, user_id):
+                job_id = new_job(sha, clean_title(original_name), user_id, len(data) if limited else None, counted, actor_id)
+                if store_file(job_id, sha, data, user_id, actor_id):
                     return job_id
             except BaseException:
                 rate_limits.give_back(counted)
@@ -89,7 +95,8 @@ def check_library(conn: psycopg.Connection, user_id: str, size: int) -> None:
         raise PdfRefused("library_full")
 
 
-def new_job(sha: str, title: str, user_id: str, size: int | None = None, counted: list[int] | None = None) -> int:
+def new_job(sha: str, title: str, user_id: str, size: int | None = None, counted: list[int] | None = None,
+            actor_id: str | None = None) -> int:
     """A job for this file, or the one already waiting for it. It replaces a dead one.
     With a size, a new job must fit the limits. What it counted goes into `counted`, to give back if the file is not stored."""
     with connect(with_vectors=False) as conn:
@@ -102,7 +109,7 @@ def new_job(sha: str, title: str, user_id: str, size: int | None = None, counted
             ).fetchone()
             if waiting is None:  # the same file again is the same job: not a new upload
                 check_library(conn, user_id, size)
-                ids = rate_limits.count(rate_limits.of_user(rate_limits.UPLOADS, user_id))
+                ids = rate_limits.count(rate_limits.of_user(rate_limits.UPLOADS, actor_id or user_id))
                 if counted is not None:
                     counted.extend(ids)
         conn.execute("DELETE FROM jobs WHERE user_id = %s AND file_hash = %s AND state = 'dead'", (user_id, sha))
@@ -116,20 +123,28 @@ def new_job(sha: str, title: str, user_id: str, size: int | None = None, counted
     return int(row[0])
 
 
-def store_file(job_id: int, sha: str, data: bytes, user_id: str) -> bool:
+def store_file(job_id: int, sha: str, data: bytes, user_id: str, actor_id: str | None = None) -> bool:
     """Write the file of an `uploading` job and make it `waiting`. If the file can't be written, the job is removed.
-    False if the job is gone or ended without saving, so this upload needs another one."""
+    False if the job is gone or ended without saving, so this upload needs another one.
+    A staff member's upload is recorded in the same transaction: the worker's row names no staff member."""
     try:
         with connect(with_vectors=False) as conn:
+            if actor_id is not None:
+                audit.lock_user(conn, user_id)  # before the job's row, in the order a patient's removal locks them
             uploading = conn.execute(
                 "SELECT 1 FROM jobs WHERE id = %s AND user_id = %s AND state = 'uploading' FOR UPDATE", (job_id, user_id)
             ).fetchone()
             if uploading is None:  # an earlier upload of this file got here first
                 row = conn.execute("SELECT state FROM jobs WHERE id = %s AND user_id = %s", (job_id, user_id)).fetchone()
-                return row is not None and row[0] in ("waiting", "running", "done")
+                taken = row is not None and row[0] in ("waiting", "running", "done")
+                if taken and actor_id is not None:
+                    audit.record(conn, "pdf_uploaded", actor_id, job_id, patient_id=user_id)
+                return taken
             lock_file(conn, sha)
             write_file(queued_path(conn, sha), data)
             conn.execute("UPDATE jobs SET state = 'waiting' WHERE id = %s AND user_id = %s", (job_id, user_id))
+            if actor_id is not None:
+                audit.record(conn, "pdf_uploaded", actor_id, job_id, patient_id=user_id)
         return True
     except (psycopg.Error, OSError):
         with connect(with_vectors=False) as conn:

@@ -18,8 +18,10 @@ Action = Literal[
     "login", "login_failed", "logout", "password_reset", "invite_used", "note_saved", "pdf_saved", "fields_corrected",
     "note_deleted", "pdf_deleted", "fact_deleted", "fact_saved", "proposal_confirmed", "proposal_cancelled",
     "pdf_opened", "account_deleted", "owner_invite", "owner_reset", "owner_end_sessions", "owner_move_data",
-    "owner_restart_job",
+    "owner_restart_job", "owner_add_patient", "owner_set_role", "owner_assign", "owner_unassign", "owner_remove_patient", "pdf_uploaded",
 ]
+
+PATIENT_PREFIX = "pat_"  # a patient's id: it stands where a user's id does on their documents, never on an account
 
 _request_id: ContextVar[uuid.UUID | None] = ContextVar("audit_request_id", default=None)
 
@@ -40,17 +42,28 @@ class RequestId:
 
 def lock_user(conn: psycopg.Connection, user_id: str) -> None:
     """Run before changing a user's saved row. An account delete locks the user first and then the rows, and recording
-    locks the user too: in the other order, the two could wait for each other."""
-    conn.execute("SELECT 1 FROM users WHERE id = %s FOR KEY SHARE", (user_id,))
+    locks the user too: in the other order, the two could wait for each other. A patient's removal locks theirs the same way."""
+    if user_id.startswith(PATIENT_PREFIX):
+        conn.execute("SELECT 1 FROM patients WHERE id = %s FOR KEY SHARE", (user_id,))
+    else:
+        conn.execute("SELECT 1 FROM users WHERE id = %s FOR KEY SHARE", (user_id,))
 
 
-def record(conn: psycopg.Connection, action: Action, user_id: str | None, thing_id: object = None, result: str = "ok") -> None:
+def parties(owner_id: str, actor_id: str | None = None) -> tuple[str | None, str | None]:
+    """The row's user_id and patient_id. For a patient's document the user is the staff member who acted, or nobody."""
+    if owner_id.startswith(PATIENT_PREFIX):
+        return actor_id, owner_id
+    return owner_id, None
+
+
+def record(conn: psycopg.Connection, action: Action, user_id: str | None, thing_id: object = None, result: str = "ok",
+           patient_id: str | None = None) -> None:
     """Add one row in the caller's transaction. The request id is the query log's where there is one."""
     trace = query_log.current()
     request_id = trace.request_id if trace else _request_id.get() or uuid.uuid4()
     conn.execute(
-        "INSERT INTO audit_log (user_id, action, thing_id, result, request_id) VALUES (%s, %s, %s, %s, %s)",
-        (user_id, action, None if thing_id is None else str(thing_id), result, request_id),
+        "INSERT INTO audit_log (user_id, action, thing_id, result, request_id, patient_id) VALUES (%s, %s, %s, %s, %s, %s)",
+        (user_id, action, None if thing_id is None else str(thing_id), result, request_id, patient_id),
     )
 
 

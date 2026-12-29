@@ -76,6 +76,10 @@ def fill(user_id: str, hashes: tuple[str, ...]) -> None:
                      (user_id, hashes[0]))
     with connect(with_vectors=False) as conn:
         conn.execute("INSERT INTO rate_events (user_id, kind) VALUES (%s, 'notes')", (user_id,))
+    with connect(with_vectors=False) as conn:  # access without a role: an account with a role is refused instead
+        patient = f"pat_{uuid.uuid4().hex}"
+        conn.execute("INSERT INTO patients (id, name) VALUES (%s, 'Made Up')", (patient,))
+        conn.execute("INSERT INTO patient_access (user_id, patient_id) VALUES (%s, %s)", (user_id, patient))
     proposals.save(user_id, str(uuid.uuid4()), str(uuid.uuid4()), "addNote", {"text": "made up"}, "made up")
     accounts.make_reset(user_id)
 

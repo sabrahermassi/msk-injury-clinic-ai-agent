@@ -1,6 +1,7 @@
 # Clinic documents agent: system design
 
-**Planned, not built.** Clinic staff pick a patient and ask about that patient's PDFs. It builds on the
+**Partly built:** roles, patients, the access check, the owner commands (`app/clinic/manage.py`) and the web routes. The
+screens and the chat are planned. Clinic staff pick a patient and ask about that patient's PDFs. It builds on the
 [journal's design](../redesign/system-design.md). Its targets are in [slo.md](slo.md), the work is tracked in
 [#336](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/336).
 
@@ -50,9 +51,27 @@ the same `404`. The model never sees or picks the owner: the tools are made for 
 one user today.
 
 **The clinic's web routes** list my patients, and upload, list, edit, delete and open one patient's PDFs, with the
-upload status. They come with the access check
-([#339](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/339)); the chat comes with the agent
+upload status. The chat comes with the agent
 ([#342](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/342)).
+
+The addresses (Python has the same paths without `/api`):
+
+| Route | Does |
+| --- | --- |
+| `GET /api/clinic/patients` | A clinician's assigned patients; all names for an admin; none for anyone else |
+| `GET /api/clinic/patients/{patient}/documents` | That patient's PDFs |
+| `POST /api/clinic/patients/{patient}/documents` | Upload one PDF |
+| `GET /api/clinic/patients/{patient}/documents/jobs` | Upload status |
+| `PUT /api/clinic/patients/{patient}/documents/{id}/fields` | Correct the fields |
+| `GET /api/clinic/patients/{patient}/documents/{id}/file` | Open the PDF |
+| `DELETE /api/clinic/patients/{patient}/documents/{id}` | Delete the PDF |
+
+`GET /api/auth/me` also answers the person's role.
+
+### Taking access back
+
+The owner can remove one patient from a clinician, or remove a person's role and all their patients. The role and the
+assignment are read on every request, so access stops at the next one. The account and its records stay.
 
 ### What this does not give for free
 
@@ -64,7 +83,7 @@ Today one id is both the owner and the person acting, so these change:
 | Library limits count one `user_id` | 5,000 PDFs per patient | Count all patients together |
 | Upload, edit, delete and open write `user_id` to the audit log | The log loses who did it | Record the staff member and the patient |
 | Deleting a PDF forgets the caller's chats | Other staff keep the deleted text in chat | Forget every chat about that patient |
-| Delete my account removes the account's audit rows | The record of who asked about whom goes too | An account with a role can't delete itself |
+| Delete my account removes the account's audit rows | The record of who asked about whom goes too | An account with a role, or with clinic records, can't delete itself |
 | Delete my account needs a password and a `users` row | It can't remove a patient | An owner command, which locks the patient's row and adds the id to `deleted_users`, so a running job saves nothing. It removes the patient's files too |
 | The clean-up of renamed files knows only accounts | A failed removal leaves a patient's files renamed | It checks patients too |
 | The worker's `pdf_saved` row writes `user_id` | The patient's id lands where the staff member belongs | Leave `user_id` empty and fill `patient_id` |

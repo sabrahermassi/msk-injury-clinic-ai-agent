@@ -18,6 +18,7 @@ from app.ask_notes.documents_router import router as documents_router
 from app.ask_notes.ingest_document import remove_leftover_temporary_files
 from app.ask_notes.router import router as ask_notes_router
 from app.core.allowed_callers import AllowedCallersOnly
+from app.clinic.router import router as clinic_router
 from app.core import audit, embed, llm, rate_limits, step_log, tracing
 from app.core.auth_router import router as auth_router
 from app.core.db import DATABASE_DOWN, is_database_down
@@ -70,7 +71,7 @@ app = FastAPI(title="Injury AI service", lifespan=lifespan, docs_url=None, redoc
 app.state.forget_chats = forget_chats  # for the note and PDF delete routes: app/ask_notes may not import app/agent
 app.state.drop_chats = drop_chats  # the same, for the delete account route
 # refuse huge bodies before they are read; a PDF upload may be 10 MB
-app.add_middleware(BodySizeLimit, path_limits={"/documents": UPLOAD_LIMIT})
+app.add_middleware(BodySizeLimit, path_limits={"/documents": UPLOAD_LIMIT, "/clinic/patients/{patient}/documents": UPLOAD_LIMIT})
 app.add_middleware(audit.RequestId)
 # added last, so it runs first: a foreign website is refused before anything reads its body
 app.add_middleware(AllowedCallersOnly)
@@ -81,6 +82,7 @@ app.include_router(ask_notes_router)
 app.include_router(documents_router)
 app.include_router(agent_router)
 app.include_router(journal_router)
+app.include_router(clinic_router)
 
 
 def unavailable(request: Request, message: str) -> JSONResponse:

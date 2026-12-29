@@ -284,7 +284,7 @@ def test_a_worker_stopped_in_the_middle_saves_the_pdf_once_after_a_restart(monke
     class Stopped(BaseException):
         pass
 
-    def stop(conn: psycopg.Connection, *args: object) -> None:
+    def stop(conn: psycopg.Connection, *args: object, **kwargs: object) -> None:
         raise Stopped  # the document and chunks are written, not yet committed
 
     upload()

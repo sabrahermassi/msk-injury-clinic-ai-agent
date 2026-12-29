@@ -36,11 +36,12 @@ export interface DocumentsClient {
   remove(id: number): Promise<boolean>; // false: not this user's document
 }
 
-export const documentsClient: DocumentsClient = {
+// `base` is Python's path to one owner's documents: the logged-in user's, or a patient's (clinic/python-client.ts).
+export const documentsClientAt = (base: string): DocumentsClient => ({
   async upload(name, bytes) {
     const form = new FormData();
     form.append("file", new Blob([bytes as BlobPart], { type: "application/pdf" }), name);
-    const response = await callPython(`/documents`, {
+    const response = await callPython(base, {
       method: "POST",
       body: form,
       signal: AbortSignal.timeout(DOCUMENT_UPLOAD_TIMEOUT_MS), // a 10 MB file to pass on and write
@@ -49,20 +50,20 @@ export const documentsClient: DocumentsClient = {
     if (response.ok) return UploadResult.parse(await response.json());
     const refusal = PythonRefusal.safeParse(await errorBody(response.clone()));
     if (refusal.success) throw new UploadRefused(refusal.data.detail.code, refusal.data.detail.message);
-    return failed(response, "/documents");
+    return failed(response, base);
   },
   async jobs() {
-    const response = await callPython(`/documents/jobs`, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
-    if (!response.ok) return failed(response, "/documents/jobs");
+    const response = await callPython(`${base}/jobs`, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+    if (!response.ok) return failed(response, `${base}/jobs`);
     return JobList.parse(await response.json()).jobs;
   },
   async list() {
-    const response = await callPython(`/documents`, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
-    if (!response.ok) return failed(response, "/documents");
+    const response = await callPython(base, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+    if (!response.ok) return failed(response, base);
     return DocumentList.parse(await response.json()).documents; // check Python's answer too
   },
   async fixFields(id, fields) {
-    const response = await callPython(`/documents/${id}/fields`, {
+    const response = await callPython(`${base}/${id}/fields`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(fields),
@@ -70,17 +71,19 @@ export const documentsClient: DocumentsClient = {
     });
     if (response.status === 404) return null;
     await refuseTooLong(response);
-    if (!response.ok) return failed(response, `/documents/${id}/fields`);
+    if (!response.ok) return failed(response, `${base}/${id}/fields`);
     return Document.parse(await response.json());
   },
   async file(id) {
-    const response = await callPython(`/documents/${id}/file`, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+    const response = await callPython(`${base}/${id}/file`, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
     if (response.status === 404) {
       const body = (await errorBody(response)) as { detail?: unknown } | null;
       return { missing: typeof body?.detail === "string" && body.detail.startsWith("The file is missing") ? "file" : "document" };
     }
-    if (!response.ok) return failed(response, `/documents/${id}/file`);
+    if (!response.ok) return failed(response, `${base}/${id}/file`);
     return { bytes: new Uint8Array(await response.arrayBuffer()) };
   },
-  remove: (id) => deleteInPython(`/documents/${id}`),
-};
+  remove: (id) => deleteInPython(`${base}/${id}`),
+});
+
+export const documentsClient = documentsClientAt("/documents");

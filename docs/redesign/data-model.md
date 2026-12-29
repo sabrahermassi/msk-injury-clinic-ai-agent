@@ -322,7 +322,8 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 
 ## Planned for the clinic
 
-**Planned, not built.** A numbered migration adds it ([#339](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/339)).
+**Built** (migration `015_clinic.sql`, `app/clinic/`): the tables, the access check, the owner commands, patient removal
+and the web routes.
 The reasons are in the [clinic design](../clinic/README.md).
 
 ```sql
@@ -344,7 +345,10 @@ ALTER TABLE audit_log ADD COLUMN patient_id TEXT;    -- whose data the action to
 - **The other rows keep the staff member's id:** `sessions`, `query_log`, `rate_events` and `audit_log`.
 - **Who did what to whom** is an `audit_log` row: `user_id` is the staff member, `patient_id` the patient. The worker's
   `pdf_saved` row has no staff member; the upload itself is recorded when the file arrives.
-- **An account with a role can't delete itself,** because that removes its audit rows. The owner removes it.
+- **An account with a role, or with a `patient_id` in its audit rows, can't delete itself,** because that removes its
+  audit rows. The owner removes it.
+- **Taking access back** is an owner command: delete one `patient_access` row, or set `role` to null and delete all of
+  the person's rows. Both are read on every request. The account and its audit rows stay.
 - **Removing a patient** is an owner command. It also adds the id to `deleted_users`, so a running job saves nothing.
 - **Removal and a save lock the same row.** A patient has no `users` row, so the `refuse_deleted_user` trigger also locks
   the `patients` row (`FOR KEY SHARE`). Removal first locks that row (`FOR UPDATE`), then adds the id and deletes, all in
@@ -419,14 +423,14 @@ the writer may run them: `delete_audit_of` (a deleted account's rows; it refuses
 `delete_old_audit` (rows older than 1 year, when the service starts).
 
 - **Append-only holds only when the service runs as the writer** (`ADMIN_DATABASE_URL` set). Without it the service is the owner and could change any row.
-- **Actions:** `login`, `login_failed`, `logout`, `password_reset`, `invite_used`, `note_saved`, `pdf_saved`, `fields_corrected`, `note_deleted`, `pdf_deleted`, `fact_saved`, `fact_deleted`, `proposal_confirmed`, `proposal_cancelled`, `pdf_opened` (also a download), `account_deleted`, `owner_invite`, `owner_reset`, `owner_end_sessions`, `owner_move_data`, `owner_restart_job` (a dead PDF job started again).
+- **Actions:** `login`, `login_failed`, `logout`, `password_reset`, `invite_used`, `note_saved`, `pdf_saved`, `fields_corrected`, `note_deleted`, `pdf_deleted`, `fact_saved`, `fact_deleted`, `proposal_confirmed`, `proposal_cancelled`, `pdf_opened` (also a download), `account_deleted`, `owner_invite`, `owner_reset`, `owner_end_sessions`, `owner_move_data`, `owner_restart_job` (a dead PDF job started again), `owner_add_patient`, `owner_set_role`, `owner_assign`, `owner_unassign`, `owner_remove_patient`, `pdf_uploaded` (a clinic upload; `thing_id` is the job's id, or the document's id with the result `already_saved`). A clinic row also holds `patient_id`.
 - A change and its row are one transaction (`app/core/audit.py`): no row, no change. A PDF whose opening can't be recorded is not opened.
 - A Cancel pressed while a Confirm is saving removes the card first, so that Confirm records its row on its own, after the save.
 - A change to a saved row locks the user's `users` row first, as an account delete does, so the two can't deadlock.
 - `account_deleted` and a failed log in with an unknown email have no user. Reads of single notes and lists are not recorded.
 - `move-data` does not move audit rows: they say who did it at the time.
 - `request_id` is the query log's id where there is one, else one random id for each request.
-- The owner reads it with `app.core.audit_report`, 50 rows at a time. Its dates and times are in the computer's timezone.
+- The owner reads it with `app.core.audit_report`, 50 rows at a time; each line ends with the patient's id, or `-`. Its dates and times are in the computer's timezone.
 
 ### Jobs and generations
 

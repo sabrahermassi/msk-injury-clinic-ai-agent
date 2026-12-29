@@ -2,7 +2,7 @@
 
 Search and ask questions about your musculoskeletal and sports injury notes.
 
-A [clinic demo](docs/clinic/README.md), where staff ask about their patients' PDFs, is planned and not built.
+A [clinic demo](docs/clinic/README.md), where staff ask about their patients' PDFs, is partly built: roles, patients and the routes for their PDFs.
 
 An AI agent that searches, answers and acts on personal injury records. It turns messy notes into structured data, answers questions with citations verified word for word, refuses when the notes don't hold the answer, and takes actions through tools with human approval for every change. Built in projects, each adding one capability on top of the last.
 
@@ -359,6 +359,7 @@ Emails and addresses are counted only as an HMAC with `RATE_LIMIT_KEY`, a long r
 
 | Command | What it does |
 | --- | --- |
+| `uv run --env-file .env python -m app.clinic.manage --help` | Clinic staff, patients and who sees whom. Run `python -m app.ask_notes.setup_db` once first |
 | `uv run --env-file .env python -m app.core.accounts invite` | Prints a link to make one account, good for 7 days |
 | `uv run --env-file .env python -m app.core.accounts reset <email>` | Prints a link to choose a new password, good for 1 hour |
 | `uv run --env-file .env python -m app.core.accounts end-sessions <email>` | Logs that user out everywhere |

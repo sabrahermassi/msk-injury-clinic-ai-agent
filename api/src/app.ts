@@ -1,6 +1,8 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import { allowedCallersOnly } from "./allowed-callers.js";
 import { TRUSTED_PROXIES } from "./config.js";
+import { clinicRoutes } from "./clinic/routes.js";
+import type { ClinicClient } from "./clinic/python-client.js";
 import { askNotesRoutes } from "./ask-notes/routes.js";
 import { authRoutes } from "./auth/routes.js";
 import type { AuthClient } from "./auth/python-client.js";
@@ -24,6 +26,7 @@ export type Clients = {
   askNotes?: AskNotesClient;
   agent?: AgentClient;
   documents?: DocumentsClient;
+  clinic?: ClinicClient;
 };
 
 // A body that express.json() refused. Without this, Express answers its own HTML error page.
@@ -50,5 +53,6 @@ export function createApp(clients: Clients) {
   if (clients.askNotes) app.use(askNotesRoutes(clients.askNotes));
   if (clients.agent) app.use(agentRoutes(clients.agent));
   if (clients.documents) app.use(documentsRoutes(clients.documents));
+  if (clients.clinic) app.use(clinicRoutes(clients.clinic));
   return app;
 }

@@ -3,7 +3,7 @@
 An AI agent over personal injury notes, built one project at a time: semantic search (P1),
 RAG over long notes (P2), retrieval evals (P3), an agent with tools (P4), re-architecture and the new UI
 (P4.1), production RAG with medical PDFs (P4.2), real-world testing on the live app (P4.3).
-The [clinic demo](docs/clinic/README.md) replaces what is left of P4.2 and P4.3; it is planned, not built.
+The [clinic demo](docs/clinic/README.md) replaces what is left of P4.2 and P4.3; it is partly built.
 
 ## Priorities
 
@@ -33,7 +33,7 @@ The [clinic demo](docs/clinic/README.md) replaces what is left of P4.2 and P4.3;
   - `app/core/contract.py` imports the routers of three projects, to write the file that the TS API's contract test reads.
 - `api/src/`: TypeScript API (Express + Zod, port 3000), one folder per project. React only calls `/api/...`.
 - `web/src/`: React + Vite (port 5173), one folder per project. Both also have `documents/`, for the medical PDFs, and `auth/`, for log in and the invite and reset links. The page calls the API only through `web/src/call-api.ts`.
-- `tests/`, `eval/`, `data/`, `docs/`: same per-project folder names. Python folders `snake_case`, TS and docs `kebab-case`.
+- `tests/`, `eval/`, `data/`, `docs/`: same per-project folder names. `app/clinic/` is the clinic demo's, the latest project. Python folders `snake_case`, TS and docs `kebab-case`.
 - What each page is called and does, in the user's words: `docs/feature-map.md`.
 
 ## Commands
