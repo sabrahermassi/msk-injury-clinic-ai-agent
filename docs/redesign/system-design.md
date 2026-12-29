@@ -546,7 +546,9 @@ reachable from the internet.
 - The terminal chat and MCP are the owner's tools on the owner's machine: they name the user in a setting.
 - `askDatabase` reads the `journal` view of the user set for that query (`SET LOCAL app.user_id`), and only the admin and the backup user can run `set_config` (`pg_dump` needs it).
 
-### Several people at once (#235)
+### Several people at once
+
+The limits are built (#235): one question at a time per user, the guard limit, and the others in the root `README.md`. The waiting line is not built (#332): until then, questions from different users go to Ollama as they come.
 
 - **One question is answered at a time**, because one Ollama answers one request at a time.
 - The line is in Python's memory, first come, first served. It covers questions and "Show treatments and effects".

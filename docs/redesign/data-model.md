@@ -338,7 +338,7 @@ the migration may differ in detail, and its pull request lists each difference.
 | `chunks.generation`, `documents.active_generation` | Generations | through `documents` | #225 |
 | `query_steps` | The steps of a question or job | `user_id` | #229 |
 | `worker_reports` | A worker is alive | none | #234, built |
-| `rate_events` | What counts against a limit | `user_id` or a hashed key | #235 |
+| `rate_events` | What counts against a limit | `user_id` or a hashed key | #235, built |
 | `answer_reports` | A question and answer the user chose to send | `user_id` | #245 |
 | `deletions`, `backup_runs` | What was deleted, and backups | none | #236 |
 | OAuth clients, codes, tokens | Remote MCP (optional) | `user_id` | #243 |
@@ -448,18 +448,18 @@ under a random id, from its own thread, and removes rows older than a day. Ready
 
 ```sql
 CREATE TABLE worker_reports (worker_id TEXT PRIMARY KEY, seen_at TIMESTAMPTZ NOT NULL);  -- built
-```
-
-The rest of this section is planned:
-
-```sql
-CREATE TABLE rate_events (
+CREATE TABLE rate_events (  -- built; rows older than 24 hours are deleted
     id BIGSERIAL PRIMARY KEY, user_id TEXT, key_hmac TEXT, kind TEXT NOT NULL,
     at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK ((user_id IS NULL) <> (key_hmac IS NULL))
 );
 CREATE INDEX ON rate_events (user_id, kind, at);
 CREATE INDEX ON rate_events (key_hmac, kind, at);
+```
+
+The rest of this section is planned:
+
+```sql
 CREATE TABLE deletions (id BIGSERIAL PRIMARY KEY, kind TEXT NOT NULL, thing_id TEXT NOT NULL,
                         at TIMESTAMPTZ NOT NULL DEFAULT now());   -- no user_id column, on purpose
 CREATE TABLE backup_runs (id BIGSERIAL PRIMARY KEY, file TEXT NOT NULL, sha256 TEXT NOT NULL,
