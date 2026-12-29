@@ -76,7 +76,7 @@ from app.ask_notes.input_check import (
     undoes_warning,
 )
 from app.ask_notes.router import reject_nul
-from app.core import llm, query_log, tracing
+from app.core import cancel, llm, query_log, tracing
 from app.core.auth_router import CurrentUser
 from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelUnavailableError
@@ -217,7 +217,7 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
         def reads(items: list[dict[str, Any]]) -> None:
             emit({"type": "found", "items": items})
 
-        with after_medical_warning(warned), reporting_reads(reads), collecting_citations() as found:
+        with cancel.stoppable(stopped), after_medical_warning(warned), reporting_reads(reads), collecting_citations() as found:
             # a chat's first message only: later, the chat itself says which one. Before the hybrid router too
             unnamed = which_one(question) if first_message else None
             asked = full_question(question, recent)  # memory keeps the user's own words
@@ -247,7 +247,7 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
             if [s.tool for s in result.steps if s.status == "ran"] == ["askNotes"]:
                 result.answer = with_note_dates(question, result.answer, result.citations)
             remembered = with_sources(remembered, result.citations)
-    except Exception:
+    except BaseException:  # RunStopped too
         if paused is not None:  # the run failed, not the user: keep the question so a retry still answers it
             conversation.keep_question(paused, turn)
         raise
@@ -313,6 +313,7 @@ def answer_parts(parts: list[str], typed: list[str], registry: ToolRegistry, his
         return None
     answers, memories, steps, cited, answered, model_calls = [], [], [], [], False, 0
     for part, half in zip(parts, typed, strict=True):
+        cancel.check()
         if answered and counts_time(half):
             model_calls += 1
             if then := event_month(parts[0], registry, history, half):
@@ -456,8 +457,8 @@ class EmergencyFirst(APIRoute):
 async def agent_stream(request: AgentRequest, user: CurrentUser) -> StreamingResponse:
     """The agent runs in a worker thread; each step it reports is sent to the page right away.
 
-    If the user leaves, the run still finishes in the background: a thread can't be stopped, and the
-    agent's own limits (MAX_STEPS, time budget, tool timeouts) bound how long that takes.
+    If the user leaves, the run stops before its next step (app/core/cancel.py). A model call that is not
+    streamed, or has not sent its first piece, finishes first.
     """
     conversation = conversations.get(user.id, str(request.conversation_id))
     events: asyncio.Queue[Event] = asyncio.Queue()
@@ -468,7 +469,7 @@ async def agent_stream(request: AgentRequest, user: CurrentUser) -> StreamingRes
             first_word.append(time.monotonic())
         loop.call_soon_threadsafe(events.put_nowait, for_trace(event))
 
-    stopped = threading.Event()  # Stop or a lost connection: the run goes on, its reply is dropped
+    stopped = threading.Event()  # Stop or a lost connection
     trace = query_log.start("agent", user.id, request.question)  # the task and the worker threads below see this trace
     first_word: list[float] = []  # when the answer's first piece was sent
 
@@ -482,8 +483,13 @@ async def agent_stream(request: AgentRequest, user: CurrentUser) -> StreamingRes
             result = await run_in_threadpool(answer, request.question, conversation, emit, user.id,
                                              str(request.conversation_id), stopped)
             log_outcome(trace, result)
+            if stopped.is_set():  # the last step finished after the page left: nobody saw the reply
+                trace.outcome = "stopped"
             last = done_event(result, time.monotonic() - started)
             traced.note(answer_chars=len(result.answer), bad_answer=bad_answer(result))
+        except cancel.RunStopped:
+            trace.outcome = "stopped"
+            last = {"type": "error", "message": "Stopped."}  # the page has left: nobody reads this
         except (ModelUnavailableError, llm.PromptTooLongError) as error:
             traced.failed(error)
             trace.outcome = query_log.failure_outcome(error)

@@ -163,10 +163,13 @@ function working(steps: Step[]): string {
   return "Thinking";
 }
 
+// A draft that outlived its run: only a lost connection leaves one, and it never passed the checks.
+const CUT = "The answer was cut. It is not checked.";
+
 // What the status region says about the newest question.
 function announcement(turn: Turn | undefined): string {
   if (!turn) return "";
-  if (turn.error) return turn.error;
+  if (turn.error) return turn.draft ? `${turn.error} ${CUT}` : turn.error;
   if (turn.done?.emergency?.level === "crisis") return turn.done.emergency.message;
   if (turn.done) return "Answer ready.";
   return turn.draft ? "Writing the answer, not checked yet." : "Working on your question.";
@@ -529,7 +532,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
       } else dropAutoRead(index);
     }
     if (event.type === "error") {
-      update(index, { error: event.message });
+      update(index, { error: event.message, draft: "" }); // the service said why: its unchecked words go
       dropAutoRead(index);
     }
   }
@@ -804,11 +807,11 @@ export default function AgentPage({ visible, askFor, onSearch }: {
                       </div>
                     )}
 
-                    {/* The answer as it is written. Only done.answer has passed the checks. */}
-                    {!turn.done && !turn.error && turn.draft && (
-                      <div className="answer draft" aria-busy="true">
+                    {/* The answer as it is written, or as far as it got. Only done.answer has passed the checks. */}
+                    {!turn.done && turn.draft && (
+                      <div className="answer draft" aria-busy={!turn.error}>
                         <p>{turn.draft}</p>
-                        <p className="unchecked">Writing… not checked yet</p>
+                        <p className={turn.error ? "unchecked cut" : "unchecked"}>{turn.error ? CUT : "Writing… not checked yet"}</p>
                       </div>
                     )}
 

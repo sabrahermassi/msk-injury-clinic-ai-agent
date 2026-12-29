@@ -8,7 +8,7 @@ from typing import Any, ClassVar
 import pytest
 from ollama import ChatResponse, Message  # noqa: TID251 - the types of a fake answer
 
-from app.core import llm, query_log
+from app.core import cancel, llm, query_log
 from app.core.model_call import ModelUnavailableError
 
 TOOLS = [{"type": "function", "function": {"name": "calculator", "description": "Do arithmetic", "parameters": {}}}]
@@ -228,3 +228,31 @@ def test_every_chat_call_turns_thinking_off(monkeypatch: pytest.MonkeyPatch) -> 
     list(llm.chat_stream(MESSAGES))
 
     assert sent == [False] * 5
+
+
+def test_a_stopped_run_closes_the_stream(tokens: list[tuple[int | None, int | None]], monkeypatch: pytest.MonkeyPatch) -> None:
+    FakeStreamClient.pieces = [Message(role="assistant", content="Your "), Message(role="assistant", content="knee")]
+    FakeStreamClient.closed, FakeStreamClient.finishes = False, True
+    monkeypatch.setattr(llm, "Client", FakeStreamClient)
+    stopped, seen = threading.Event(), []
+
+    def leave(piece: str) -> None:
+        seen.append(piece)
+        stopped.set()
+
+    with cancel.stoppable(stopped), pytest.raises(cancel.RunStopped):
+        llm.chat_with_tools_stream(MESSAGES, TOOLS, leave)
+    assert seen == ["Your "]
+    for _ in range(100):  # the worker thread closes it
+        if FakeStreamClient.closed:
+            break
+        time.sleep(0.01)
+    assert FakeStreamClient.closed
+
+
+def test_a_stopped_run_calls_no_model(tokens: list[tuple[int | None, int | None]]) -> None:
+    stopped = threading.Event()
+    stopped.set()
+    with cancel.stoppable(stopped), pytest.raises(cancel.RunStopped):
+        llm.chat_with_tools(MESSAGES, TOOLS)
+    assert FakeClient.sent == []

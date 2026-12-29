@@ -79,7 +79,7 @@ Written by the agent's questions, the doctor summary highlights and the eval run
 | `chunk_ids`, `scores` | `BIGINT[]`, `REAL[]` | Retrieved chunks and their scores, best first. Both default to empty. |
 | `dropped_by_threshold` | `INTEGER` | Chunks a score cutoff removed: the MiniLM rerank cutoff (`RERANK_CUTOFF`) since the PDF search step, none between Project 4.1 and then. 0 when a search ran and nothing was removed, null when the request did no search. |
 | `quote_check` | `TEXT` | Check: `passed`, `retried` or `failed`. |
-| `outcome` | `TEXT` | Check: `answered`, `refused`, `not_found`, `error`, `timeout`, `needs_confirmation`, `needs_clarification`, `stopped` (no run writes it yet). |
+| `outcome` | `TEXT` | Check: `answered`, `refused`, `not_found`, `error`, `timeout`, `needs_confirmation`, `needs_clarification`, `stopped` (Stop or a lost connection ended the run). |
 | `input_tokens`, `output_tokens` | `INTEGER` | Not null, default 0. Summed over the request. |
 | `retrieval_ms`, `generation_ms`, `total_ms` | `INTEGER` | Timings. |
 | `fingerprint` | `TEXT` | HMAC-SHA256 of the user id and the question (trimmed, lower case, one space between words), keyed by `FINGERPRINT_KEY`, to count repeats. Set for the agent's questions only. Null with no key. |

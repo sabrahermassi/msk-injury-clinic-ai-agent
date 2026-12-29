@@ -325,6 +325,10 @@ main:has(.ask-start) {
   color: var(--muted);
 }
 
+.answer .unchecked.cut {
+  color: var(--error);
+}
+
 .answer .stopped {
   margin-top: 10px;
   color: var(--muted);

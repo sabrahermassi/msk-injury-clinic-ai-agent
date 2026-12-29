@@ -131,3 +131,24 @@ test("an error shows the request id, so it can be reported", async ({ page }) =>
 
   await expect(page.getByRole("alert")).toContainText("Request id: 3f2a9c1e");
 });
+
+test("after a lost connection, the half-written answer stays, marked as not checked", async ({ page }) => {
+  await answerToday(page);
+  await page.route("**/api/agent/stream", (route) =>
+    route.fulfill({
+      contentType: "text/event-stream",
+      headers: { "X-Request-ID": "3f2a9c1e-5d4e-4f6a-9b7c-1a2b3c4d5e6f" },
+      // the stream ends with no done event: the connection was lost
+      body: `data: ${JSON.stringify({ type: "text", text: "Your calf notes from March say the pain" })}\n\n`,
+    }),
+  );
+
+  await openAsk(page);
+  await page.getByPlaceholder("Ask about your injuries").fill("How was my calf?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+
+  await expect(page.getByRole("alert")).toContainText("Connection lost. Request id: 3f2a9c1e");
+  await expect(page.getByText("Your calf notes from March say the pain")).toBeVisible();
+  await expect(page.getByText("The answer was cut. It is not checked.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
+});
