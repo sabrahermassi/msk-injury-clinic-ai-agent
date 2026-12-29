@@ -18,6 +18,7 @@ Action = Literal[
     "login", "login_failed", "logout", "password_reset", "invite_used", "note_saved", "pdf_saved", "fields_corrected",
     "note_deleted", "pdf_deleted", "fact_deleted", "fact_saved", "proposal_confirmed", "proposal_cancelled",
     "pdf_opened", "account_deleted", "owner_invite", "owner_reset", "owner_end_sessions", "owner_move_data",
+    "owner_restart_job",
 ]
 
 _request_id: ContextVar[uuid.UUID | None] = ContextVar("audit_request_id", default=None)

@@ -4,6 +4,7 @@ import "./UploadPage.css";
 const LABELS: Record<Status, string> = {
   sending: "Waiting",
   waiting: "Waiting",
+  retrying: "Waiting to try again",
   reading: "Reading",
   saved: "Saved",
   already: "Already saved",

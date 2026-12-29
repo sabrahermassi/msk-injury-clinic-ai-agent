@@ -193,6 +193,7 @@ Every refusal says what is wrong and what to do, in plain words. The message is 
 | The same file again | `200` | none | Not an error: the saved document, with `created: false`. |
 
 - **Nothing is half saved.** Every refusal leaves the database and `data/docs/` as they were.
+- **Tried again by the worker:** `model_down`, `fields_failed`, `save_failed`, an unexpected error and a stopped worker. 4 tries, with waits of 30 s, 2 min and 10 min, each ±20% (a stopped worker's job is taken again at once). Then the job is `dead`. Every other refusal is `failed` at once, because the same file gives the same answer. A model that is not installed makes the job `dead` after one try (`model_missing`, a job-only code).
 - **A password protected PDF is refused** as unreadable. Unlocking one is out of scope.
 - **The message and the status never include the file's name or text.**
 - **Python never answers `502` on this route.** On the TS API, `502` keeps one meaning only: the AI service could not be reached or sent something unexpected, shown as "The AI service is not available." That keeps the status unambiguous across React, the TS API and Python.

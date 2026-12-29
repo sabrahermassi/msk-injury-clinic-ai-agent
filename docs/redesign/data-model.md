@@ -379,7 +379,7 @@ the writer may run them: `delete_audit_of` (a deleted account's rows; it refuses
 `delete_old_audit` (rows older than 1 year, when the service starts).
 
 - **Append-only holds only when the service runs as the writer** (`ADMIN_DATABASE_URL` set). Without it the service is the owner and could change any row.
-- **Actions:** `login`, `login_failed`, `logout`, `password_reset`, `invite_used`, `note_saved`, `pdf_saved`, `fields_corrected`, `note_deleted`, `pdf_deleted`, `fact_saved`, `fact_deleted`, `proposal_confirmed`, `proposal_cancelled`, `pdf_opened` (also a download), `account_deleted`, `owner_invite`, `owner_reset`, `owner_end_sessions`, `owner_move_data`.
+- **Actions:** `login`, `login_failed`, `logout`, `password_reset`, `invite_used`, `note_saved`, `pdf_saved`, `fields_corrected`, `note_deleted`, `pdf_deleted`, `fact_saved`, `fact_deleted`, `proposal_confirmed`, `proposal_cancelled`, `pdf_opened` (also a download), `account_deleted`, `owner_invite`, `owner_reset`, `owner_end_sessions`, `owner_move_data`, `owner_restart_job` (a dead PDF job started again).
 - A change and its row are one transaction (`app/core/audit.py`): no row, no change. A PDF whose opening can't be recorded is not opened.
 - A Cancel pressed while a Confirm is saving removes the card first, so that Confirm records its row on its own, after the save.
 - A change to a saved row locks the user's `users` row first, as an account delete does, so the two can't deadlock.
@@ -390,7 +390,7 @@ the writer may run them: `delete_audit_of` (a deleted account's rows; it refuses
 
 ### Jobs and generations
 
-`jobs` is built (`009_jobs.sql`), with the `refuse_deleted_user` trigger. It has the columns below except `kind`, `next_try_at`, `lease_until`, `token` and `hidden_pages`, which #224, #225, #227 and #280 add; `chunks` and `documents` have no generations yet (#225). `tries` is added to by each take. The index on waiting jobs is `(state, created_at)`. It holds no text from a PDF, only the file's hash and name, and the refusal code. Today `failed` also covers a model that is down (retries come in #224).
+`jobs` is built (`009_jobs.sql`, and `011_job_retries.sql` for `next_try_at`), with the `refuse_deleted_user` trigger. It has the columns below except `kind`, `lease_until`, `token` and `hidden_pages`, which #225, #227 and #280 add; `chunks` and `documents` have no generations yet (#225). `tries` is added to by each take. It holds no text from a PDF, only the file's hash and name, and the refusal code. `code` is empty while a job waits to be tried again.
 
 ```sql
 CREATE TABLE jobs (
@@ -429,7 +429,7 @@ ALTER TABLE documents ADD COLUMN active_generation INTEGER NOT NULL DEFAULT 1;
 | `running` | A worker holds it | Done, refused, failed, or the lease ends | Lease 2 min, renewed every 30 s. Each take adds 1 to `tries` and `token` |
 | `done` | Saved | Removed after 24 hours | |
 | `failed` | Refused for good | Removed after 24 hours | |
-| `dead` | 4 tries used, or a missing model | Owner restarts it, a new upload, or 30 days | A restart sets `tries` to 0 and keeps `token` |
+| `dead` | 4 tries used, or a missing model | Owner restarts it (`app.ask_notes.dead_jobs`), a new upload, or 30 days | A restart sets `tries` to 0; from #227 it keeps `token` |
 
 The database's clock decides every time.
 

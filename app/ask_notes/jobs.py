@@ -28,8 +28,11 @@ logger = logging.getLogger(__name__)
 
 State = Literal["uploading", "waiting", "running", "done", "failed", "dead"]
 
-# What the page shows for a job that was not saved: an upload's refusals, and the one only a job can have.
-MESSAGES = {code: message for code, (_, message) in REFUSALS.items()} | {"file_missing": "The file is missing. Upload it again."}
+# What the page shows for a job that was not saved: an upload's refusals, and the two only a job can have.
+MESSAGES = {code: message for code, (_, message) in REFUSALS.items()} | {
+    "file_missing": "The file is missing. Upload it again.",
+    "model_missing": "A model the app needs is not installed, so nothing was saved. Ask the owner to install it, then upload again.",
+}
 
 
 class Job(BaseModel):

@@ -20,13 +20,13 @@ from fastapi.testclient import TestClient
 
 from app.api import app
 from app.ask_notes import ingest_document as ingest
-from app.ask_notes import jobs, worker
+from app.ask_notes import dead_jobs, jobs, worker
 from app.ask_notes.ingest_document import delete_document, file_hash, list_documents
-from app.ask_notes.pdf_check import REFUSALS
+from app.ask_notes.pdf_check import REFUSALS, PdfRefused
 from app.ask_notes.retrieve import retrieve
 from app.ask_notes.setup_db import setup_db
 from app.core.db import connect
-from app.core.model_call import ModelUnavailableError
+from app.core.model_call import ModelMissingError, ModelUnavailableError
 from tests.ask_notes.test_ingest_document import MODEL, Models, models, pdf  # noqa: F401 - `models` is a fixture
 from tests.ask_notes.test_pdf_check import heavy_pdf
 from tests.conftest import TEST_USER
@@ -82,6 +82,25 @@ def run_all() -> None:
         pass
 
 
+def end_waits() -> None:
+    """Move every waiting job's next try to now, so no test waits for real."""
+    with connect() as conn:
+        conn.execute("UPDATE jobs SET next_try_at = now() WHERE state = 'waiting'")
+
+
+def run_every_try() -> None:
+    for _ in range(worker.MAX_TRIES):
+        run_all()
+        end_waits()
+
+
+def model_down(monkeypatch: pytest.MonkeyPatch, error: type[Exception] = ModelUnavailableError) -> None:
+    def down(chunks: object) -> object:
+        raise error("down")
+
+    monkeypatch.setattr(ingest, "fields_of", down)
+
+
 def test_an_upload_answers_before_the_pdf_is_read_and_the_worker_makes_it_searchable(monkeypatch: pytest.MonkeyPatch,
                                                                                    models: Models) -> None:  # noqa: F811
     monkeypatch.setattr("app.ask_notes.retrieve.embed_query", lambda text, model: [1.0] + [0.0] * 767)
@@ -127,23 +146,136 @@ def test_each_refusal_reaches_the_job_with_its_message_and_removes_the_file(name
     assert not waiting_file(file_hash(pdf(name))).exists() and list_documents(TEST_USER) == []
 
 
-def test_a_model_that_is_down_fails_the_job_and_the_log_has_no_file_name(monkeypatch: pytest.MonkeyPatch,
-                                                                        caplog: pytest.LogCaptureFixture) -> None:
-    def down(chunks: object) -> object:
-        raise ModelUnavailableError("down")
-
-    monkeypatch.setattr(ingest, "fields_of", down)
+def test_a_model_that_stays_down_is_tried_4_times_and_the_log_has_no_file_name(monkeypatch: pytest.MonkeyPatch,
+                                                                              caplog: pytest.LogCaptureFixture) -> None:
+    model_down(monkeypatch)
     caplog.set_level(logging.INFO)
     upload(name="secret-name.pdf")
     run_all()
-    assert listed()[0]["code"] == "model_down"
+    job = listed()[0]
+    assert (job["state"], job["tries"], job["code"], job["message"]) == ("waiting", 1, None, None)
+
+    run_every_try()
+
+    job = listed()[0]
+    assert (job["state"], job["tries"], job["code"], job["message"]) == ("dead", 4, "model_down", REFUSALS["model_down"][1])
+    assert waiting_file(file_hash(pdf())).exists()
     assert "secret-name" not in caplog.text
 
 
-def test_a_job_whose_file_is_gone_says_so() -> None:
+def test_a_model_down_twice_then_working_saves_the_pdf_once(monkeypatch: pytest.MonkeyPatch) -> None:
     upload()
+    with monkeypatch.context() as patch:
+        model_down(patch)
+        for _ in range(2):
+            run_all()
+            end_waits()
+    run_all()
+    assert (listed()[0]["state"], listed()[0]["tries"]) == ("done", 3) and len(list_documents(TEST_USER)) == 1
+
+
+@pytest.mark.parametrize("tries, seconds", [(1, 30), (2, 120), (3, 600)])
+def test_each_wait_stays_within_a_fifth_of_its_length(monkeypatch: pytest.MonkeyPatch, tries: int, seconds: int) -> None:
+    model_down(monkeypatch)
+    upload()
+    with connect() as conn:
+        conn.execute("UPDATE jobs SET tries = %s WHERE user_id = %s", (tries - 1, TEST_USER))
+    run_all()
+    row = one("SELECT extract(epoch FROM next_try_at - now()) FROM jobs WHERE user_id = %s", TEST_USER)
+    assert row is not None and seconds * 0.8 - 5 <= float(str(row[0])) <= seconds * 1.2
+    assert worker.claim() is None  # not before its time
+
+
+def test_a_scan_fails_at_once_with_one_try() -> None:
+    upload(pdf("12-scanned.pdf"))
+    run_all()
+    assert (listed()[0]["state"], listed()[0]["tries"]) == ("failed", 1)
+
+
+def test_a_missing_model_is_dead_after_one_try(monkeypatch: pytest.MonkeyPatch) -> None:
+    model_down(monkeypatch, ModelMissingError)
+    upload()
+    run_all()
+    job = listed()[0]
+    assert (job["state"], job["tries"], job["code"], job["message"]) == ("dead", 1, "model_missing", jobs.MESSAGES["model_missing"])
+    assert waiting_file(file_hash(pdf())).exists()
+
+
+def test_an_unexpected_error_is_tried_again_after_a_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    model_down(monkeypatch, RuntimeError)
+    upload()
+    run_all()
+    assert (listed()[0]["state"], listed()[0]["tries"]) == ("waiting", 1) and worker.claim() is None
+    run_every_try()
+    assert (listed()[0]["state"], listed()[0]["code"]) == ("dead", "save_failed")
+
+
+def test_a_database_failure_in_the_middle_of_a_job_saves_the_pdf_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    def lost(*args: object) -> None:
+        raise psycopg.OperationalError("gone")
+
+    upload()
+    with monkeypatch.context() as patch:
+        patch.setattr("app.core.audit.record", lost)
+        run_all()
+    assert list_documents(TEST_USER) == [] and listed()[0]["state"] == "waiting"
+    end_waits()
+    run_all()
+    assert len(list_documents(TEST_USER)) == 1 and listed()[0]["state"] == "done"
+
+
+def test_a_dead_job_started_again_is_saved_and_audited_once(monkeypatch: pytest.MonkeyPatch,
+                                                            capsys: pytest.CaptureFixture[str]) -> None:
+    with monkeypatch.context() as patch:
+        model_down(patch, ModelMissingError)
+        job_id = upload(name="secret-name.pdf")
+        run_all()
+
+    dead_jobs.main(["list"])
+    dead_jobs.main(["start", str(job_id)])
+    printed = capsys.readouterr().out
+    assert f"{job_id}  model_missing" in printed and f"Job {job_id} started again." in printed and "secret-name" not in printed
+    assert (listed()[0]["state"], listed()[0]["tries"], listed()[0]["code"]) == ("waiting", 0, None)
+
+    run_all()
+    assert listed()[0]["state"] == "done" and len(list_documents(TEST_USER)) == 1
+    assert one("SELECT count(*) FROM audit_log WHERE user_id = %s AND action = 'owner_restart_job' AND thing_id = %s",
+               TEST_USER, str(job_id)) == (1,)
+    assert dead_jobs.start(job_id) == "not_dead"
+
+
+def test_starting_by_code_starts_those_jobs_and_no_others(monkeypatch: pytest.MonkeyPatch) -> None:
+    with monkeypatch.context() as patch:
+        model_down(patch, ModelMissingError)
+        upload()
+        run_all()
+    with monkeypatch.context() as patch:
+        model_down(patch)
+        upload(pdf("05-mri-lumbar.pdf"), "other.pdf")
+        run_every_try()
+
+    dead_jobs.main(["start", "--code", "model_down"])
+
+    assert {job["title"]: job["state"] for job in listed()} == {"knee.pdf": "dead", "other.pdf": "waiting"}
+
+
+def test_a_dead_job_whose_file_has_an_unfinished_job_is_skipped() -> None:
+    dead = upload()
+    with connect() as conn:
+        conn.execute("UPDATE jobs SET state = 'dead', code = 'save_failed', finished_at = now() WHERE id = %s", (dead,))
+        conn.execute("INSERT INTO jobs (user_id, file_hash, original_name, state) VALUES (%s, %s, 'a.pdf', 'waiting')",
+                     (TEST_USER, file_hash(pdf())))
+
+    assert dead_jobs.start(dead) == "skipped"
+    assert one("SELECT state FROM jobs WHERE id = %s", dead) == ("dead",)
+
+
+def test_a_job_whose_file_is_gone_says_so(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO)
+    job_id = upload()
     waiting_file(file_hash(pdf())).unlink()
     run_all()
+    assert f"job {job_id} failed: file_missing" in caplog.messages and f"job {job_id} done" not in caplog.messages
     assert (listed()[0]["code"], listed()[0]["message"]) == ("file_missing", "The file is missing. Upload it again.")
 
 
@@ -261,6 +393,7 @@ def test_the_worker_goes_on_after_an_error_and_takes_the_job_again(monkeypatch: 
         pass
 
     def sleep(seconds: float) -> None:
+        end_waits()
         if list_documents(TEST_USER):
             raise Idle  # the job is saved: leave the loop
 
@@ -281,10 +414,10 @@ def test_a_dead_job_expires_while_the_queue_is_empty() -> None:
 
 
 def test_a_failed_job_never_removes_a_saved_pdf_that_another_database_may_list(monkeypatch: pytest.MonkeyPatch) -> None:
-    def down(chunks: object) -> object:
-        raise ModelUnavailableError("down")
+    def refused(chunks: object) -> object:
+        raise PdfRefused("unreadable")
 
-    monkeypatch.setattr(ingest, "fields_of", down)
+    monkeypatch.setattr(ingest, "fields_of", refused)
     saved = ingest.final_path(file_hash(pdf()))
     ingest.write_file(saved, pdf())  # saved by the app on another database, which shares the folder
     upload()
@@ -451,10 +584,10 @@ def test_two_users_with_the_same_file_get_two_documents_and_one_file() -> None:
 
 
 def test_the_same_file_uploaded_after_a_failure_is_a_new_job(monkeypatch: pytest.MonkeyPatch) -> None:
-    def down(chunks: object) -> object:
-        raise ModelUnavailableError("down")
+    def refused(chunks: object) -> object:
+        raise PdfRefused("unreadable")
 
-    monkeypatch.setattr(ingest, "fields_of", down)
+    monkeypatch.setattr(ingest, "fields_of", refused)
     first = upload()
     run_all()
 

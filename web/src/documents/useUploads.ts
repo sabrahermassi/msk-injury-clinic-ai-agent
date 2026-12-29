@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchJobs, uploadDocument, UploadFailed, type Job } from "./api";
 
-// "sending": not yet on the server. "waiting" and "reading": a job the worker has not finished.
-export type Status = "sending" | "waiting" | "reading" | "saved" | "already" | "refused" | "unsure";
+// "sending": not yet on the server. "waiting", "retrying" and "reading": a job the worker has not finished.
+export type Status = "sending" | "waiting" | "retrying" | "reading" | "saved" | "already" | "refused" | "unsure";
 export type Upload = { key: number; name: string; status: Status; message: string; jobId?: number };
 
 const POLL_MS = 2000;
@@ -14,13 +14,14 @@ function blankPagesNote(pages: number[]): string {
 }
 
 function fromJob(job: Job): Pick<Upload, "status" | "message"> {
+  if (job.state === "waiting" && job.tries > 0) return { status: "retrying", message: "" };
   if (job.state === "uploading" || job.state === "waiting") return { status: "waiting", message: "" };
   if (job.state === "running") return { status: "reading", message: "" };
   if (job.state === "done") return { status: "saved", message: `${job.chunks} sections made searchable.` + blankPagesNote(job.blank_pages) };
   return { status: "refused", message: job.message ?? "Upload it again." };
 }
 
-const unfinished = (upload: Upload) => upload.jobId !== undefined && (upload.status === "waiting" || upload.status === "reading");
+const unfinished = (upload: Upload) => upload.jobId !== undefined && (upload.status === "waiting" || upload.status === "retrying" || upload.status === "reading");
 
 // Kept above the pages: an upload goes on while another page is shown. `finished` goes up as each file ends.
 export function useUploads(opened: boolean) {
