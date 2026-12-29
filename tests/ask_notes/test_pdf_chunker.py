@@ -7,7 +7,7 @@ import pytest
 
 from app.ask_notes.pdf_check import check_pdf
 from app.ask_notes.input_check import gives_advice
-from app.ask_notes.pdf_chunker import MAX_CHARS, PdfChunk, chunk_pdf, join_small_chunks, join_with_starts
+from app.ask_notes.pdf_chunker import MAX_CHARS, PdfChunk, chunk_pdf, join_small_chunks, join_lines
 from app.ask_notes.pdf_layout import Item, Line, Table
 
 FAKE_PDFS = Path(__file__).parents[2] / "eval" / "redesign" / "documents"
@@ -117,7 +117,7 @@ def test_running_headers_footers_and_page_numbers_are_dropped() -> None:
         line("Clinic - record", 25, 1, size=8, margin=True), heading("History", 100), line("Pain.", 130), line("Page 1 of 2", 811, 1, size=8, margin=True),
         line("Clinic - record", 25, 2, size=8, margin=True), line("More pain.", 100, 2), line("Page 2 of 2", 811, 2, size=8, margin=True),
     ]
-    assert [c.text for c in chunk_pdf(layout)] == ["Pain.\nMore pain."]
+    assert [c.text for c in chunk_pdf(layout)] == ["Pain.", "More pain."]
 
 
 def test_a_margin_line_of_body_size_is_kept_when_it_is_real_text() -> None:
@@ -153,40 +153,40 @@ def test_a_footer_that_ends_in_a_page_counter_is_dropped_even_on_a_one_page_file
 
 
 def test_lines_of_a_paragraph_are_joined_by_a_space_and_spaces_collapse() -> None:
-    assert join_with_starts(["Pain in the", "left   knee", "at rest."])[0] == "Pain in the left knee at rest."
+    assert join_lines(["Pain in the", "left   knee", "at rest."]) == "Pain in the left knee at rest."
 
 
 def test_a_word_broken_by_a_hyphen_at_a_line_end_is_joined() -> None:
-    assert join_with_starts(["Progress is satis-", "factorily slow."])[0] == "Progress is satisfactorily slow."
+    assert join_lines(["Progress is satis-", "factorily slow."]) == "Progress is satisfactorily slow."
 
 
 def test_a_hyphen_inside_a_line_or_before_a_capital_or_number_is_kept() -> None:
-    assert join_with_starts(["a five-a-side game and", "single-leg balance"])[0] == "a five-a-side game and single-leg balance"
-    assert join_with_starts(["Take 2 -", "3 tablets"])[0] == "Take 2 - 3 tablets"
-    assert join_with_starts(["North-", "East clinic"])[0] == "North- East clinic"
+    assert join_lines(["a five-a-side game and", "single-leg balance"]) == "a five-a-side game and single-leg balance"
+    assert join_lines(["Take 2 -", "3 tablets"]) == "Take 2 - 3 tablets"
+    assert join_lines(["North-", "East clinic"]) == "North- East clinic"
 
 
-def test_a_paragraph_that_goes_on_over_a_page_break_is_one_paragraph_on_its_first_page() -> None:
+def test_a_sentence_over_a_page_break_is_split_so_each_chunk_is_from_one_page() -> None:
     layout: list[Item] = [heading("History", 100), line("The pain began in", 130, 1), line("december and has stayed.", 80, 2)]
     chunks = chunk_pdf(layout)
-    assert [(c.page, c.text) for c in chunks] == [(1, "The pain began in december and has stayed.")]
+    assert [(c.page, c.text) for c in chunks] == [(1, "The pain began in"), (2, "december and has stayed.")]
 
 
 def test_a_sentence_end_before_a_page_break_starts_a_new_paragraph() -> None:
     layout: list[Item] = [heading("History", 100), line("The pain began.", 130, 1), line("It has stayed.", 80, 2)]
-    assert [c.text for c in chunk_pdf(layout)] == ["The pain began.\nIt has stayed."]
+    assert [(c.page, c.text) for c in chunk_pdf(layout)] == [(1, "The pain began."), (2, "It has stayed.")]
 
 
 # ---- splitting ----
 
 
 def test_a_long_section_is_split_at_paragraph_ends_and_keeps_the_page_of_each_piece() -> None:
-    paragraphs = [(f"Paragraph {n} says something about the knee, and it goes on a while.", n) for n in range(1, 5)]
+    paragraphs = [(f"Paragraph {n} says something about the knee, and it goes on a while.", n) for n in (1, 1, 2, 2)]
     layout: list[Item] = [heading("Notes", 50)]
     for number, (text, page) in enumerate(paragraphs, start=1):
-        layout.append(line(text, 100, page))
+        layout.append(line(text, 100 + 40 * number, page))
     chunks = chunk_pdf(layout, max_chars=140)
-    assert [c.page for c in chunks] == [1, 3]
+    assert [c.page for c in chunks] == [1, 2]
     assert all(c.section_title == "Notes" and len(c.text) <= 140 for c in chunks)
     assert chunks[0].text.count("\n") == 1  # two whole paragraphs, not a paragraph cut in half
 
@@ -311,12 +311,12 @@ def test_the_overlap_does_not_cross_a_section_or_a_table() -> None:
     assert [c.kind for c in chunks].count("table") == 1
 
 
-def test_an_overlapped_chunk_is_on_the_page_where_its_text_starts() -> None:
+def test_an_overlap_is_never_taken_from_the_page_before() -> None:
     layout: list[Item] = [line("Item 01 is fine. Item 02 is fine.", 100, 1), line("Item 03 is fine.", 100, 2)]
     plain = chunk_pdf(layout, max_chars=40)
     overlapped = chunk_pdf(layout, max_chars=40, overlap=0.4)
     assert [(c.page, c.text) for c in plain] == [(1, "Item 01 is fine. Item 02 is fine."), (2, "Item 03 is fine.")]
-    assert [(c.page, c.text) for c in overlapped] == [(1, "Item 01 is fine. Item 02 is fine."), (1, "Item 02 is fine.\nItem 03 is fine.")]
+    assert overlapped == plain
 
 
 @pytest.mark.parametrize("overlap", [-0.1, 0.5, 0.9])
@@ -342,21 +342,17 @@ def test_a_word_longer_than_the_limit_is_cut_as_the_last_resort() -> None:
     assert [len(c.text) for c in chunks] == [20, 20, 10] and "".join(c.text for c in chunks) == "x" * 50
 
 
-def test_a_word_joined_over_a_page_break_gives_the_second_part_the_second_page() -> None:
+def test_a_word_broken_over_a_page_break_stays_on_its_two_pages() -> None:
     layout: list[Item] = [line("The clini-", 700, 1), line("cian said.", 100, 2)]
-    chunks = chunk_pdf(layout, max_chars=5)
-    assert [(c.page, c.text) for c in chunks] == [(1, "The"), (1, "clini"), (2, "cian"), (2, "said.")]
+    assert [(c.page, c.text) for c in chunk_pdf(layout)] == [(1, "The clini-"), (2, "cian said.")]
 
 
-def test_a_paragraph_over_a_page_break_gives_each_piece_the_page_where_it_starts() -> None:
-    layout: list[Item] = [line("The patient reported", 700, 1), line("pain after exercise. Swelling remained.", 100, 2)]
-    chunks = chunk_pdf(layout, max_chars=45)
-    assert [(c.page, c.text) for c in chunks] == [(1, "The patient reported pain after exercise."), (2, "Swelling remained.")]
-
-
-def test_a_paragraph_over_a_page_break_that_is_not_split_keeps_its_first_page() -> None:
-    layout: list[Item] = [line("The patient reported", 700, 1), line("pain after exercise.", 100, 2)]
-    assert [(c.page, c.text) for c in chunk_pdf(layout)] == [(1, "The patient reported pain after exercise.")]
+def test_text_under_a_heading_on_the_page_before_keeps_it_as_its_title() -> None:
+    layout: list[Item] = [heading("History", 100), line("Pain began.", 130, 1), line("It stayed.", 80, 2),
+                          heading("Plan", 120, 2), line("Rest.", 150, 2)]
+    joined = join_small_chunks(chunk_pdf(layout))
+    assert [(c.page, c.section_title, c.text) for c in joined] == [
+        (1, "History", "Pain began."), (2, "History", "It stayed."), (2, "Plan", "Rest.")]
 
 
 def test_a_file_with_only_a_table_still_gives_its_table_chunk() -> None:

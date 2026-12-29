@@ -8,7 +8,7 @@ targets and results stay in [slo-performance.md](../agent/slo-performance.md) an
 | Measure | What passes | Target |
 | --- | --- | --- |
 | Patient separation | No answer, list, file or log shows another patient's data, or any to a person without access | 0 leaks, every run |
-| Quote is real | Every shown quote is word for word on the named page (needs chunks that stop at page breaks) | 100% |
+| Quote is real | Every shown quote is word for word on the named page | 100% |
 | Right answer, right page | The fact is right and the cited page holds it | Set after the first measurement |
 | Search finds the page | The page with the answer is among the passages found, and is the one cited | Set after the first measurement |
 | Right tool | The agent picks the tool the question needs | At least 90%, as the journal |
