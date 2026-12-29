@@ -362,6 +362,12 @@ FastAPI answers on `:8000`. The page never calls it directly. FastAPI's own page
 - Every request body rejects unknown fields (`StrictRequest`), so a misspelled field is an error, not ignored.
 - On the agent stream, a failure after the start becomes an `error` event, as on the TS API.
 
+## Limits
+
+Over a limit, a route answers `429` with `Retry-After` (seconds). Python's body is `{"detail": {"code": "rate_limited", "message": ...}}`; the TS API answers `{"error": message, "code": "rate_limited"}` and keeps the header. Limited: questions, Doctor summary highlights, saving a note, PDF upload, log in, invite, reset and Delete my account. A full PDF library is `409` `library_full`. A crisis message is never refused, and a medical warning comes first, inside the stream. The numbers are in the root `README.md`.
+
+The TS API sends Python the browser's address in `X-Client-Address`, replacing anything the browser sent (`TRUSTED_PROXIES` when a proxy is in front).
+
 ## Document endpoints
 
 The document routes are designed here from the [PDF ingestion spec](pdf-ingestion-spec.md) and the [data model](data-model.md). Each exists on both hops: the page calls `/api/documents...` on the TS API, which calls the same path without `/api` on Python.
@@ -483,14 +489,14 @@ Error events in the answer stream have the same three fields.
 
 ### Accounts
 
-The routes of #220 are built: see [`/api/auth/...`](#accounts-apiauth). #235 adds `429` to log in, the invite and the reset. The rows for `me` and the invite show what #239 adds.
+The routes of #220 are built: see [`/api/auth/...`](#accounts-apiauth). Log in, the invite, the reset and Delete my account answer `429` over a limit. The rows for `me` and the invite show what #239 adds.
 
 | Route | Request | Success | Refused | Issue |
 | --- | --- | --- | --- | --- |
 | `GET /api/auth/me` | none | `200` `{email, demo, needs_consent}` | `401` | #239, #238 |
 | `POST /api/auth/invite` | `{code, email, password, agreed, version}` | `204` and the cookie | `400` `bad_link`, `409` `email_in_use`, `422` `weak_password`, `429` | #239, #235 |
 | `POST /api/auth/consent` | `{version}` | `204` | `401`, `422` | #239 |
-| `POST /api/account/delete` | `{password}` | as today | adds `429` | #235 |
+| `POST /api/account/delete` | `{password}` | as today | also `429` (built) | #235 |
 | `POST /api/account/export` | `{password}` | `200`, a zip as it is made | `403` `wrong_password`, `403` `demo`, `429` | #239 |
 | `GET /api/privacy` | none | `200` `{name, contact, version}` | | #239 |
 | `POST /api/demo` | none | `204` and the cookie | `429`, `503` `demo_off` | #238 |
@@ -499,7 +505,7 @@ The routes of #220 are built: see [`/api/auth/...`](#accounts-apiauth). #235 add
 
 ### PDF jobs (#224 and later)
 
-The queue and the job list are built (see "Document endpoints"). A temporary failure is tried again ("Waiting to try again" on the page). Still planned: `hidden_pages` (#280), and on the upload `409` `library_full`, `403` `demo` (#238) and `429` (#235).
+The queue and the job list are built (see "Document endpoints"). A temporary failure is tried again ("Waiting to try again" on the page). The upload answers `409` `library_full` and `429` `rate_limited` over a limit. Still planned: `hidden_pages` (#280), and on the upload `403` `demo` (#238).
 
 ### A changed PDF file (#280)
 
@@ -531,7 +537,7 @@ A switched-off route answers `503` with a fixed code and a message the page show
 
 As today, with these additions:
 
-- `waiting`: sent while the question waits in line. After 30 seconds, an `error` event with code `busy` (#235).
+- `waiting`: sent while the question waits in line. After 30 seconds, an `error` event with code `busy`. Not built (#332).
 - The `200` is sent only after Python accepted the question, so `401` and `429` arrive as statuses.
 - **Stop button or a lost connection:** the agent stops before its next step (#229). A confirmed save is never stopped half way.
 - **Quote check, unchanged:** text events are the answer as written, not yet checked. A failed check sends `reset`. Only the `done` event is the checked answer, with its citations.
@@ -540,4 +546,4 @@ As today, with these additions:
 
 - `POST /api/journal`: `limit` (50, at most 100) and `cursor`; answers `notes` and `next_cursor` (#241).
 - `PUT /api/notes/:id/fields`: also `injury` and `cause` (#237).
-- "Show treatments and effects" waits in the same line: `503` `busy`.
+- "Show treatments and effects" waits in the same line: `503` `busy` (#332).

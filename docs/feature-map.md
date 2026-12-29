@@ -16,4 +16,5 @@ What the app does, in the user's words, and where each part lives. Every web rou
 | **Doctor summary** | Choose pain areas and get one sheet by topic, with the source of every line; remove a wrong line, and print it. | "Doctor summary" | `web/src/journal/SummaryPage.tsx` | `GET /api/journal/summary`, `POST /api/journal/summary/highlights` |
 
 - **The agent** is what answers on the Ask page. It is never called an assistant.
+- **Limits:** asking, saving, uploading, summaries and logging in can each be refused for a while, and the page says when to try again (numbers in the root `README.md`).
 - **The Search page** was called Journal. Search there uses no language model; a question goes to Ask.

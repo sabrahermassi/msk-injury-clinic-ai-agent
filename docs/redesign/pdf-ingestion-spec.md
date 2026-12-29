@@ -190,6 +190,8 @@ Every refusal says what is wrong and what to do, in plain words. The message is 
 | Ollama is down or too slow | `503` | `model_down` | The model is not responding. Check that Ollama is running, then try again. |
 | No file, or more than one | `400` | `bad_upload` | Upload exactly one PDF file. |
 | The database or the disk failed | `500` | `save_failed` | Saving failed. Nothing was saved. Try again. |
+| The library is full (200 files or 500 MB) | `409` | `library_full` | Your library is full (200 PDFs or 500 MB). Delete a PDF first. |
+| Over 20 uploads a day | `429` | `rate_limited` | Says which limit, and when to try again. |
 | The same file again | `200` | none | Not an error: the saved document, with `created: false`. |
 
 - **Nothing is half saved.** Every refusal leaves the database and `data/docs/` as they were.

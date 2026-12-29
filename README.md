@@ -169,7 +169,7 @@ uv sync
 ollama pull qwen3.5:4b
 ollama pull nomic-embed-text
 ollama pull llama-guard3:8b
-cp .env.example .env
+cp .env.example .env   # then set RATE_LIMIT_KEY in .env: the app does not start without it
 docker compose up -d --wait
 uv run --env-file .env python -m app.ask_notes.setup_db
 ```
@@ -320,6 +320,22 @@ ALLOWED_ORIGINS=http://localhost:5173,https://journal.example.com
 ```
 
 The AI service reads them from `.env`. The TS API does not read `.env`, so set them in its terminal too. This check stops websites in a browser, not other devices: a program can send any Host it likes. Never set `API_HOST=0.0.0.0`: there is no HTTPS yet, so your network could read the session and the notes, whatever these lists say.
+
+**Limits.** One person or a script can't take the whole model or keep guessing passwords. Over a limit the app says which one and when to try again.
+
+| What | Limit |
+| --- | --- |
+| Questions | 1 at a time, 20 in 5 minutes, 200 a day, per user |
+| Summary requests | 100 in 5 minutes, 500 a day, per user |
+| Emergency guard model | 1 at a time, 40 in 5 minutes, per user; over it the phrase lists still check |
+| Saved notes | 100 a day, per user (a save you confirm is counted, never refused) |
+| PDFs | 20 uploads a day; 200 files and 500 MB kept, per user |
+| Wrong passwords | 5 in 15 minutes per email, 20 per network address |
+| Invite and reset links | 20 tries in 15 minutes per network address |
+
+A crisis message is never limited, and a medical warning is always shown. The terminal chat, the MCP server, owner commands and Journal search have no limits. To change one, set `RATE_LIMIT_<KIND>` in `.env` (the kinds are in `app/core/rate_limits.py`); a wrongly written one stops the app at startup.
+
+Emails and addresses are counted only as an HMAC with `RATE_LIMIT_KEY`, a long random text of your own, and counts are deleted after 24 hours. Updating an older copy: add the key to `.env`, back up, then run `setup_db`.
 
 **Behind a proxy.** Set `TRUSTED_PROXIES` to the number of proxies in front of the TS API, in its terminal: it does not read `.env`. Unset, every visitor has the proxy's address, so one person's wrong passwords can block the log in for everyone for 15 minutes. Set it only when a proxy is really there, or a visitor can choose their own address.
 
