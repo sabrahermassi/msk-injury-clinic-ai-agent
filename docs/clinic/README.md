@@ -129,8 +129,9 @@ The clinic chat is its own path through the agent, not the journal's with a pati
 | The emergency warning speaks to the person asking | Staff may only be describing a patient | N10 |
 
 **Known limit: "last", "first" and "how many".** Search gives the model 5 pieces of text, not every PDF. A patient
-with 8 injections across 8 PDFs may get 5 counted, or an older one named as the last. It stays until the agent can
-read the timeline, and no ticket adds that yet.
+with 8 injections across 8 PDFs may get 5 counted, or an older one named as the last. Until then, such an answer says it
+covers only the passages found. The agent reads the [treatment timeline](#treatment-timeline) for these questions once
+[#345](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/345) is built.
 
 ## Treatment timeline
 
