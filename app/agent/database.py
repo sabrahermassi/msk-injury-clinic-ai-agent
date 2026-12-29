@@ -224,7 +224,7 @@ def known_body_parts(user_id: str) -> list[str]:
 
 
 def cell(value: Any) -> str:
-    text = "null" if value is None else str(value)
+    text = "null" if value is None else " ".join(str(value).splitlines())  # one row is one line: shorten() drops rows
     return text[:MAX_CELL_CHARS] + ("..." if len(text) > MAX_CELL_CHARS else "")
 
 
