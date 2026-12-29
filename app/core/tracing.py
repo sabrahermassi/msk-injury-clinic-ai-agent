@@ -21,7 +21,7 @@ from opentelemetry.trace import Span, Status, StatusCode, Tracer
 logger = logging.getLogger(__name__)
 
 PROJECT = "injury-journal"
-SEND_TIMEOUT_S = 5  # also the longest a stopping service waits for Phoenix
+SEND_TIMEOUT_S = 5  # for one send: a stopping service can wait about 30 s for what is still queued
 UNKNOWN_TOOL = "unknown_tool"
 # The only names a step's span can have. A logged function that is not here makes no span.
 STEP_NAMES = {

@@ -166,14 +166,15 @@ def test_summary_per_feature(real_save: str) -> None:
 
 @needs_db
 def test_the_worker_deletes_rows_older_than_30_days_but_keeps_eval_rows(real_save: str) -> None:
-    rows = [(31, None), (29, None), (31, "run-1")]
-    traces = [QueryTrace(feature="agent", user_id=real_save, run_id=run_id, outcome="stopped") for _, run_id in rows]
+    rows: list[tuple[int, query_log.Feature, str | None]] = [
+        (31, "agent", None), (29, "agent", None), (31, "agent", "run-1"), (31, "eval", None)]
+    traces = [QueryTrace(feature=feature, user_id=real_save, run_id=run_id, outcome="stopped") for _, feature, run_id in rows]
     with connect(with_vectors=False) as conn:
-        for trace, (days, _) in zip(traces, rows, strict=True):
+        for trace, (days, _, _) in zip(traces, rows, strict=True):
             query_log.save(trace)
             conn.execute("UPDATE query_log SET created_at = now() - make_interval(days => %s) WHERE request_id = %s",
                          (days, trace.request_id))
     worker.clean_query_log()
     with connect(with_vectors=False) as conn:
         kept = {row[0] for row in conn.execute("SELECT request_id FROM query_log WHERE user_id = %s", (real_save,))}
-    assert kept == {traces[1].request_id, traces[2].request_id}
+    assert kept == {t.request_id for t in traces[1:]}

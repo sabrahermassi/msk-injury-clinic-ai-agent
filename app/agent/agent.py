@@ -1184,7 +1184,7 @@ def run_agent(
         except ToolTimeoutError:
             return f"The {name} tool timed out after {tool_timeout:g} seconds. No result.", "timed_out"
         except Exception as error:  # the model gets the error as the result; the loop goes on
-            if is_database_down(error) or isinstance(error, ModelMissingError):
+            if is_database_down(error) or isinstance(error, (ModelMissingError, llm.PromptTooLongError)):
                 raise
             logger.warning("tool %s returned an error to the model: %s", name, error_summary(error))
             return error_result(name, error), "error"

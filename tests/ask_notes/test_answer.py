@@ -622,3 +622,12 @@ def test_a_prompt_too_long_loses_the_lowest_ranked_passages(model: Prompts, monk
     answer_from_chunks("Did I need an X-ray?", CHUNKS)
     sent = model[0][-1]["content"]
     assert CHUNKS[0].text in sent and CHUNKS[1].text not in sent and "Did I need an X-ray?" in sent
+
+
+def test_the_second_try_also_drops_passages_to_fit(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_replies(monkeypatch, model, "not json", GOOD)
+    monkeypatch.setattr(llm, "MAX_PROMPT_CHARS", llm.prompt_chars(build_messages("Did I need an X-ray?", CHUNKS)))
+    answer_from_chunks("Did I need an X-ray?", CHUNKS)
+    first, second = model
+    assert CHUNKS[1].text in first[1]["content"] and CHUNKS[1].text not in second[1]["content"]
+    assert len(second) == 4 and second[2]["content"] == "not json"
