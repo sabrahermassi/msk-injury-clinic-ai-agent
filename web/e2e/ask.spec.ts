@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { answerToday, openAsk } from "./first-page.ts";
 
 // The API is answered here with made-up data: no Python, no database, no model.
@@ -130,4 +130,37 @@ test("an error shows the request id, so it can be reported", async ({ page }) =>
   await page.getByRole("button", { name: "Ask", exact: true }).click();
 
   await expect(page.getByRole("alert")).toContainText("Request id: 3f2a9c1e");
+});
+
+const HALF = "Your calf notes from March say the pain";
+
+async function expectCutAnswerKept(page: Page, events: object[], alert: string) {
+  await answerToday(page);
+  await page.route("**/api/agent/stream", (route) =>
+    route.fulfill({
+      contentType: "text/event-stream",
+      headers: { "X-Request-ID": "3f2a9c1e-5d4e-4f6a-9b7c-1a2b3c4d5e6f" },
+      body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""),
+    }),
+  );
+
+  await openAsk(page);
+  await page.getByPlaceholder("Ask about your injuries").fill("How was my calf?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+
+  await expect(page.getByRole("alert")).toContainText(`${alert} Request id: 3f2a9c1e`);
+  await expect(page.getByText(HALF)).toBeVisible();
+  await expect(page.getByText("The answer was cut. It is not checked.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
+}
+
+test("after a lost connection, the half-written answer stays, marked as not checked", async ({ page }) => {
+  // the stream ends with no done event: the connection was lost
+  await expectCutAnswerKept(page, [{ type: "text", text: HALF }], "Connection lost.");
+});
+
+test("when the AI service drops, the half-written answer stays too", async ({ page }) => {
+  // what the TS API sends when the Python stream drops
+  const lost = { type: "error", message: "Connection to the AI service was lost.", lost: true };
+  await expectCutAnswerKept(page, [{ type: "text", text: HALF }, lost], lost.message);
 });

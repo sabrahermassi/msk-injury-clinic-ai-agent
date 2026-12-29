@@ -10,7 +10,7 @@ from typing import Any
 
 from ollama import ChatResponse, Client, Message  # noqa: TID251 - the one place that calls the chat model
 
-from app.core import model_call, query_log, tracing
+from app.core import cancel, model_call, query_log, tracing
 from app.core.env import require_env
 from app.core.step_log import logged
 
@@ -91,6 +91,7 @@ def log_if_empty(content: str, calls: object, written: int | None) -> None:
 @logged
 def chat(messages: list[dict[str, str]], model: str | None = None, max_tokens: int | None = None) -> str:
     """One JSON answer. max_tokens stops a model that never closes its answer (a list it keeps adding to); None means no limit."""
+    cancel.check()
     check_size(messages)
     model = model or require_env("LLM_MODEL")
     client = Client(host=require_env("OLLAMA_URL"), timeout=model_call.TIMEOUT_SECONDS)
@@ -119,6 +120,7 @@ def chat_with_tools(
     No format="json" here: it forces a JSON text reply, which stops the model from calling tools.
     tools=None means the model can only answer in text.
     """
+    cancel.check()
     check_size(messages, tools)
     model = model or require_env("LLM_MODEL")
     client = Client(host=require_env("OLLAMA_URL"), timeout=model_call.TIMEOUT_SECONDS)
@@ -171,6 +173,7 @@ def chat_with_tools_stream(
     A stream that ends without Ollama's last record (done) was cut off: its text is not a whole answer,
     so ModelUnavailableError is raised instead of returning it.
     """
+    cancel.check()
     check_size(messages, tools)
     ends_at = None if time_left is None else now() + time_left
     model = model or require_env("LLM_MODEL")
@@ -224,6 +227,7 @@ def chat_with_tools_stream(
                     item = parts.get(timeout=waiting)
             except queue.Empty:
                 raise StreamTooSlowError(f"the answer took longer than {time_left:.0f} s") from None
+            cancel.check()  # the finally below closes the stream, so Ollama stops writing
             if item is None:
                 break
             if isinstance(item, Exception):
@@ -253,6 +257,7 @@ def chat_stream(messages: list[dict[str, str]], model: str | None = None) -> Gen
     Connecting (up to the first piece) gets the timeout and one retry. If the caller stops reading,
     closing this generator closes the HTTP stream, so Ollama stops generating.
     """
+    cancel.check()
     check_size(messages)
     model = model or require_env("LLM_MODEL")
     client = Client(host=require_env("OLLAMA_URL"), timeout=model_call.TIMEOUT_SECONDS)
@@ -272,6 +277,7 @@ def chat_stream(messages: list[dict[str, str]], model: str | None = None) -> Gen
     first, stream = model_call.call_model(start, "language", model)
     try:
         for part in itertools.chain([first] if first is not None else [], stream):
+            cancel.check()
             if part.done:  # the last piece carries the token counts
                 query_log.add_tokens(part.prompt_eval_count, part.eval_count)
             yield part.message.content or ""

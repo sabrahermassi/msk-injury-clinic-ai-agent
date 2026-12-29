@@ -87,7 +87,7 @@ flowchart LR
 | `reset` | The text sent so far was not the answer | none: clear it |
 | `check` | The answer check's verdict | `round`, `problems` (empty = passed) |
 | `done` | Last event of a run | see below |
-| `error` | Last event when the run failed | `message` |
+| `error` | Last event when the run failed | `message`; `lost: true` when the TS API lost the Python service after the stream had started |
 
 The `done` event:
 
@@ -109,7 +109,8 @@ The `done` event:
 
 - **An emergency is answered even when the session can't be used** (none, ended, or the database is down). A crisis gets only the crisis message. A medical emergency gets the warning, then an `error` event with the reason. Nothing is read or saved. Without a session only the phrase lists check the question; with the database down the crisis guard does too.
 - Once the stream has started, the status is already `200`, so errors arrive as an `error` event, never as a status code.
-- If the page closes or Stop is pressed, the TS API stops reading. The Python run still finishes in the background, bounded by the agent's own limits, but its reply is not kept in the chat memory and it leaves no Confirm card.
+- If the page closes or Stop is pressed, the TS API drops the request and the agent stops before its next step: no new model call or tool starts, and a streamed model answer is closed. A model call that is not streamed, or that has not sent its first piece, finishes first. The reply is not kept in the chat memory, it leaves no Confirm card and the question log says `stopped`. A confirmed save is never stopped.
+- After a lost connection the page keeps the words written so far, marked as cut and not checked, with "Try again".
 
 ### `POST /api/agent/confirm`
 

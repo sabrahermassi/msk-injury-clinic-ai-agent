@@ -112,7 +112,7 @@ from app.agent.tools import (
     reporting_reads,
     shown_sum,
 )
-from app.core import llm, query_log, tracing
+from app.core import cancel, llm, query_log, tracing
 from app.core.accounts import terminal_user
 from app.core.data_label import DATA_LABEL
 from app.core.links import passed_on_links
@@ -1178,6 +1178,7 @@ def run_agent(
         key = call_key(name, arguments)
         if key in earlier:
             return f"You already called {name} with these arguments. The result was: {earlier[key]}", "repeated"
+        cancel.check()  # outside the try: a stopped run is not a tool error
         try:
             with handing_over_sums():
                 content = run_with_timeout(lambda: registry.run(name, arguments), tool_timeout)
@@ -1230,6 +1231,7 @@ def run_agent(
     told = 0  # sums already passed on to the model
 
     while result.model_calls - repairs < max_steps:  # at most max_steps + MAX_REPAIRS model calls
+        cancel.check()
         if clock() - started > time_budget:
             result.stop_reason = "time_budget"
             return result

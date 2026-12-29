@@ -46,7 +46,9 @@ export function agentRoutes(python: AgentClient): Router {
       if (!controller.signal.aborted) {
         if (refusedNoSession(res, error)) return;
         console.error(error);
-        send(res, { type: "error", message: streamFailure(error, "Connection to the AI service was lost.") });
+        const message = streamFailure(error, "Connection to the AI service was lost.");
+        // lost: events were already sent and Python said nothing about the run, so the page keeps the words it has
+        send(res, res.headersSent ? { type: "error", message, lost: true } : { type: "error", message });
       }
     }
     startStream(res);
