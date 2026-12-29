@@ -91,7 +91,8 @@ def logged(function: Callable[P, R]) -> Callable[P, R]:
     def noted(opened: tracing.Step, args: tuple[Any, ...], result: Any) -> None:
         opened.found(result)
         if name == "ToolRegistry.run":  # the model writes the name: only one the app has is kept
-            opened.note(**{"tool.name": args[1] if args[1] in args[0].names() else tracing.UNKNOWN_TOOL})
+            known = safely(lambda given: given[1] if given[1] in given[0].names() else tracing.UNKNOWN_TOOL, args)
+            opened.note(**{"tool.name": known})
         if name == "guard_says_crisis" and result is None:  # off, failed or too slow: the lists decided alone
             opened.note(skipped=True)
 

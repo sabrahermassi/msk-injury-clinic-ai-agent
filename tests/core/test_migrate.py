@@ -115,7 +115,7 @@ def test_an_old_database_and_a_fresh_one_end_the_same_and_the_rows_are_kept(new_
 
     fresh = new_schema()
     migrate(fresh)
-    assert after == before
+    assert {t: [row[:len(before[t][0])] for row in after[t]] for t in tables} == before  # a new column comes last
     assert upgraded == structure(fresh)
     assert {row[0] for row in upgraded["tables"]} >= {*tables, "schema_migrations"}
 
