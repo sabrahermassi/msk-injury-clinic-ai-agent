@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from app.core import llm
 from app.ask_notes.agrees import other_side_only, unsupported
 from app.ask_notes.answer import (
     NOT_FOUND,
@@ -613,3 +614,11 @@ def test_an_undated_section_is_left_outside_the_last_entry() -> None:
     text = "3 May 2021\nRest.\n10 May 2021\nWalked.\nSummary\nWalking is now pain free."
     sent = build_messages("When?", [log_chunk(text, None)])[1]["content"]
     assert '<entry date="10 May 2021">\n10 May 2021\nWalked.\n</entry>\nSummary\nWalking is now pain free.' in sent
+
+
+def test_a_prompt_too_long_loses_the_lowest_ranked_passages(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_replies(monkeypatch, model, GOOD)
+    monkeypatch.setattr(llm, "MAX_PROMPT_CHARS", llm.prompt_chars(build_messages("Did I need an X-ray?", CHUNKS[:1])))
+    answer_from_chunks("Did I need an X-ray?", CHUNKS)
+    sent = model[0][-1]["content"]
+    assert CHUNKS[0].text in sent and CHUNKS[1].text not in sent and "Did I need an X-ray?" in sent

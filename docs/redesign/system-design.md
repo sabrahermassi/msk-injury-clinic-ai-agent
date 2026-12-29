@@ -463,7 +463,7 @@ What can go wrong, what guards against it, and what exists today.
 | Connected client reads the journal | Claude Desktop, Claude Code or Cursor are connected through MCP, and their model sees the note text a tool returns | Only the three read tools, read-only database role, an emergency check on askNotes and searchNotes (not askDatabase), note text labelled as data, stdio only (no network port). The client's own provider still receives what a tool returns, so connect only a client you trust with the journal. | Built and tested; the trust choice is the user's |
 | Lost pending write | The service restarts between "propose" and "Confirm" | Proposals are in the database for 24 hours, saved before the card is shown. Memory and paused questions stay in the process; the user asks again | Built and tested |
 | Wrong counts and averages | "How many times did I hurt my back?" | Known limit: the 3B model can't count reliably. Stretch: a stats tool that counts in code | Known limit |
-| Silently cut context | A long prompt loses older messages: the question or a tool result | `num_ctx` set on every chat call | Built. No token budget per call: a very large agent run can still pass 16,384 |
+| Silently cut context | A long prompt loses older messages: the question or a tool result | `num_ctx` set on every chat call | Built. Each prompt's size is estimated (characters ÷ 3) before the call and shortened if needed ([long prompts](#long-prompts-229)) |
 | Wrong extracted fields | Severity read as 8 instead of 3 | The user sees and fixes fields after saving; missing fields stay empty, never guessed. PDF fields are also checked against the text in code (`app/ask_notes/pdf_fields.py`, measured in the spec): 1 wrong of 120 on the fake PDFs with `qwen2.5:3b` | Built |
 | Health data in logs | A question's text ends up in a log | The query log holds ids and numbers only. As a second wall, every log line of the AI service and the MCP server is redacted before it is written (the TS API's `console.error` lines are not covered): emails, phone numbers and names become placeholders (`app/core/redact.py`). `tests/ask_notes/test_pii_not_stored.py` asks a question with a name, an email and a phone number and checks that none of them is in the query log row, a log line or the guard's memory | Built. Names are found by patterns (a title, a cue, two capitalised words), so a bare first name is missed. Conversation memory keeps the raw text in one process, by design: follow-up questions need it, and it is never written to disk or a log |
 | Runaway agent | The model keeps calling tools | At most 6 calls plus 2 repairs, a 90 s question budget, 30 s per tool, the same tool call never run twice. No token cap, by decision (see [slo-performance.md](../agent/slo-performance.md)). | Built. The 90 s budget is checked before each model call, not during a tool, so a question can run up to 30 s past it. |
@@ -558,7 +558,7 @@ reachable from the internet.
 - **The crisis guard must not wait.** It is its own model, and Ollama queues each model apart, so it waits only for other guard calls. That holds only while all three models stay loaded (`OLLAMA_MAX_LOADED_MODELS=3`). They still share the processor, and a guard slower than 5 s is skipped: the phrase lists decide alone, and catch 16 of 23. So:
   - The server test fails if the guard misses its 5 s once in 100 questions.
   - #238 checks the guard again while a PDF is being read. If it misses, the worker waits while a question runs.
-  - Every skipped guard check is a step in the trace, counted on the owner's dashboard (#229).
+  - Every skipped guard check is a step in the trace, seen in Phoenix (#229).
 - **One person cannot flood the guard** (#235). It runs before the limits, so it needs its own: one guard check at a time per user, and 40 in 5 minutes.
   - Over that, the phrase lists still check every message, and the refusal always shows the emergency numbers.
   - #235 tests it with 10 people asking at once, one of them flooding: the others' guard checks still answer within 5 s.
@@ -676,8 +676,11 @@ together), and a changed PDF file. An alert holds no text, name, email or user i
 
 ### Long prompts (#229)
 
-The size is estimated before each model call. If it would pass the limit, the oldest database rows and chat messages
-are shortened first, never the rules or the question. The step is recorded and counted.
+The size is estimated before each model call as characters ÷ 3. The limit is `NUM_CTX` minus 1,500 tokens kept for the
+reply. Over it, the agent shortens in this order: the oldest database rows (the earliest result first, rows dropped from
+its end), the oldest chat messages, then the lowest-ranked search results. askNotes drops its lowest-ranked passages, and
+reading a PDF's fields cuts the end of a very dense text. The rules and the question are never cut. A prompt that is still
+too long is not sent: the answer says why and asks for a narrower question. The trace records both cases (built).
 
 ### What changes from the MVP
 
@@ -687,7 +690,7 @@ are shortened first, never the rules or the question. The step is recorded and c
 | Proposals in memory | Proposals in the database, 24 hours. Memory and paused questions stay in the process | #221 |
 | PDF read inside the request | Job and worker | #222 |
 | Re-read means delete and upload | Generations | #225 |
-| One log row per question | Also one row per step, **ids and numbers only**: no question, prompt, answer, quote, note text or file name | #229 |
+| One log row per question | Also a trace of each step in Phoenix, **ids and numbers only**: no question, prompt, answer, quote, note text or file name (built) | #229 |
 | Six SQL files run again each time | Numbered migrations (built) | #218 |
 | Three error shapes | One: `{"error": {"code", "message", "request_id"}}` | #241 |
 

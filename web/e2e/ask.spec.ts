@@ -114,3 +114,20 @@ test("the heartbeat shows while the agent works, not while it waits for your OK"
   await expect(page.getByText("Waiting for your OK")).toBeVisible();
   await expect(heartbeat).toHaveCount(0);
 });
+
+test("an error shows the request id, so it can be reported", async ({ page }) => {
+  await answerToday(page);
+  await page.route("**/api/agent/stream", (route) =>
+    route.fulfill({
+      contentType: "text/event-stream",
+      headers: { "X-Request-ID": "3f2a9c1e-5d4e-4f6a-9b7c-1a2b3c4d5e6f" },
+      body: `data: ${JSON.stringify({ type: "error", message: "The agent failed. Try again." })}\n\n`,
+    }),
+  );
+
+  await openAsk(page);
+  await page.getByPlaceholder("Ask about your injuries").fill("How was my calf?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+
+  await expect(page.getByRole("alert")).toContainText("Request id: 3f2a9c1e");
+});

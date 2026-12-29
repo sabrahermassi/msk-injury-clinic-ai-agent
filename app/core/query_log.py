@@ -9,7 +9,10 @@ How it works:
 - At the end the trace is saved. Saving never raises: a failed log write must never break an answer.
 """
 
+import hashlib
+import hmac
 import logging
+import os
 import time
 import uuid
 from collections.abc import Iterator
@@ -21,6 +24,7 @@ from typing import Literal
 import httpx
 import psycopg
 
+from app.core import tracing as traces
 from app.core.env import require_env
 
 logger = logging.getLogger(__name__)
@@ -30,7 +34,7 @@ QuoteCheck = Literal["passed", "retried", "failed"]
 # needs_confirmation / needs_clarification: the run stopped to wait for the user (Run, Remember, Save, or a
 # clarifying question). An empty outcome would look like a crash.
 Outcome = Literal["answered", "refused", "not_found", "error", "timeout", "needs_confirmation",
-                  "needs_clarification"]  # the same labels as the CHECK rule in app/core/migrations/
+                  "needs_clarification", "stopped"]  # the same labels as the CHECK rule in app/core/migrations/
 Scope = Literal["in_scope", "out_of_scope", "urgent"]  # the same labels as the CHECK rule in app/core/migrations/
 TimingField = Literal["retrieval_ms", "generation_ms"]
 
@@ -63,6 +67,7 @@ class QueryTrace:
     reciprocal_rank: float | None = None
     faithful: bool | None = None  # the judge's verdict
     answer_relevant: bool | None = None
+    fingerprint: str | None = None
     started: float = field(default_factory=time.perf_counter, repr=False)
 
 
@@ -74,8 +79,25 @@ def current() -> QueryTrace | None:
     return _current.get()
 
 
+_no_key_warned = False
+
+
+def fingerprint(user_id: str, question: str) -> str | None:
+    """The same for the same question from the same user, so repeats can be counted without keeping the question."""
+    global _no_key_warned
+    key = os.environ.get("FINGERPRINT_KEY", "").strip()  # noqa: TID251 - optional
+    if not key:
+        if not _no_key_warned:
+            logger.warning("FINGERPRINT_KEY is not set: no question fingerprint is stored")
+            _no_key_warned = True
+        return None
+    said = " ".join(question.split()).lower()
+    return hmac.new(key.encode(), f"{user_id}\n{said}".encode(), hashlib.sha256).hexdigest()
+
+
 def add_tokens(input_tokens: int | None, output_tokens: int | None) -> None:
     """Add one model call's token counts. Ollama can leave them out, so None counts as 0."""
+    traces.count_tokens(input_tokens or 0, output_tokens or 0)
     trace = current()
     if trace is not None:
         trace.input_tokens += input_tokens or 0
@@ -105,10 +127,13 @@ def failure_outcome(error: BaseException) -> Outcome:
     return "error"
 
 
-def start(feature: Feature, user_id: str) -> QueryTrace:
+def start(feature: Feature, user_id: str, question: str | None = None) -> QueryTrace:
     """Begin a trace and make it the current one. Used by the streaming endpoint; most code uses tracing()."""
     trace = QueryTrace(feature=feature, user_id=user_id)
+    if question is not None:
+        trace.fingerprint = fingerprint(user_id, question)
     _current.set(trace)
+    traces.set_request(trace.request_id)
     return trace
 
 
@@ -116,12 +141,12 @@ INSERT = """
 INSERT INTO query_log (
     request_id, feature, user_id, scope, chunk_ids, scores, dropped_by_threshold, quote_check, outcome,
     input_tokens, output_tokens, retrieval_ms, generation_ms, total_ms,
-    run_id, case_id, search_mode, k, hit, recall, reciprocal_rank, faithful, answer_relevant
+    run_id, case_id, search_mode, k, hit, recall, reciprocal_rank, faithful, answer_relevant, fingerprint
 ) VALUES (
     %(request_id)s, %(feature)s, %(user_id)s, %(scope)s, %(chunk_ids)s, %(scores)s, %(dropped_by_threshold)s,
     %(quote_check)s, %(outcome)s, %(input_tokens)s, %(output_tokens)s, %(retrieval_ms)s, %(generation_ms)s,
     %(total_ms)s, %(run_id)s, %(case_id)s, %(search_mode)s, %(k)s, %(hit)s, %(recall)s, %(reciprocal_rank)s,
-    %(faithful)s, %(answer_relevant)s
+    %(faithful)s, %(answer_relevant)s, %(fingerprint)s
 )
 """
 
@@ -141,7 +166,7 @@ def as_row(trace: QueryTrace) -> dict[str, object]:
         "total_ms": ms(trace.total_ms), "run_id": trace.run_id, "case_id": trace.case_id,
         "search_mode": trace.search_mode, "k": trace.k, "hit": trace.hit, "recall": trace.recall,
         "reciprocal_rank": trace.reciprocal_rank, "faithful": trace.faithful,
-        "answer_relevant": trace.answer_relevant,
+        "answer_relevant": trace.answer_relevant, "fingerprint": trace.fingerprint,
     }
 
 
@@ -174,6 +199,7 @@ def tracing(feature: Feature, user_id: str) -> Iterator[QueryTrace]:
     """
     trace = QueryTrace(feature=feature, user_id=user_id)
     token = _current.set(trace)
+    traces.set_request(trace.request_id)
     try:
         yield trace
     except BaseException as error:

@@ -8,6 +8,7 @@ from typing import get_args, get_type_hints
 import httpx
 import pytest
 
+from app.ask_notes import worker
 from app.ask_notes.setup_db import setup_db
 from app.core import query_log
 from app.core.db import connect
@@ -69,7 +70,8 @@ def test_a_row_holds_ids_and_numbers_only() -> None:
     default, so only its type gives it away.
     """
     text_fields = {name for name, hint in get_type_hints(QueryTrace).items() if can_hold_text(hint)}
-    assert text_fields == {"user_id", "run_id", "case_id", "search_mode"}  # ids and labels, never health text
+    # ids, labels and a keyed hash, never health text
+    assert text_fields == {"user_id", "run_id", "case_id", "search_mode", "fingerprint"}
     row = query_log.as_row(QueryTrace(feature="ask_notes", user_id="test-user"))
     assert set(QueryTrace.__dataclass_fields__) - {"started"} == set(row)  # every field is saved
 
@@ -160,3 +162,18 @@ def test_summary_per_feature(real_save: str) -> None:
     summary = next(s for s in summarize(days=1) if s.feature == "agent")
     assert summary.requests >= 3
     assert summary.max_ms is not None and summary.max_ms >= 60_000
+
+
+@needs_db
+def test_the_worker_deletes_rows_older_than_30_days_but_keeps_eval_rows(real_save: str) -> None:
+    rows = [(31, None), (29, None), (31, "run-1")]
+    traces = [QueryTrace(feature="agent", user_id=real_save, run_id=run_id, outcome="stopped") for _, run_id in rows]
+    with connect(with_vectors=False) as conn:
+        for trace, (days, _) in zip(traces, rows, strict=True):
+            query_log.save(trace)
+            conn.execute("UPDATE query_log SET created_at = now() - make_interval(days => %s) WHERE request_id = %s",
+                         (days, trace.request_id))
+    worker.clean_query_log()
+    with connect(with_vectors=False) as conn:
+        kept = {row[0] for row in conn.execute("SELECT request_id FROM query_log WHERE user_id = %s", (real_save,))}
+    assert kept == {traces[1].request_id, traces[2].request_id}

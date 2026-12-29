@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from app.core import llm
 from app.ask_notes import pdf_fields
 from app.ask_notes.pdf_check import check_pdf
 from app.ask_notes.pdf_chunker import PdfChunk, chunk_pdf
@@ -537,3 +538,15 @@ def test_a_line_that_names_a_person_in_another_alphabet_is_seen() -> None:
 def test_a_value_cut_before_an_accent_mark_is_not_held() -> None:
     assert not pdf_fields.held_in_a_line("Clinician: Dr. İpek", "Dr. I")
     assert pdf_fields.held_in_a_line("Clinician: Dr. İpek", "Dr. İpek")
+
+
+def test_a_very_dense_pdf_is_cut_so_the_prompt_fits(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[list[dict[str, str]]] = []
+
+    def fake_chat(messages: list[dict[str, str]], model: str | None = None, max_tokens: int | None = None) -> str:
+        seen.append(list(messages))
+        return answer()
+
+    monkeypatch.setattr(pdf_fields, "chat", fake_chat)
+    extract_fields("word " * 40_000)
+    assert llm.prompt_chars(seen[0]) <= llm.MAX_PROMPT_CHARS and seen[0][-1]["content"].endswith("Return the JSON now.")

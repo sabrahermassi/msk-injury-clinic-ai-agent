@@ -71,7 +71,7 @@ Written by the agent's questions, the doctor summary highlights and the eval run
 | Column | Type | Meaning |
 | --- | --- | --- |
 | `id` | `BIGSERIAL` | Primary key. |
-| `request_id` | `UUID` | Not null, unique. FastAPI sends it back in the `X-Request-ID` header, but the TS API does not pass that header on to the page, and eval rows have no HTTP response. |
+| `request_id` | `UUID` | Not null, unique. FastAPI sends it back in the `X-Request-ID` header, the TS API passes it on for a question, and the page shows its first 8 characters with an error. Eval rows have no HTTP response. |
 | `created_at` | `TIMESTAMPTZ` | Not null, default `now()`. |
 | `feature` | `TEXT` | Not null. `search`, `ask_notes`, `agent`, `eval` or `summary` (the doctor summary highlights: the note ids read in `chunk_ids`, tokens, times and `quote_check`). No check rule, so no table change. |
 | `user_id` | `TEXT` | Not null. |
@@ -79,11 +79,13 @@ Written by the agent's questions, the doctor summary highlights and the eval run
 | `chunk_ids`, `scores` | `BIGINT[]`, `REAL[]` | Retrieved chunks and their scores, best first. Both default to empty. |
 | `dropped_by_threshold` | `INTEGER` | Chunks a score cutoff removed: the MiniLM rerank cutoff (`RERANK_CUTOFF`) since the PDF search step, none between Project 4.1 and then. 0 when a search ran and nothing was removed, null when the request did no search. |
 | `quote_check` | `TEXT` | Check: `passed`, `retried` or `failed`. |
-| `outcome` | `TEXT` | Check: `answered`, `refused`, `not_found`, `error`, `timeout`, `needs_confirmation`, `needs_clarification`. |
+| `outcome` | `TEXT` | Check: `answered`, `refused`, `not_found`, `error`, `timeout`, `needs_confirmation`, `needs_clarification`, `stopped` (no run writes it yet). |
 | `input_tokens`, `output_tokens` | `INTEGER` | Not null, default 0. Summed over the request. |
 | `retrieval_ms`, `generation_ms`, `total_ms` | `INTEGER` | Timings. |
+| `fingerprint` | `TEXT` | HMAC-SHA256 of the user id and the question (trimmed, lower case, one space between words), keyed by `FINGERPRINT_KEY`, to count repeats. Set for the agent's questions only. Null with no key. |
 | `run_id`, `case_id`, `search_mode`, `k`, `hit`, `recall`, `reciprocal_rank`, `faithful`, `answer_relevant` | various | Eval rows only. Null for real questions. |
 
+- **Kept 30 days:** once a day the PDF worker deletes older rows of every user. Eval rows (with a `run_id`) stay. So no rows are deleted while the worker is not running.
 - **Indexes:** `(feature, created_at)` for per-feature summaries, and `(run_id)` where `run_id` is not null, for one eval run.
 
 ### `memory_facts`: long-term facts the user asked the agent to remember
@@ -244,8 +246,7 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 
 ### Planned: first-token time in `query_log`
 
-- **Not added by the SLO step.** First-token time is measured by the golden runner and saved in its result files, not in `query_log`. The query log still has no first-token column.
-- **If added:** `first_token_ms INTEGER`, null for answers that do not stream, filled by the agent route when its first text event goes out. It would let the first-token target be read for real questions with a `GROUP BY`, as the other timings are.
+- **Not a column.** The golden runner saves it in its result files. For real questions it is in the question's trace (`ttft_ms`, see [Traces](#traces-limits-backups)); `query_log` has no first-token column.
 
 ## Schema changes
 
@@ -285,7 +286,7 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 | `injury` | `POSTGRES_USER` in `docker-compose.yml`, a superuser | Everything. Owns the tables. | `setup_db` and the benchmark's role setup (`ADMIN_DATABASE_URL`). Also the AI service, until `ADMIN_DATABASE_URL` is set. |
 | `injury_writer` | `DATABASE_URL`, made by `setup_db` when `ADMIN_DATABASE_URL` is set | Log in; `SELECT`, `INSERT`, `UPDATE`, `DELETE` on the tables in `WRITER_TABLES`, `SELECT` and `INSERT` on `audit_log`; use their sequences. Nothing else. | The AI service for every read and write. |
 | `injury_reader` | `READER_DATABASE_URL`, made by `setup_db` | Log in, and `SELECT` on the `journal` view, which shows the user set for the query. Nothing else. | The agent's SQL tool (`askDatabase`). |
-| `injury_worker` | `WORKER_DATABASE_URL`, made by `setup_db` | Log in; `SELECT`, `UPDATE`, `DELETE` on `jobs`; `SELECT`, `INSERT` on `documents` and `chunks`; `INSERT` on `audit_log`; their sequences; the upload lock. | The PDF worker. |
+| `injury_worker` | `WORKER_DATABASE_URL`, made by `setup_db` | Log in; `SELECT`, `UPDATE`, `DELETE` on `jobs`; `SELECT`, `INSERT` on `documents` and `chunks`; `INSERT` on `audit_log`; `SELECT`, `DELETE` on `query_log` (the daily clean-up); their sequences; the upload lock. | The PDF worker. |
 | `redesign_eval` | Made by `app/redesign/compare.py`, `NOLOGIN` | Reads one temporary copy of one user's rows. | The re-architecture benchmark, for the model's untrusted SQL. |
 
 **`injury_reader` in detail**
@@ -435,25 +436,15 @@ The database's clock decides every time.
 
 ### Traces, limits, backups
 
+**Traces are built (#229), and are not a table.** Each step of a question or a PDF job is an OpenTelemetry span, sent
+to the owner's Phoenix when `PHOENIX_ENDPOINT` is set (`app/core/tracing.py`). A span holds the request id, a name from a
+fixed list, its start and time, how it ended (with the error's type), tokens, and chunk ids and scores. The question's
+span also holds `question_chars`, `answer_chars`, `ttft_ms`, `outcome` and `bad_answer`; a PDF job's holds `job_id`.
+No span holds a user id. `query_log` got one column, `fingerprint` (above).
+
+The rest of this section is planned:
+
 ```sql
-CREATE TABLE query_steps (
-    request_id    UUID NOT NULL,
-    seq           INTEGER NOT NULL,
-    user_id       TEXT NOT NULL,
-    name          TEXT NOT NULL,                      -- from a fixed list
-    started_at    TIMESTAMPTZ NOT NULL,
-    ms            INTEGER NOT NULL,
-    ended         TEXT NOT NULL,
-    input_tokens  INTEGER,
-    output_tokens INTEGER,
-    chunk_ids     BIGINT[],
-    scores        REAL[],
-    PRIMARY KEY (request_id, seq)
-);
-ALTER TABLE query_log ADD COLUMN first_word_ms INTEGER, ADD COLUMN question_chars INTEGER,
-    ADD COLUMN answer_chars INTEGER, ADD COLUMN bad_answer TEXT CHECK (bad_answer IN ('empty', 'malformed')),
-    ADD COLUMN fingerprint TEXT;                      -- HMAC of user id and question
--- query_log.outcome gets 'stopped'
 CREATE TABLE worker_reports (worker_id TEXT PRIMARY KEY, seen_at TIMESTAMPTZ NOT NULL);
 CREATE TABLE rate_events (
     id BIGSERIAL PRIMARY KEY, user_id TEXT, key_hmac TEXT, kind TEXT NOT NULL,
@@ -474,7 +465,7 @@ and refuses a damaged file. Older lines are skipped: a restored database hands o
 could delete a new row. A line is removed only when no backup older than it exists.
 
 **What a trace never stores:** the question, a prompt, the answer, a quote, note or PDF text, a file name, a tool's
-arguments. Traces and the query log are deleted after 30 days, except eval rows.
+arguments. The query log is deleted after 30 days, except eval rows; Phoenix keeps traces as long as its own setting says.
 
 ### Reports of a wrong answer
 

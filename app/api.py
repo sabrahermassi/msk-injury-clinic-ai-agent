@@ -18,7 +18,7 @@ from app.ask_notes.documents_router import router as documents_router
 from app.ask_notes.ingest_document import remove_leftover_temporary_files
 from app.ask_notes.router import router as ask_notes_router
 from app.core.allowed_callers import AllowedCallersOnly
-from app.core import audit, embed, llm, step_log
+from app.core import audit, embed, llm, step_log, tracing
 from app.core.auth_router import router as auth_router
 from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelUnavailableError
@@ -46,6 +46,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     Tests use TestClient(app) without `with`, so this doesn't run in tests."""
     install_log_redaction()  # names, emails and phone numbers never reach a log line, whoever wrote it
     step_log.setup()
+    tracing.setup()
     remove_leftover_temporary_files()  # a .tmp file in data/docs/ is an upload that died before its rename
     settle_leftovers()
     remove_old_rows()
@@ -54,6 +55,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     llm.warm_up()
     embed.warm_up()
     yield
+    tracing.shutdown()
 
 
 # One Python service for every project: each project adds its own router here.

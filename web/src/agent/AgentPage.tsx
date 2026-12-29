@@ -42,6 +42,7 @@ type Turn = {
   file: Found | null; // a file to read that no quote points at: picked by you, or while the agent works
   shownQuote: number; // the source whose quote is open
   draft: string; // the answer as it is written, not checked yet: replaced by done.answer
+  requestId: string; // the first 8 characters of the server's id for this question
   done: DoneEvent | null;
   emergency: Emergency | null; // the medical warning, shown above the answer as soon as it arrives
   error: string;
@@ -547,7 +548,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
     controller.current = current;
     setTurns((all) => [
       ...all,
-      { question: text, steps: [], file: null, shownQuote: 0, draft: "", done: null, emergency: null, error: "", decision: "", details: "", outcome: null, deciding: false, decided: false },
+      { question: text, steps: [], file: null, shownQuote: 0, draft: "", done: null, emergency: null, error: "", requestId: "", decision: "", details: "", outcome: null, deciding: false, decided: false },
     ]);
     setQuestion("");
     setRunning(true);
@@ -568,6 +569,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
           handleEvent(index, event);
         },
         current.signal,
+        (id) => update(index, { requestId: id.slice(0, 8) }),
       );
       if (!finished) {
         update(index, { error: "Connection lost." });
@@ -853,6 +855,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
                     {turn.error && (
                       <p className="error" role="alert">
                         {turn.error}{" "}
+                        {turn.requestId && turn.error !== "Stopped." && <span className="request-id">Request id: {turn.requestId} </span>}
                         {!turn.done && (
                           <button type="button" className="secondary retry" disabled={running} onClick={() => void ask(turn.question)}>
                             Try again

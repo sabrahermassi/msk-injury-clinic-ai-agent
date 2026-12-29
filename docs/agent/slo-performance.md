@@ -1003,7 +1003,7 @@ Longest prompts, in tokens, on synthetic text, counted with `num_ctx` 32,768 so 
 | Startup time once the search models are loaded | 0.1 s | 1.3 s |
 | Ollama memory for `qwen2.5:3b` | 2.2 GB | 2.7 GB (2.4 GB at 8,192) |
 
-- **Known limit: a large agent run can still pass 16,384.** The agent reads note previews of 300 characters, but a database result has up to 100 rows and 20 columns of 200 characters, and one run may make several tool calls. Ollama then drops the oldest messages without an error.
+- **Known limit: a large agent run can still pass 16,384.** The agent reads note previews of 300 characters, but a database result has up to 100 rows and 20 columns of 200 characters, and one run may make several tool calls. Since #229 the app estimates each prompt and shortens it before Ollama would cut it (characters ÷ 3, so it may shorten a prompt that would still fit; not yet checked on an eval).
 - **Text that nothing limits:** a dense PDF page, and the length of earlier answers in the memory.
 - **A first word after startup is still slower than warm.** The models are loaded by then; the cause was not measured.
 - Result files: the `*-150.json` files in `eval/agent/results/`, and `pdf-golden-before-150.json` and `pdf-golden-after-150.json` in `eval/redesign/results/`.

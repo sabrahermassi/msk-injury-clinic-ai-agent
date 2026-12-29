@@ -447,7 +447,7 @@ One list for the whole app. The page shows the `error` text as it is.
 - **The agent stream has no time limit on the TS API.** A question has a 90 s budget, but it runs inside Python, so it does not help when Python itself is stuck: the page then waits until Node's own limit.
 - **Some rare bad requests still get Express's HTML error page**, not `{"error": ...}`: for example a broken `%` code in the URL, or a body with an unknown `Content-Encoding`. The page never sends one.
 - **Some of Python's status codes are lost on the TS routes.** A `401` `no_session` is passed on by every route. A `503` is passed on with its message. Confirm, the note routes, the document routes and a fact's delete also pass on a `404`. Any other Python error becomes `502`.
-- **The `X-Request-ID` header stops at the TS API.** Python sends it on the agent stream, but the TS API does not pass it to the page, so a user can't quote it.
+- **`X-Request-ID` reaches the page only for a question.** The TS API passes it on from the agent stream, and the page shows its first 8 characters with an error. Other routes send none.
 
 ## Planned for Project 4.2
 
@@ -536,5 +536,4 @@ As today, with these additions:
 
 - `POST /api/journal`: `limit` (50, at most 100) and `cursor`; answers `notes` and `next_cursor` (#241).
 - `PUT /api/notes/:id/fields`: also `injury` and `cause` (#237).
-- `X-Request-ID` reaches the page (#229).
 - "Show treatments and effects" waits in the same line: `503` `busy`.

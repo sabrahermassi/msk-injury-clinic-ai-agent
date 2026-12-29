@@ -76,7 +76,7 @@ from app.ask_notes.input_check import (
     undoes_warning,
 )
 from app.ask_notes.router import reject_nul
-from app.core import llm, query_log
+from app.core import llm, query_log, tracing
 from app.core.auth_router import CurrentUser
 from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelUnavailableError
@@ -157,6 +157,13 @@ class ConfirmResult(BaseModel):
 
 class FactList(BaseModel):
     facts: list[Fact]
+
+
+def bad_answer(result: AgentResult) -> str | None:
+    """For the trace: an empty or unreadable reply, as a fixed word."""
+    if result.stop_reason == "empty_reply" or not result.answer.strip():
+        return "empty"
+    return "malformed" if same_text(result.answer, NOT_UNDERSTOOD) else None
 
 
 def for_trace(event: Event) -> Event:
@@ -457,25 +464,39 @@ async def agent_stream(request: AgentRequest, user: CurrentUser) -> StreamingRes
     loop = asyncio.get_running_loop()
 
     def emit(event: Event) -> None:  # called from the worker thread
+        if event["type"] == "text" and not first_word:
+            first_word.append(time.monotonic())
         loop.call_soon_threadsafe(events.put_nowait, for_trace(event))
 
     stopped = threading.Event()  # Stop or a lost connection: the run goes on, its reply is dropped
-    trace = query_log.start("agent", user.id)  # the task and the worker threads below see this trace
+    trace = query_log.start("agent", user.id, request.question)  # the task and the worker threads below see this trace
+    first_word: list[float] = []  # when the answer's first piece was sent
 
     async def work() -> None:
+        with tracing.step("question") as traced:
+            await run(traced)
+
+    async def run(traced: tracing.Step) -> None:
         started = time.monotonic()
         try:
             result = await run_in_threadpool(answer, request.question, conversation, emit, user.id,
                                              str(request.conversation_id), stopped)
             log_outcome(trace, result)
             last = done_event(result, time.monotonic() - started)
-        except ModelUnavailableError as error:
+            traced.note(answer_chars=len(result.answer), bad_answer=bad_answer(result))
+        except (ModelUnavailableError, llm.PromptTooLongError) as error:
+            traced.failed(error)
             trace.outcome = query_log.failure_outcome(error)
             last = {"type": "error", "message": str(error)}
         except Exception as error:  # noqa: BLE001 - the page gets an error event instead of a cut stream
+            traced.failed(error)
             trace.outcome = query_log.failure_outcome(error)
             logger.warning("agent run failed (%s), request %s", type(error).__name__, trace.request_id)
             last = {"type": "error", "message": DATABASE_DOWN if is_database_down(error) else FAILED}
+        # an answer that arrived whole has its first word at its end
+        answered = bool(first_word) or last["type"] != "error"  # a failure with no word has no time to the first one
+        ttft_ms = round(((first_word or [time.monotonic()])[0] - started) * 1000) if answered else None
+        traced.note(question_chars=len(request.question), ttft_ms=ttft_ms, outcome=trace.outcome)
         # Saved before the last event, so the row exists once the page has its answer. A database write:
         # kept off the event loop. Never raises.
         await run_in_threadpool(query_log.finish, trace)

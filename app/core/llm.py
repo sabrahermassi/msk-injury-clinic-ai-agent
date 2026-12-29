@@ -1,4 +1,5 @@
 import itertools
+import json
 import logging
 import queue
 import threading
@@ -8,7 +9,7 @@ from typing import Any
 
 from ollama import ChatResponse, Client, Message  # noqa: TID251 - the one place that calls the chat model
 
-from app.core import model_call, query_log
+from app.core import model_call, query_log, tracing
 from app.core.env import require_env
 from app.core.step_log import logged
 
@@ -17,6 +18,26 @@ logger = logging.getLogger(__name__)
 # Prompt and reply share it, and Ollama cuts a longer prompt without an error. Measured: the longest prompt is
 # 14,156 tokens (full memory and 100 database rows) and the highlights may write 1,500 (slo-performance.md).
 NUM_CTX = 16_384
+REPLY_TOKENS = 1_500  # kept free for the reply
+CHARS_PER_TOKEN = 3  # a careful guess: counting tokens needs the model's own tokenizer
+MAX_PROMPT_CHARS = (NUM_CTX - REPLY_TOKENS) * CHARS_PER_TOKEN
+TOO_LONG = ("That needs more text than the model can read at once. Ask a narrower question, "
+            "for example about one injury or one month.")
+
+
+class PromptTooLongError(Exception):
+    """The prompt would be cut without an error, so the model is not called. Its message is for the user."""
+
+
+def prompt_chars(messages: Sequence[Mapping[str, Any]], tools: Sequence[Mapping[str, Any]] | None = None) -> int:
+    said = sum(len(str(m.get("content") or "")) + len(str(m.get("tool_calls") or "")) for m in messages)
+    return said + (len(json.dumps(tools, default=str)) if tools else 0)
+
+
+def check_size(messages: Sequence[Mapping[str, Any]], tools: Sequence[Mapping[str, Any]] | None = None) -> None:
+    if prompt_chars(messages, tools) > MAX_PROMPT_CHARS:
+        tracing.note(**{"prompt.too_long": True})
+        raise PromptTooLongError(TOO_LONG)
 
 
 def options(max_tokens: int | None = None) -> dict[str, Any]:
@@ -55,6 +76,7 @@ def log_if_empty(content: str, calls: object, written: int | None) -> None:
 @logged
 def chat(messages: list[dict[str, str]], model: str | None = None, max_tokens: int | None = None) -> str:
     """One JSON answer. max_tokens stops a model that never closes its answer (a list it keeps adding to); None means no limit."""
+    check_size(messages)
     model = model or require_env("LLM_MODEL")
     client = Client(host=require_env("OLLAMA_URL"), timeout=model_call.TIMEOUT_SECONDS)
     response = model_call.call_model(
@@ -82,6 +104,7 @@ def chat_with_tools(
     No format="json" here: it forces a JSON text reply, which stops the model from calling tools.
     tools=None means the model can only answer in text.
     """
+    check_size(messages, tools)
     model = model or require_env("LLM_MODEL")
     client = Client(host=require_env("OLLAMA_URL"), timeout=model_call.TIMEOUT_SECONDS)
     response = model_call.call_model(
@@ -133,6 +156,7 @@ def chat_with_tools_stream(
     A stream that ends without Ollama's last record (done) was cut off: its text is not a whole answer,
     so ModelUnavailableError is raised instead of returning it.
     """
+    check_size(messages, tools)
     ends_at = None if time_left is None else now() + time_left
     model = model or require_env("LLM_MODEL")
     client = Client(host=require_env("OLLAMA_URL"), timeout=model_call.TIMEOUT_SECONDS)
@@ -214,6 +238,7 @@ def chat_stream(messages: list[dict[str, str]], model: str | None = None) -> Gen
     Connecting (up to the first piece) gets the timeout and one retry. If the caller stops reading,
     closing this generator closes the HTTP stream, so Ollama stops generating.
     """
+    check_size(messages)
     model = model or require_env("LLM_MODEL")
     client = Client(host=require_env("OLLAMA_URL"), timeout=model_call.TIMEOUT_SECONDS)
 

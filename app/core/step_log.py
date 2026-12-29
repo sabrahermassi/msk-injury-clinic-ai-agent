@@ -12,7 +12,7 @@ from contextvars import ContextVar
 from functools import partial, wraps
 from typing import Any, ParamSpec, TypeVar, cast
 
-from app.core import query_log
+from app.core import query_log, tracing
 
 logger = logging.getLogger("app.steps")
 
@@ -86,6 +86,14 @@ def run_id() -> tuple[str, int]:
 def logged(function: Callable[P, R]) -> Callable[P, R]:
     """Log this action's start, then its end with the time taken, or its failure with the error's type."""
     name = function.__qualname__
+    span_name = tracing.STEP_NAMES.get(name)
+
+    def noted(opened: tracing.Step, args: tuple[Any, ...], result: Any) -> None:
+        opened.found(result)
+        if name == "ToolRegistry.run":  # the model writes the name: only one the app has is kept
+            opened.note(**{"tool.name": args[1] if args[1] in args[0].names() else tracing.UNKNOWN_TOOL})
+        if name == "guard_says_crisis" and result is None:  # off, failed or too slow: the lists decided alone
+            opened.note(skipped=True)
 
     def begin(args: tuple[Any, ...], kwargs: dict[str, Any]) -> tuple[str, int, float]:
         run, depth = run_id()
@@ -105,11 +113,15 @@ def logged(function: Callable[P, R]) -> Callable[P, R]:
         @wraps(function)
         def streamed(*args: P.args, **kwargs: P.kwargs) -> Any:
             run, depth, started = begin(args, kwargs)
+            opened = tracing.Step(span_name)  # not made the current span: that would leak out between two pieces
             try:
                 result = yield from cast(Any, function)(*args, **kwargs)
             except BaseException as error:  # GeneratorExit too: a stream stopped early
+                opened.failed(error)
                 failed(run, depth, started, error)
                 raise
+            finally:
+                opened.end()
             end(run, depth, started, "stream")
             return result
 
@@ -120,7 +132,11 @@ def logged(function: Callable[P, R]) -> Callable[P, R]:
         run, depth, started = begin(args, kwargs)
         token = _run.set((run, depth + 1))
         try:
-            result = function(*args, **kwargs)
+            with tracing.step(span_name) as opened:
+                if name == "ToolRegistry.run":
+                    noted(opened, args, None)  # also when the tool fails
+                result = function(*args, **kwargs)
+                noted(opened, args, result)
         except BaseException as error:
             failed(run, depth, started, error)
             raise

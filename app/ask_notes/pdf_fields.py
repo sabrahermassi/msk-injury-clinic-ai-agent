@@ -21,6 +21,7 @@ from pydantic import BaseModel, StringConstraints, ValidationError, field_valida
 
 from app.ask_notes.chunker import sentence_spans
 from app.ask_notes.pdf_chunker import PdfChunk, join_decimals
+from app.core import llm
 from app.core.data_label import DOCUMENT_LABEL
 from app.core.llm import chat
 from app.semantic_search.extraction.check import PARTS, SIDES, all_parts, month_number, year_number
@@ -165,6 +166,8 @@ def reading_text(chunks: list[PdfChunk], pages: int = READ_PAGES, with_sections:
 @logged
 def extract_fields(text: str, model: str | None = None) -> DocumentFields:
     """The model's answer, validated, with one retry that shows it the exact error. Not yet checked against the text."""
+    # a very dense PDF: its last passages are cut, or Ollama would cut the prompt without saying so
+    text = text[:max(0, llm.MAX_PROMPT_CHARS - len(SYSTEM) - len(DOCUMENT_LABEL) - 6 * MAX_OUTPUT_TOKENS)]
     messages = [
         {"role": "system", "content": SYSTEM},
         {"role": "user", "content": DOCUMENT_LABEL + text + "\n\nReturn the JSON now."},

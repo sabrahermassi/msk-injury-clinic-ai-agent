@@ -37,6 +37,7 @@ from app.core import query_log
 from app.ask_notes.stream_answer import AnswerField, AnswerStream
 from app.ask_notes.sums import ASKS_FOR_SUM, Calc, pick_values
 from app.core.links import passed_on_links
+from app.core import llm, tracing
 from app.core.llm import chat, chat_stream
 from app.core.search_filters import SearchFilters
 from app.core.step_log import logged
@@ -657,6 +658,10 @@ def answer_from_chunks(
     is cleared (stream.reset) before the second try, or before the refusal.
     """
     messages = build_messages(question, chunks)
+    while len(chunks) > 1 and llm.prompt_chars(messages) > llm.MAX_PROMPT_CHARS:
+        chunks = chunks[:-1]  # the lowest-ranked passage; the others keep their numbers
+        messages = build_messages(question, chunks)
+        tracing.note(**{"prompt.shortened": True})
     may_hand_over = hand_over and bool(ASKS_FOR_SUM.search(question))  # once: the same lines give the same values
     for attempt in (1, 2):
         refusal = REFUSAL
@@ -665,6 +670,7 @@ def answer_from_chunks(
         try:
             result = ModelAnswer.model_validate_json(raw)
         except ValidationError as error:
+            tracing.note(bad_json=True)
             problem = f"Your reply was not valid JSON in the required shape: {error.errors()[0]['msg']}."
         else:
             # Layer 2, the instruction: the model is allowed to say the passages don't answer.
