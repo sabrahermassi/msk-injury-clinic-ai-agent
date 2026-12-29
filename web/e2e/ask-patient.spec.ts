@@ -32,8 +32,11 @@ test("a clinician asks about a patient, and changing back starts empty", async (
   );
 
   await openAsk(page);
-  await page.getByLabel("Asking about").selectOption(SARA);
+  await page.getByLabel("Patient", { exact: true }).selectOption(SARA);
   await expect(page.getByRole("heading", { name: "Ask about Sara Example, born Feb 3, 1988" })).toBeVisible();
+  await page.getByRole("button", { name: /^Diagnosis/ }).click();
+  await expect(page.getByPlaceholder("Ask a question")).toHaveValue("What has been diagnosed?"); // written, not sent
+  await expect(page.locator(".answer")).toHaveCount(0);
   await page.getByPlaceholder("Ask a question").fill("What did the MRI conclude?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
 
@@ -41,7 +44,14 @@ test("a clinician asks about a patient, and changing back starts empty", async (
   await expect(page.getByRole("list", { name: "What the agent did" })).toContainText("Read the documents");
   await expect(page.getByRole("link", { name: "Open PDF" })).toHaveAttribute("href", `/api/clinic/patients/${SARA}/documents/3/file#page=2`);
 
-  await page.getByLabel("Asking about").selectOption("");
+  await page.route(`**/api/clinic/patients/${SARA}/documents**`, (route) =>
+    route.fulfill({ json: route.request().url().endsWith("/jobs") ? { jobs: [] } : { documents: [] } }),
+  );
+  await page.getByRole("button", { name: "Patient files" }).click();
+  await expect(page.getByRole("heading", { name: "Documents for Sara Example, born Feb 3, 1988" })).toBeVisible();
+  await page.getByRole("button", { name: "Ask AI agent" }).click();
+
+  await page.getByLabel("Patient", { exact: true }).selectOption("");
   await expect(page.getByRole("heading", { name: "Ask your journal" })).toBeVisible();
   await expect(page.locator(".answer")).toHaveCount(0);
   expect(unexpected).toEqual([]);
@@ -59,9 +69,9 @@ test("your journal chat stays while you ask about a patient, and a failed patien
   await page.getByPlaceholder("Ask about your injuries").fill("My own question?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(page.locator(".answer").getByText(ANSWER)).toBeVisible();
-  await page.getByLabel("Asking about").selectOption(SARA);
+  await page.getByLabel("Patient", { exact: true }).selectOption(SARA);
   await expect(page.locator(".answer:visible")).toHaveCount(0);
-  await page.getByLabel("Asking about").selectOption("");
+  await page.getByLabel("Patient", { exact: true }).selectOption("");
   await expect(page.locator(".answer").getByText(ANSWER)).toBeVisible();
 
   await page.route("**/api/clinic/patients", (route) => route.fulfill({ status: 502, json: { error: "made up" } }));
@@ -96,11 +106,10 @@ test("changing from one patient to another starts an empty chat with a new conve
   };
 
   await openAsk(page);
-  await page.getByLabel("Asking about").selectOption(SARA);
+  await page.getByLabel("Patient", { exact: true }).selectOption(SARA);
   await ask();
-  await page.getByLabel("Asking about").selectOption(JONAS);
+  await page.getByLabel("Patient", { exact: true }).selectOption(JONAS);
   await expect(page.locator(".answer:visible")).toHaveCount(0);
   await ask();
   expect(new Set(conversations).size).toBe(2);
 });
-

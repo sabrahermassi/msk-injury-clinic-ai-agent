@@ -79,8 +79,11 @@ def test_a_refusal_stands_over_the_models_guess(answers: list[str]) -> None:
     assert agent.run_on_patient("nothing here?", "pat_x", chat=chat).answer == tools.NOT_IN_DOCUMENTS
 
 
-@pytest.mark.parametrize("question", ["How many injections were there?", "When was the last visit?"])
-def test_a_count_or_a_last_says_it_covers_only_the_passages_found(answers: list[str], question: str) -> None:
+@pytest.mark.parametrize("question", [
+    "How many injections were there?", "When was the last visit?",
+    "What has been diagnosed?", "What treatments has the patient had?", "What follow-up was advised?",  # the ready-made ones
+])
+def test_a_question_about_everything_says_it_covers_only_the_passages_found(answers: list[str], question: str) -> None:
     result = agent.run_on_patient(question, "pat_x", chat=Chat(says(tool="askDocuments", question=question)))
     assert result.answer == f"Checked answer.\n\n{agent.PARTIAL}"
 
@@ -205,6 +208,11 @@ def test_a_checked_answer_reports_its_check_and_a_refusal_does_not(answers: list
 def test_a_greeting_gets_what_the_agent_does_without_a_search(answers: list[str]) -> None:
     assert agent.run_on_patient("Hello!", "pat_x", chat=Chat()).answer == agent.HELLO
     assert answers == []
+
+
+def test_without_access_a_medical_question_gets_the_refusal_and_no_warning(patients: tuple[str, str]) -> None:  # noqa: F811
+    answer = reply(account("staff")[2], patients[0], "Did she have chest pain?")
+    assert answer.status_code == 404 and "emergency" not in answer.text
 
 
 def test_the_patient_ids_of_the_questions_come_from_the_loader(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -423,4 +431,3 @@ def test_correcting_a_patients_pdf_clears_every_conversation_about_them(
     response = client.put(f"/clinic/patients/{one}/documents/{document}/fields", headers={"X-Session-Id": session}, json=dict.fromkeys(
         ("doc_date", "doctor", "clinic", "diagnosis", "medications", "follow_ups", "body_part", "doc_type")))
     assert response.status_code == 200 and cleared == [one]
-

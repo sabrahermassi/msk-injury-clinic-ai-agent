@@ -614,6 +614,7 @@ test("a note, its delete question and a PDF open in one slide, even when answers
   for (const name of ["Edit details", "Edit details", "Delete this PDF"]) {
     expectOneSlide((await watch(card, card.getByRole("button", { name }))).heights);
   }
+  await expect(card.getByRole("term").filter({ hasText: "Body part" })).toHaveCount(1); // your own documents keep the word
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarGutter)).toBe("stable");
 });
 

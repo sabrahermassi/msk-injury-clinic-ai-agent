@@ -1,4 +1,0 @@
-/* The patient picker is one field, not the width of the page. */
-.patient-pick {
-  max-width: 360px;
-}

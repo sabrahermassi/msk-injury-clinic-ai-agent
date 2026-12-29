@@ -120,7 +120,6 @@ export async function fetchFacts(): Promise<Fact[]> {
 
 // The service's own refusal, word for word: under it the page offers a search.
 export const NOT_FOUND = "I could not find that in your notes.";
-export const NOT_IN_DOCUMENTS = "I could not find that in this patient's documents.";
 
 export const MAX_QUESTION_LENGTH = 2000; // the API rejects longer questions
 

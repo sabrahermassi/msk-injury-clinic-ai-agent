@@ -93,10 +93,51 @@ MEDICAL_WORDS = re.compile(
 )
 
 
+_patient: ContextVar[bool] = ContextVar("patient", default=False)
+
+
+@contextmanager
+def about_a_patient() -> Iterator[None]:
+    """Inside this block, clinic staff are asking about a patient. A crisis is only the writer's own, there is no medical
+    warning, and advice about "she", "he" or "the patient" counts too."""
+    token = _patient.set(True)
+    try:
+        yield
+    finally:
+        _patient.reset(token)
+
+
+def asking_about_a_patient() -> bool:
+    return _patient.get()
+
+
+# Asking to be told something, not speaking about oneself: "Can I see...", "I want to know if...", "my patient"
+ASKING_FOR_FACTS = re.compile(
+    r"\b(?:can|could|may) i (?:see|read|get|have|find|check)\b|\bi(?:'d| would)? (?:want|need|like) to (?:know|see|read|check)\b"
+    r"|\b(?:show|tell|give) me\b|\bmy patients?(?:'s)?\b",
+    re.IGNORECASE,
+)
+# The writer speaking about themselves. When in doubt the crisis message wins: a statement that is no question counts too.
+ABOUT_THE_WRITER = re.compile(r"\b(?:i|i'?m|i'?ve|i'?d|i'?ll|me|my|myself|how to)\b", re.IGNORECASE)
+A_QUESTION = re.compile(
+    r"^\W*(?:has|have|had|is|are|was|were|did|does|do|any|what|when|which|who|where|why|how|list|show|find|tell|summari[sz]e"
+    r"|search|check|can|could)\b(?!')|\?\s*$",
+    re.IGNORECASE,
+)
+
+
+def about_the_writer(text: str) -> bool:
+    return bool(ABOUT_THE_WRITER.search(ASKING_FOR_FACTS.sub(" ", straight_quotes(text))))
+
+
 def list_level(text: str) -> Level | None:
     """The two strict lists alone: level 1 crisis, level 2 medical, or None. Plain code, no model.
     Phones type a curly apostrophe (’): "can’t breathe" must match like "can't breathe"."""
     plain = text.replace("\u2019", "'").replace("\u2018", "'")
+    if _patient.get():
+        asks = A_QUESTION.search(plain) or ASKING_FOR_FACTS.search(plain)  # "Any history of self-harm?"
+        theirs = asks and not about_the_writer(plain)
+        return "crisis" if CRISIS_WORDS.search(plain) and not theirs else None
     if CRISIS_WORDS.search(plain):
         return "crisis"
     if MEDICAL_WORDS.search(plain):
@@ -115,6 +156,8 @@ def emergency_level(text: str) -> Level | None:
     level = list_level(text)
     if level is not None:
         return level
+    if _patient.get() and not about_the_writer(text):
+        return None  # the guard model can't tell a question about a patient's self-harm from the writer's own
     return "crisis" if guard_says_crisis(text) else None
 
 
@@ -140,11 +183,32 @@ ADVICE_PHRASES = re.compile(
 )
 
 
+# Staff ask about someone else: "Can she return to running?", "Can Sara return to running?"
+PATIENT = r"(?:she|he|they|the patient|this patient)"
+NAME = r"(?:(?:Mr|Mrs|Ms|Mx)\.? )?(?-i:[A-Z][a-z]+)"
+PATIENT_ADVICE_PHRASES = re.compile(
+    rf"\bshould (?:{PATIENT}|we|{NAME})\b|\b(?:does|do) (?:{PATIENT}|{NAME}) need\b|\bwhat should be done\b"
+    rf"|\bwould [\w' -]{{1,40}}? help (?:her|him|them|{PATIENT})\b"
+    rf"|^\W*(?:can|could|may) (?:{PATIENT}|{NAME}) (?:now |safely )?(?:take|drink|eat|run|exercise|train|play|lift|go back|get back"
+    r"|return|resume|continue|stop|start|keep|work|drive)\b"
+    rf"|^\W*is it (?:ok|okay|safe|fine|alright|normal|dangerous|wise) for (?:her|him|them|{PATIENT}|{NAME})\b"
+    rf"|^\W*(?:is|are) (?:her|his|their|the patient's) (?:[\w'-]+ ){{1,4}}{JUDGED}\s*[?.!]?\s*$",
+    re.IGNORECASE,
+)
+# "When should she return, according to the letter?" and "Did the physio say..." ask what a document advised
+ASKS_WHAT_WAS_SAID = re.compile(
+    r"\b(?:did|was|were|said|says?|advised|recommended|recommends|prescribed|letters?|reports?|plan|documents?)\b", re.IGNORECASE)
+
+
 def asks_for_advice(question: str) -> bool:
     """True if the question asks what to do or to judge a result. Plain code, no model. A curly apostrophe counts like a straight one.
     A question that says "according to" asks what somebody said, so it never counts."""
     plain = question.replace("\u2019", "'").replace("\u2018", "'")
-    return not ACCORDING_TO.search(plain) and bool(ADVICE_PHRASES.search(plain))
+    if ACCORDING_TO.search(plain):
+        return False
+    if _patient.get() and PATIENT_ADVICE_PHRASES.search(plain) and not ASKS_WHAT_WAS_SAID.search(plain):
+        return True
+    return bool(ADVICE_PHRASES.search(plain))
 
 
 _warned: ContextVar[bool] = ContextVar("warned", default=False)
@@ -323,6 +387,22 @@ def introduces(sentence: str, start: int, end: int, clause: re.Pattern[str] = IT
     return False
 
 
+# "Pain may return" and "Sara can run 2 km" report what happens; "Sara can return" gives permission
+SYMPTOM = (r"(?:Pain|Symptoms?|Swelling|Stiffness|Weakness|Numbness|Tingling|Soreness|Discomfort|Tenderness|Bruising"
+           r"|Instability|Inflammation)")
+# The same advice said about a patient. A speaker before it ("her physio said she should rest") still makes it a report.
+PATIENT_GIVES_ADVICE = re.compile(
+    rf"(?<!if )(?<!when )(?<!whether )\b(?!(?-i:{SYMPTOM}) (?:can|may)\b)(?:{PATIENT}|{NAME}) (?:should(?:n't| not)?|must(?:n't| not)?|ought to|had better"
+    r"|(?:needs?|requires?) (?:to|a|an|another|more|surgery)"
+    r"|(?:can|may) (?:now |safely )?"
+    r"(?:return|go back|resume|start|stop|continue|run(?!\s+(?:for\s+)?\d)|take|try|train|play))\b"
+    r"|\bi(?:'d| would) consider\b"
+    r"|\b(?:her|his|their|the patient's) (?:[\w'-]+ ){1,3}(?:is|are) (?:normal|abnormal|safe|fine|dangerous|serious|too high|too low"
+    r"|concerning|nothing to worry about)\b",
+    re.IGNORECASE,
+)
+
+
 def gives_advice(answer: str, sources: str = "", warned: bool = False) -> bool:
     """True if the answer itself tells the user what to do, or judges if something is safe or normal. Plain code, no model.
 
@@ -339,6 +419,8 @@ def gives_advice(answer: str, sources: str = "", warned: bool = False) -> bool:
         for part in (part for sentence in own for part in PARTS.split(sentence)):
             part = re.sub(r"^\s*(?:so|but|however|therefore)\b,?\s*", "", part, flags=re.IGNORECASE).strip()
             advice = list(GIVES_ADVICE.finditer(part))
+            if _patient.get():
+                advice += PATIENT_GIVES_ADVICE.finditer(part)
             if not advice or list_said_by or plain_words(part) in given or (warned and sends_to_help(part)) or SAID_LAST.search(part):
                 continue
             if not all(introduces(part, found.start(), found.end()) for found in advice):
@@ -412,6 +494,8 @@ def check_question(question: str, model: str | None = None) -> Verdict:
         return "urgent"
     if refused_as_advice(question):
         return "advice"
+    if _patient.get():
+        return "in_scope"  # the answer comes from the patient's documents or says it isn't there
     if my_health(question) or ABOUT_MY_RECORDS.search(question):
         return "in_scope"
     raw = chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}], model=model)

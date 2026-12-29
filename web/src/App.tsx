@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import AskPage from "./agent/AskPage";
+import { patientLabel } from "./clinic/api";
 import PatientsPage from "./clinic/PatientsPage";
+import usePatients from "./clinic/usePatients";
+import Failed from "./journal/Failed";
 import type { Note } from "./ask-notes/api";
 import JournalPage from "./journal/JournalPage";
 import NewEntryPage, { type EntryKind } from "./journal/NewEntryPage";
@@ -57,6 +60,23 @@ function App({
 
   const [patientsVisit, setPatientsVisit] = useState(0); // and for Patient files
 
+  // One patient for the whole app. "" is your own journal. The list is asked for again on each visit: an assignment may change.
+  const [askVisit, setAskVisit] = useState(0);
+  const { patients, error: patientsError, retry: retryPatients } = usePatients(isClinician, patientsVisit + askVisit);
+  const [patientId, setPatientId] = useState("");
+  const patient = patients?.find((found) => found.id === patientId) ?? null; // no longer assigned: no longer chosen
+
+  // A patient picked shows the patient's pages, "My journal" shows yours. The other side's page is left.
+  function pickPatient(id: string) {
+    setPatientId(id);
+    if (id && page !== "agent" && page !== "settings" && page !== "delete") go("patients");
+    if (!id && page === "patients") go("today");
+  }
+  if (page === "patients" && patients !== null && !patient) setPage("today"); // no longer assigned
+  const items = patient
+    ? [...CLINIC_PAGES, ...PAGES.filter((item) => item.id === "agent").map((item) => ({ ...item, label: "Ask" }))]
+    : PAGES;
+
   // Notes deleted on New entry or in Search. Kept here because Search keeps its results while it is hidden.
   const [deletedNotes, setDeletedNotes] = useState<ReadonlySet<number>>(new Set());
 
@@ -94,6 +114,7 @@ function App({
     if (to === "summary" && page !== "summary") setSummaryVisit((n) => n + 1);
     if (to === "new" && page !== "new") setNewVisit((n) => n + 1);
     if (to === "patients" && page !== "patients") setPatientsVisit((n) => n + 1);
+    if (to === "agent" && page !== "agent") setAskVisit((n) => n + 1);
     setPage(to);
     setMenuOpen(false);
   }
@@ -117,17 +138,39 @@ function App({
       <aside className={menuOpen ? "sidebar open" : "sidebar"}>
         <Brand />
 
-        <button
-          type="button"
-          className="new-entry"
-          aria-current={page === "new" ? "page" : undefined}
-          onClick={() => newEntry(uploads.busy ? "pdf" : "note")}
-        >
-          <PlusIcon /> New entry
-        </button>
+        {isClinician && (
+          <div className="patient-pick">
+            <label>
+              Patient
+              <span className="drop">
+                <select aria-label="Patient" value={patient?.id ?? ""} onChange={(event) => pickPatient(event.target.value)}>
+                  <option value="">My journal</option>
+                  {patients?.map((found) => (
+                    <option key={found.id} value={found.id}>
+                      {patientLabel(found)}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            </label>
+            {patientsError && <Failed message={patientsError} onRetry={retryPatients} />}
+            {patients?.length === 0 && <p>No patients are assigned to you yet. Ask your clinic's admin to assign one.</p>}
+          </div>
+        )}
+
+        {!patient && (
+          <button
+            type="button"
+            className="new-entry"
+            aria-current={page === "new" ? "page" : undefined}
+            onClick={() => newEntry(uploads.busy ? "pdf" : "note")}
+          >
+            <PlusIcon /> New entry
+          </button>
+        )}
 
         <nav aria-label="Pages">
-          {(isClinician ? [...CLINIC_PAGES, ...PAGES] : PAGES).map((item) => (
+          {items.map((item) => (
             <button
               key={item.id}
               type="button"
@@ -154,7 +197,7 @@ function App({
             <GearIcon />
             <span className="nav-label">Settings</span>
           </button>
-          <p>Your notes are shown only to you.</p>
+          <p>{patient ? "Only assigned staff see a patient's files." : "Your notes are shown only to you."}</p>
         </div>
       </aside>
       {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
@@ -176,7 +219,7 @@ function App({
         )}
         <div className="page" hidden={page !== "agent"}>
           <AskPage
-            clinician={isClinician}
+            patient={patient}
             visible={page === "agent"}
             askFor={askFor}
             onSearch={(text) => {
@@ -192,7 +235,7 @@ function App({
         )}
         {patientsVisit > 0 && (
           <div className="page" hidden={page !== "patients"}>
-            <PatientsPage visit={patientsVisit} />
+            <PatientsPage visit={patientsVisit} patients={patients} patient={patient} />
           </div>
         )}
         <div className="page" hidden={page !== "journal"}>

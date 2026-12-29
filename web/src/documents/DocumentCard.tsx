@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { DOC_TYPE_LABELS, documentFileUrl, fixDocumentFields, shortDate, type DocType, type SavedDocument } from "./api";
+import { DOC_TYPE_LABELS, documentFileUrl, fixDocumentFields, MY_DOCUMENTS, shortDate, type DocType, type SavedDocument } from "./api";
 import DeleteButton from "../DeleteButton";
 import Fold from "../Fold";
 import { FixRefused, messageFor } from "../server-message";
@@ -17,6 +17,8 @@ export default function DocumentCard({
   onChanged: (fixed: SavedDocument) => void;
   onDeleted: () => void;
 }) {
+  // staff read "Body region" on a patient's documents
+  const named = (key: keyof Form, label: string) => (key === "body_part" && base !== MY_DOCUMENTS ? "Body region" : label);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -90,7 +92,7 @@ export default function DocumentCard({
         <dl className="doc-fields">
           {FIELDS.map(([key, label]) => (
             <div key={key}>
-              <dt>{label}</dt>
+              <dt>{named(key, label)}</dt>
               <dd>{display(document, key)}</dd>
             </div>
           ))}
@@ -117,13 +119,13 @@ export default function DocumentCard({
           </label>
           {SHORT_FIELDS.map(([key, label]) => (
             <label key={key}>
-              {label}
+              {named(key, label)}
               <input type="text" maxLength={200} value={form[key]} disabled={saving} onChange={(e) => change(key, e.target.value)} />
             </label>
           ))}
           {LONG_FIELDS.map(([key, label]) => (
             <label key={key} className="wide">
-              {label}
+              {named(key, label)}
               <textarea rows={2} maxLength={2000} value={form[key]} disabled={saving} onChange={(e) => change(key, e.target.value)} />
             </label>
           ))}

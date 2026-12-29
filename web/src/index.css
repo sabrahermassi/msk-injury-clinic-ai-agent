@@ -1095,3 +1095,9 @@ dd.pain-high {
     min-height: var(--height-tap);
   }
 }
+
+/* The one patient list, in the menu. */
+.patient-pick label {
+  display: grid;
+  gap: 6px;
+}

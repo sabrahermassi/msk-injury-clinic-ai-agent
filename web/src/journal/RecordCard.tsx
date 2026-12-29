@@ -1,3 +1,4 @@
+import CountsCard from "../CountsCard";
 import Failed from "./Failed";
 import type { InjurySummary } from "./api";
 
@@ -17,17 +18,5 @@ export default function RecordCard({
     { label: "body parts", count: injuries.filter((injury) => injury.body_part !== null).length },
     { label: "PDFs", count: injuries.reduce((sum, injury) => sum + injury.documents.length, 0) },
   ];
-  return (
-    <section className="card">
-      <h2>Your record</h2>
-      <dl className="record">
-        {counts.map(({ label, count }) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{count}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
+  return <CountsCard title="Your record" counts={counts} />;
 }
