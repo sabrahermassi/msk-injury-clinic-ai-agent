@@ -31,9 +31,10 @@ def cut_records(content: str, starts: Callable[[list[str]], list[int]], over: in
         body, tail = content, ""
     lines = body.split("\n")
     begins, dropped, saved = starts(lines), 0, 0
-    while begins and saved <= over + len(LEFT_OUT):
+    note = llm.size(LEFT_OUT.format(len(begins)))  # the line that says so takes room too
+    while begins and saved <= over + note:
         start = begins.pop()
-        saved += sum(len(line) + 1 for line in lines[start:])
+        saved += sum(llm.size(line) + 1 for line in lines[start:])
         del lines[start:]
         dropped += 1
     if not dropped:

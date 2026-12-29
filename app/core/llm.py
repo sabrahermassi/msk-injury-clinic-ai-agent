@@ -2,6 +2,7 @@ import itertools
 import json
 import logging
 import queue
+import re
 import threading
 import time
 from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
@@ -21,6 +22,7 @@ NUM_CTX = 16_384
 REPLY_TOKENS = 1_500  # kept free for the reply
 CHARS_PER_TOKEN = 3  # a careful guess: counting tokens needs the model's own tokenizer
 MAX_PROMPT_CHARS = (NUM_CTX - REPLY_TOKENS) * CHARS_PER_TOKEN
+DIGIT = re.compile(r"\d")
 TOO_LONG = ("That needs more text than the model can read at once. Ask a narrower question, "
             "for example about one injury or one month.")
 
@@ -29,9 +31,22 @@ class PromptTooLongError(Exception):
     """The prompt would be cut without an error, so the model is not called. Its message is for the user."""
 
 
+def size(text: str) -> int:
+    """Its length in characters, with one token more for each digit: the model reads every digit on its own."""
+    return len(text) + CHARS_PER_TOKEN * len(DIGIT.findall(text))
+
+
+def cut_to(text: str, room: int) -> str:
+    """The start of the text, cut until its size fits."""
+    text = text[:room]
+    while (over := size(text) - room) > 0:
+        text = text[:-max(1, over // (CHARS_PER_TOKEN + 1))]  # one character is at most this much, so never too far
+    return text
+
+
 def prompt_chars(messages: Sequence[Mapping[str, Any]], tools: Sequence[Mapping[str, Any]] | None = None) -> int:
-    said = sum(len(str(m.get("content") or "")) + len(str(m.get("tool_calls") or "")) for m in messages)
-    return said + (len(json.dumps(tools, default=str)) if tools else 0)
+    said = sum(size(str(m.get("content") or "")) + size(str(m.get("tool_calls") or "")) for m in messages)
+    return said + (size(json.dumps(tools, default=str)) if tools else 0)
 
 
 def check_size(messages: Sequence[Mapping[str, Any]], tools: Sequence[Mapping[str, Any]] | None = None) -> None:

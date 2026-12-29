@@ -29,7 +29,7 @@ from app.agent.writes import confirm_write
 from app.ask_notes import answer as ask_notes
 from app.ask_notes.ingest_document import ingest_document, list_documents
 from app.ask_notes.jobs import submit
-from app.core import query_log
+from app.core import query_log, tracing
 from app.core.accounts import terminal_user
 from app.core.database_guard import require_eval_database
 from app.core.env import require_env
@@ -312,6 +312,7 @@ def main(argv: list[str] | None = None, ask: AskFn = ask_agent) -> None:
     args = parser.parse_args(argv)
     args.questions = in_eval(args.questions)
     require_eval_database(reader=True)
+    tracing.setup()  # sends only when PHOENIX_ENDPOINT is set; what is left goes out when the run ends
     user_id = terminal_user(args.email, "--email")
     if args.load:
         load_pdfs(user_id, pdfs_for(args.questions))
