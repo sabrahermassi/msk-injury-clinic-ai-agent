@@ -235,6 +235,11 @@ def test_dates_in_reads_the_usual_forms() -> None:
     assert dates_in(text) == {date(2024, 3, 12), date(2024, 9, 18), date(2025, 4, 3)}  # the 31st of February is no date
 
 
+def test_dates_in_reads_a_date_written_day_first() -> None:
+    assert dates_in("seen on 20-06-2022") == {date(2022, 6, 20)}
+    assert dates_in("ref 120-06-2022, code 20-13-2022") == set()
+
+
 def test_a_slash_date_can_be_read_two_ways_and_both_count() -> None:
     assert dates_in("seen on 3/4/22") == {date(2022, 3, 4), date(2022, 4, 3)}
     assert dates_in("seen on 25/12/2024") == {date(2024, 12, 25)}  # there is no 25th month

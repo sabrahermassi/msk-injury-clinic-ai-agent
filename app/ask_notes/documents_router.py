@@ -34,7 +34,7 @@ from app.ask_notes.ingest_document import (
     list_documents,
 )
 from app.ask_notes.jobs import Job, list_jobs, submit
-from app.ask_notes.pdf_check import CLINIC, JOURNAL, MAX_CHILDREN, REFUSALS, Limits, PdfRefused
+from app.ask_notes.pdf_check import CLINIC, JOURNAL, MAX_CHILDREN, REFUSALS, Limits, PdfRefused, limits_of
 from app.ask_notes.router import reject_nul
 from app.core.auth_router import CurrentUser
 from app.core.env import require_env
@@ -56,6 +56,8 @@ CLINIC_UPLOAD_LIMIT = upload_limit(CLINIC)
 # At most MAX_CHILDREN uploads run at once, because a saved file is checked in a child process. The others wait here, in the
 # event loop: a wait inside the shared thread pool would use up its 40 threads and stop other routes, such as the agent's.
 PDF_READS = anyio.CapacityLimiter(MAX_CHILDREN)
+# A patient's saved PDF can take 180 s to check again, longer than a journal upload may wait: a place of its own.
+CLINIC_PDF_READS = anyio.CapacityLimiter(1)
 
 
 
@@ -131,9 +133,10 @@ async def take_upload(request: Request, owner_id: str, actor_id: str | None = No
     name, data = await read_one_file(request)
     embed_model = require_env("EMBED_MODEL")
     take = partial(submit, data, name, embed_model, owner_id, limited=True, actor_id=actor_id)
+    reads = CLINIC_PDF_READS if limits_of(owner_id) == CLINIC else PDF_READS
     try:
         # it can wait for a child process and for the database: not on the event loop
-        taken = await anyio.to_thread.run_sync(take, limiter=PDF_READS)
+        taken = await anyio.to_thread.run_sync(take, limiter=reads)
     except PdfRefused as error:
         raise HTTPException(status_code=error.status, detail={"code": error.code, "message": error.message}) from error
     return JSONResponse(status_code=202, content={"job_id": taken}) if isinstance(taken, int) else taken

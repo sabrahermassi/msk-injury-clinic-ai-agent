@@ -41,6 +41,11 @@ class RequestId:
             _request_id.reset(token)
 
 
+def request_id() -> uuid.UUID | None:
+    """This request's id, so a query log row and the audit rows of one request share it."""
+    return _request_id.get()
+
+
 def lock_user(conn: psycopg.Connection, user_id: str) -> None:
     """Run before changing a user's saved row. An account delete locks the user first and then the rows, and recording
     locks the user too: in the other order, the two could wait for each other. A patient's removal locks theirs the same way."""

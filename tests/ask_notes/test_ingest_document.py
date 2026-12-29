@@ -21,6 +21,7 @@ from app.agent import router as agent_router
 from app.api import app
 from tests.conftest import TEST_USER
 from app.ask_notes import ingest_document as ingest
+from app.ask_notes.answer import carried_words
 from app.ask_notes.ingest_document import (
     Document,
     DocumentFieldValues,
@@ -35,7 +36,7 @@ from app.ask_notes.ingest_document import (
 from app.ask_notes.pdf_check import REFUSALS, PdfRefused, PdfText
 from app.ask_notes.documents_router import LONG_MAX, NAME_MAX
 from app.ask_notes.pdf_fields import DocumentFields, FieldsFailed
-from app.ask_notes.retrieve import retrieve
+from app.ask_notes.retrieve import RetrievedChunk, retrieve, with_page_before
 from app.ask_notes.setup_db import setup_db
 from app.core.db import connect
 from app.core.model_call import ModelUnavailableError
@@ -602,3 +603,16 @@ def test_a_delete_between_the_commit_and_the_rename_leaves_no_file(models: Model
     monkeypatch.setattr(ingest, "still_saved", deleted_first)
     ingest_document(pdf(), "knee.pdf", MODEL, user)
     assert list_documents(user) == [] and list(ingest.DOCS_DIR.iterdir()) == []
+
+
+@needs_db
+def test_a_passage_that_starts_a_page_gets_the_text_before_it_for_its_owner_only(models: Models, user: str, other_user: str) -> None:
+    saved = ingest_document(pdf("17-shoulder-operation.pdf"), "made-up.pdf", MODEL, user)
+    found = rows("SELECT id, text FROM chunks WHERE document_id = %s AND page = 2 ORDER BY position LIMIT 1", saved.document.id)
+    passage = RetrievedChunk(chunk_id=found[0][0], document_id=saved.document.id, position=0, text=found[0][1], score=1.0,
+                             body_part=None, severity=None, note_date=None, page=2)
+    assert with_page_before([passage], other_user) == [passage]
+    read = with_page_before([passage], user)[0]
+    assert read.before and read.before.endswith("Pain was 4 out of")
+    assert carried_words(read) == "Pain was 4 out of"
+

@@ -1,6 +1,6 @@
 # Clinic documents agent: targets
 
-What "good enough" means for the [clinic agent](README.md). **Nothing here is measured yet.** The journal agent's
+What "good enough" means for the [clinic agent](README.md). **Only a value marked "measured" has been measured.** The journal agent's
 targets and results stay in [slo-performance.md](../agent/slo-performance.md) and do not apply to the clinic.
 
 ## Targets

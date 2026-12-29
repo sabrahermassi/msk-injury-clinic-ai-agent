@@ -11,6 +11,7 @@ import hashlib
 import importlib
 import itertools
 import sys
+from datetime import date, datetime
 from pathlib import Path
 
 from app.ask_notes.ingest_document import list_documents
@@ -25,36 +26,39 @@ FAKES = Path(__file__).parents[2] / "eval" / "clinic"
 UNFINISHED = ("uploading", "waiting", "running")
 
 
-def fake_patients() -> list[tuple[str, str]]:
-    """Each made-up patient's name and the folder of their PDFs, as eval/clinic/make_pdfs.py writes them."""
+def fake_patients() -> list[tuple[str, str, date]]:
+    """Each made-up patient's name, the folder of their PDFs and their date of birth, as eval/clinic/make_pdfs.py writes them."""
     sys.path.insert(0, str(FAKES))  # its files import each other by name
     try:
         sara, roster = importlib.import_module("sara"), importlib.import_module("roster")
     finally:
         sys.path.remove(str(FAKES))
-    return [(sara.SARA["name"], "sara"), *((patient.name, patient.folder) for patient in roster.PATIENTS)]
+    found = [(sara.SARA["name"], "sara", sara.SARA["born"])]
+    found += [(patient.name, patient.folder, patient.born) for patient in roster.PATIENTS]
+    return [(name, folder, datetime.strptime(born, "%d %B %Y").date()) for name, folder, born in found]
 
 
-def patient_of(folder: str, name: str) -> str:
+def patient_of(folder: str, name: str, born: date) -> str:
     """The made-up patient of this folder, added if missing. A removed one's id is never used again, so the next is."""
     for turn in itertools.count():
         patient_id = PATIENT_PREFIX + hashlib.sha256(f"made-up:{folder}:{turn}".encode()).hexdigest()[:24]
         with connect(with_vectors=False, read_limits=True) as conn:
             if conn.execute("SELECT 1 FROM patients WHERE id = %s", (patient_id,)).fetchone() is not None:
+                manage.set_born(patient_id, born)  # loaded before the date was stored
                 return patient_id
             if conn.execute("SELECT 1 FROM deleted_users WHERE id = %s", (patient_id,)).fetchone() is None:
-                return manage.add_patient(name, patient_id)
+                return manage.add_patient(name, patient_id, born)
     raise AssertionError("unreachable")
 
 
-def load(patients: list[tuple[str, str]], folder: Path, embed_model: str) -> tuple[int, int]:
+def load(patients: list[tuple[str, str, date]], folder: Path, embed_model: str) -> tuple[int, int]:
     """Add the missing patients and queue the PDFs they lack. How many were queued, and how many were there already."""
-    files = [(sub, name, sorted((folder / sub).glob("*.pdf"))) for name, sub in patients]
-    if not all(paths for _, _, paths in files):
+    files = [(sub, name, born, sorted((folder / sub).glob("*.pdf"))) for name, sub, born in patients]
+    if not all(paths for *_, paths in files):
         raise manage.NotDone("Some patients have no PDFs. Build them first: python3 eval/clinic/make_pdfs.py")
     queued = there = 0
-    for sub, name, paths in files:
-        patient_id = patient_of(sub, name)
+    for sub, name, born, paths in files:
+        patient_id = patient_of(sub, name, born)
         titles = {document.title for document in list_documents(patient_id)}
         titles |= {job.title for job in list_jobs(patient_id) if job.state in UNFINISHED}
         for path in paths:

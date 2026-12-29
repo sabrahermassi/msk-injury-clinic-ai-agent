@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Two kinds of account. The clinic side is partly built ([design](docs/clinic/README.md)).
+Two kinds of account. The clinic side is partly built: clinicians can manage a patient's PDFs and ask about them ([design](docs/clinic/README.md)).
 
 - **Clinic staff (the main product).** A doctor or physiotherapist picks one of their patients, loads that patient's medical PDFs and asks about them. Nurses and other staff see no clinical documents. An admin assigns patients and reads no documents.
 - **Journal accounts (built).** A person tracking their own muscle and sports injuries with short notes and PDFs.

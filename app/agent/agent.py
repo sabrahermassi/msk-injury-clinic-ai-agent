@@ -726,7 +726,10 @@ class OwnRules:
 
     prompt: str
     ask_tool: str  # the tool that writes the checked answer: code runs it when the model did not
-    answer: Callable[[], str | None]  # the checked answer, once the tool gave one that is not a refusal
+    # the checked answers, once the tool gave one that is not a refusal; the steps are the run's, for the parts it missed
+    answer: Callable[[list["ToolStep"]], str | None]
+    # the question the tool is run with: from the user's words, every rewording in the model's reply, and this call's own
+    asks: Callable[[str, list[str], str], str]
     instead_of_text: Callable[[str, list["ToolStep"]], str | None]  # the reply when the model writes text; None: run ask_tool
 
 
@@ -1294,9 +1297,9 @@ def run_agent(
             emit(call_event)
             instead = rules.instead_of_text(said, result.steps)
             if instead is None:
-                run_by_code(rules.ask_tool, {"question": said})
+                run_by_code(rules.ask_tool, {"question": rules.asks(said, [], "")})
                 instead = rules.instead_of_text(said, result.steps)
-            if rules.answer() is not None:
+            if rules.answer(result.steps) is not None:
                 emit({"type": "check", "round": 1, "problems": []})  # ask() checked every quote
             result.answer, result.stop_reason = (instead, "answered") if instead is not None else (GAVE_UP, "max_steps")
             return result
@@ -1407,6 +1410,8 @@ def run_agent(
             result.messages.append({"role": "user", "content": REPAIR.format(problems="\n".join(problems))})
             continue
 
+        rewordings = [str(c.function.arguments.get("question") or "") for c in calls
+                      if rules is not None and c.function.name == rules.ask_tool]
         for number, call in enumerate(calls, start=1):
             name, arguments = call.function.name, dict(call.function.arguments)
             tool_started = clock()
@@ -1416,6 +1421,8 @@ def run_agent(
             if name == "askNotes" and drops_a_body_part(said, str(arguments.get("question") or "")):
                 # "This knee pain is killing me" was asked as "How bad was it?" and answered about a heel
                 arguments = {**arguments, "question": for_ask_notes(said, str(arguments.get("question") or ""))}
+            if rules is not None and name == rules.ask_tool:
+                arguments = {**arguments, "question": rules.asks(said, rewordings, str(arguments.get("question") or ""))}
             if (name == "askDatabase" and not ABOUT_TYPED_NOTES.search(said.translate(CURLY)) and not REFERS_BACK.search(said)
                     and not COUNTS_ENTRIES.search(said) and "askNotes" in registry.names() and saved_pdfs(registry)):
                 name, arguments, swapped = "askNotes", {"question": for_ask_notes(said)}, True
@@ -1524,10 +1531,13 @@ def run_agent(
                 return result
             content, status = run_tool(name, arguments)
             add_step(ToolStep(name, arguments, content, status, round(clock() - tool_started, 3)))
-            if rules is not None and (checked_answer := rules.answer()) is not None:
-                emit({"type": "check", "round": 1, "problems": []})  # ask() checked every quote
-                result.answer, result.stop_reason = checked_answer, "answered"
-                return result
+
+        # after the last call, so a two-part question gets both parts; calls over the limit get another round
+        if (rules is not None and len(calls) <= MAX_CALLS_PER_REPLY
+                and (checked_answer := rules.answer(result.steps)) is not None):
+            emit({"type": "check", "round": 1, "problems": []})  # ask() checked every quote
+            result.answer, result.stop_reason = checked_answer, "answered"
+            return result
 
     if rules is not None and (instead := rules.instead_of_text(said, result.steps)) is not None:
         result.answer, result.stop_reason = instead, "answered"

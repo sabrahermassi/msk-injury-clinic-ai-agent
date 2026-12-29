@@ -5,7 +5,7 @@ import PdfUpload from "../documents/PdfUpload";
 import SavedDocuments from "../documents/SavedDocuments";
 import type { SavedDocument } from "../documents/api";
 import { useUploads } from "../documents/useUploads";
-import { patientDocuments, type Patient } from "./api";
+import { patientDocuments, patientLabel, type Patient } from "./api";
 import PatientRecord from "./PatientRecord";
 
 // Patient files: upload the picked patient's PDFs and see the saved ones. The pick is in the menu.
@@ -60,8 +60,8 @@ function PatientFiles({ patient, reload, onList }: {
   const uploads = useUploads(true, base);
   return (
     <>
-      <PdfUpload {...uploads} hint={`For ${patient.name} · up to 50 MB and 500 pages each`} />
-      <SavedDocuments base={base} title={`${patient.name}'s documents`} uploaded={uploads.finished + reload} onList={listed} />
+      <PdfUpload {...uploads} hint={`For ${patientLabel(patient)} · up to 50 MB and 500 pages each`} />
+      <SavedDocuments base={base} title={`Documents for ${patientLabel(patient)}`} uploaded={uploads.finished + reload} onList={listed} />
     </>
   );
 }

@@ -76,7 +76,7 @@ export function refusedByPython(res: ExpressResponse, error: unknown): boolean {
     return true;
   }
   if (error instanceof NoPatient) {
-    res.status(404).json({ error: error.message });
+    res.status(404).json({ error: error.message, code: "no_patient" });
     return true;
   }
   if (error instanceof OverLimit) {

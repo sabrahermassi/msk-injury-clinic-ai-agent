@@ -4,6 +4,7 @@ The id it returns is what `documents`, `jobs` and search filter on as `user_id`.
 """
 
 from dataclasses import dataclass
+from datetime import date
 
 from app.core.db import connect
 
@@ -16,6 +17,7 @@ class NoAccess(Exception):
 class Patient:
     id: str
     name: str
+    born: date | None
 
 
 def owner_of(actor_id: str, patient_id: str) -> str:
@@ -35,10 +37,10 @@ def patients_of(actor_id: str) -> list[Patient]:
     """A clinician's assigned patients, every patient's name for an admin, and none for anyone else."""
     with connect(with_vectors=False, read_limits=True) as conn:
         rows = conn.execute(
-            "SELECT p.id, p.name FROM patients p JOIN users u ON u.id = %s"
+            "SELECT p.id, p.name, p.born FROM patients p JOIN users u ON u.id = %s"
             " WHERE u.role = 'admin' OR (u.role = 'clinician' AND EXISTS"
             " (SELECT 1 FROM patient_access a WHERE a.user_id = u.id AND a.patient_id = p.id))"
             " ORDER BY p.name, p.id",
             (actor_id,),
         ).fetchall()
-    return [Patient(str(row[0]), str(row[1])) for row in rows]
+    return [Patient(str(row[0]), str(row[1]), row[2]) for row in rows]

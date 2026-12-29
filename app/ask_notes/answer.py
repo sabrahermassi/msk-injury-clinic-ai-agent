@@ -33,7 +33,7 @@ from app.ask_notes.input_check import (
     scope_message,
     without_help_lines,
 )
-from app.ask_notes.retrieve import RetrievedChunk, retrieve, with_whole_short_documents
+from app.ask_notes.retrieve import RetrievedChunk, retrieve, with_page_before, with_whole_short_documents
 from app.core import query_log
 from app.ask_notes.stream_answer import AnswerField, AnswerStream
 from app.ask_notes.sums import ASKS_FOR_SUM, Calc, pick_values
@@ -193,6 +193,32 @@ def without_label(quote: Quote, chunks: list[RetrievedChunk]) -> Quote:
     return quote
 
 
+SENTENCE_END = re.compile(r"[.!?][\"')\]]*(?=\s|$)")
+CARRIED_CHARS = 300
+
+
+def carried_words(chunk: RetrievedChunk) -> str:
+    """The start of the passage's first sentence, when it is on the page before: "Pain was 4 out of" / "10 at rest".
+    Only when the page before stops mid-sentence and the passage goes on in small letters or a number."""
+    if not chunk.before or not (chunk.text[:1].islower() or chunk.text[:1].isdigit()):
+        return ""
+    last = chunk.before.rstrip().rsplit("\n", 1)[-1]
+    ends = [found.end() for found in SENTENCE_END.finditer(last)]
+    rest = last[ends[-1]:].strip() if ends else last.strip()
+    return rest if len(rest) <= CARRIED_CHARS else rest[-CARRIED_CHARS:].partition(" ")[2]
+
+
+def without_carried_words(quote: Quote, chunks: list[RetrievedChunk]) -> Quote:
+    """The quote of a whole sentence that starts on the page before, cut to the words on the passage's own page."""
+    for chunk in chunks:
+        if words := carried_words(chunk).split():
+            found = re.match(r"\s*" + r"\s+".join(map(re.escape, words)), quote.text)
+            rest = quote.text[found.end():].strip() if found else ""
+            if len(rest) >= 5 and normalize(rest) in normalize(chunk.text):
+                return quote.model_copy(update={"text": rest})
+    return quote
+
+
 ENTRY_TAG = re.compile(r"</?entry\b[^>\n]*>")
 
 
@@ -293,7 +319,7 @@ def place_quotes(
     placed = []
     quotes = [without_date_line(without_entry_tags(quote), chunks) for quote in quotes]
     if fix_wrong_number:
-        quotes = [without_label(quote, chunks) for quote in quotes]
+        quotes = [without_carried_words(without_label(quote, chunks), chunks) for quote in quotes]
         if not one_each:
             quotes = [part for quote in quotes for part in split_across_passages(quote, chunks)]
             quotes = [with_own_words(quote, chunks) for quote in quotes]
@@ -379,11 +405,14 @@ def proof(quotes: list[Quote], chunks: list[RetrievedChunk]) -> str:
     names the other side: one PDF can be about both.
     Not the question: "What did Dr. Smith say?" doesn't make Dr. Smith the one who said it."""
     used = [chunks[n - 1] for n in sorted({q.chunk_id for q in quotes})]
-    return "\n".join(
-        part for c in used
-        for part in (dated(c.note_date), c.title, c.section_title, *(saved_part(p, c.text) for p in proving_parts(c)), c.doctor, c.text)
-        if part
-    )
+    return "\n".join(part for c in used for part in proven_by(c) if part)
+
+
+def proven_by(chunk: RetrievedChunk) -> list[str | None]:
+    """What one quoted passage can prove. The start of its first sentence and its entry's date may be on the page before."""
+    text = f"{carried_words(chunk)} {chunk.text}".strip()
+    parts = [saved_part(part, text) for part in proving_parts(chunk)]
+    return [dated(chunk.note_date), chunk.title, chunk.section_title, *parts, chunk.doctor, carried_date(chunk), text]
 
 
 def without_pages(answer: str, quotes: list[Quote], chunks: list[RetrievedChunk]) -> str:
@@ -437,15 +466,33 @@ ENTRY_LINE = re.compile(
 HEADING_LINE = re.compile(r"(?<=[.!?:]\n)[A-Z][^\W\d]*(?:[ -][^\W\d]+){0,3}[ \t]*$", re.MULTILINE)
 
 
+def entry_starts(text: str, section_title: str | None) -> list[tuple[int, str]]:
+    """Where each dated diary entry starts in a PDF passage, with its date. None for a letter's one bare date line."""
+    first = ENTRY_LINE.fullmatch(section_title or "")  # the first entry's heading is the section, not in the text
+    starts = [(0, first.group(1))] if first else []
+    starts += [(found.start(), found.group(1)) for found in ENTRY_LINE.finditer(text)]
+    return starts if first or len(starts) > 1 else []
+
+
+def carried_date(chunk: RetrievedChunk) -> str | None:
+    """The date of the entry that runs on from the page before into this passage."""
+    if not chunk.before or chunk.before_section != chunk.section_title or ENTRY_LINE.match(chunk.text):
+        return None
+    starts = entry_starts(chunk.before, chunk.before_section)
+    return starts[-1][1] if starts else None
+
+
 def with_entry_blocks(chunk: RetrievedChunk) -> str:
     """A PDF passage's text with each dated entry in its own block, so a line isn't read under the wrong date."""
     if chunk.document_id is None:
         return chunk.text
-    first = ENTRY_LINE.fullmatch(chunk.section_title or "")  # the first entry's heading is the section, not in the text
-    starts = [(0, first.group(1))] if first else []
-    starts += [(found.start(), found.group(1)) for found in ENTRY_LINE.finditer(chunk.text)]
-    if not starts or (not first and len(starts) < 2):
-        return chunk.text  # one bare date line is a letter's date, not a diary entry
+    carried = carried_date(chunk)
+    if carried:  # the passage starts inside an entry of the page before, whatever date its section is named after
+        starts = [(0, carried), *((found.start(), found.group(1)) for found in ENTRY_LINE.finditer(chunk.text))]
+    else:
+        starts = entry_starts(chunk.text, chunk.section_title)
+    if not starts:
+        return chunk.text
     ends = [start for start, _ in starts[1:]] + [len(chunk.text)]
     blocks = []
     for (start, day), end in zip(starts, ends):
@@ -459,9 +506,17 @@ def with_entry_blocks(chunk: RetrievedChunk) -> str:
     return "\n".join([before, *blocks] if before else blocks)
 
 
+def page_before_note(chunk: RetrievedChunk) -> str:
+    words = carried_words(chunk)
+    return f'(Its first sentence starts on the page before with these words, never quote them: "{words}") ' if words else ""
+
+
 def build_messages(question: str, chunks: list[RetrievedChunk]) -> list[dict[str, str]]:
     """The system rules, then the numbered passages, each with its note's date, and the question last."""
-    passages = "\n\n".join(f"[{number}] ({passage_label(chunk)}) {with_entry_blocks(chunk)}" for number, chunk in enumerate(chunks, start=1))
+    passages = "\n\n".join(
+        f"[{number}] ({passage_label(chunk)}) {page_before_note(chunk)}{with_entry_blocks(chunk)}"
+        for number, chunk in enumerate(chunks, start=1)
+    )
     return [
         {"role": "system", "content": PATIENT_SYSTEM if asking_about_a_patient() else SYSTEM},
         {"role": "user", "content": f"Passages:\n\n{passages}\n\nQuestion: {question}"},
@@ -489,7 +544,7 @@ def search_chunks(
         # refuse questions the documents don't talk about, is skipped: the right section there often scores just under it.
         chunks = found if narrowed else [c for c in found if c.score >= RERANK_CUTOFF]
         dropped = len(found) - len(chunks)
-        chunks = with_whole_short_documents(chunks, embed_model, user_id)
+        chunks = with_page_before(with_whole_short_documents(chunks, embed_model, user_id), user_id)
     trace = query_log.current()
     if trace is not None:
         trace.chunk_ids = [c.chunk_id for c in chunks]

@@ -38,19 +38,28 @@ def answer(question: str, conversation_id: str, owner_id: str, actor_id: str, em
                 conversation.next_turn()  # a waiting question is dropped: this needs help now
             return crisis
         with conversation.lock:
+            # taken before the turn: a delete or a correction from here on leaves this run writing to a dropped memory
+            memory = conversation.memory
             waiting, turn = conversation.next_turn()
             paused = still_waiting(waiting, question)
             if paused is not None:
                 conversation.reply_started(paused, turn)
-            memory = conversation.memory  # a delete or a correction during this run gives the conversation a new one
             history = [] if paused else memory.context()  # no saved facts: they are the staff member's own
 
         def reads(items: list[dict[str, Any]]) -> None:
             emit({"type": "found", "items": items})
 
-        with cancel.stoppable(stopped), reporting_reads(reads), collecting_citations() as found:
-            result = run_on_patient(question, owner_id, history=history, on_event=emit, resume=paused)
+        try:
+            with cancel.stoppable(stopped), reporting_reads(reads), collecting_citations() as found:
+                result = run_on_patient(question, owner_id, history=history, on_event=emit, resume=paused)
+        except BaseException:  # RunStopped too
+            if paused is not None:  # the run failed, not the user: keep the question so a retry still answers it
+                conversation.keep_question(paused, turn)
+            raise
     result.citations = unique(found)
+    timed_out = result.paused is None and result.stop_reason == "time_budget"
+    if paused is not None and (timed_out or (stopped is not None and stopped.is_set())):
+        conversation.keep_question(paused, turn)  # "Ask again" still answers it
     if stopped is not None and stopped.is_set():  # nobody saw this reply
         return result
     conversation.reply_finished(turn)

@@ -78,7 +78,7 @@ from app.ask_notes.input_check import (
     undoes_warning,
 )
 from app.ask_notes.router import reject_nul
-from app.core import cancel, llm, query_log, rate_limits, tracing
+from app.core import audit, cancel, llm, query_log, rate_limits, tracing
 from app.core.auth_router import CurrentUser
 from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelUnavailableError
@@ -512,7 +512,7 @@ async def stream_reply(question: str, user_id: str, reply: Callable[[Any, thread
         loop.call_soon_threadsafe(events.put_nowait, for_trace(event))
 
     stopped = threading.Event()  # Stop or a lost connection
-    trace = query_log.start("agent", user_id, question)  # the task and the worker threads below see this trace
+    trace = query_log.start("agent", user_id, question, audit.request_id())  # the worker threads see it too
     first_word: list[float] = []  # when the answer's first piece was sent
 
     async def work() -> None:

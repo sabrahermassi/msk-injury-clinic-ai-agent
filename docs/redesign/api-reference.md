@@ -80,14 +80,14 @@ No session is needed, so a server, a deploy and an uptime check can ask. The Hos
 
 | Route | Success |
 | --- | --- |
-| `GET /api/clinic/patients` | `200` `{patients: [{id, name}]}`: a clinician's assigned patients, every patient for an admin, none for anyone else |
+| `GET /api/clinic/patients` | `200` `{patients: [{id, name, born}]}` (`born`: `YYYY-MM-DD`, or null): a clinician's assigned patients, every patient for an admin, none for anyone else |
 | `POST /api/clinic/patients/:patient/documents` | as `POST /api/documents`, with the clinic's limits: 50 MB, 500 pages, 1,000 a day per staff member, 5,000 PDFs and 5 GB for all patients; the TS API waits 240 s |
 | `GET /api/clinic/patients/:patient/documents`, `.../documents/jobs` | as `GET /api/documents` and `/api/documents/jobs` |
 | `PUT /api/clinic/patients/:patient/documents/:id/fields` | as `PUT /api/documents/:id/fields` |
 | `GET /api/clinic/patients/:patient/documents/:id/file` | the PDF |
 | `DELETE /api/clinic/patients/:patient/documents/:id` | `204` |
 
-- **Every route with a patient** is for a clinician assigned to that patient. Anyone else, and an unknown patient, get the same `404` `{"error": "Patient not found."}`.
+- **Every route with a patient** is for a clinician assigned to that patient. Anyone else, and an unknown patient, get the same `404` `{"error": "Patient not found.", "code": "no_patient"}`.
 - **The body, limits and other refusals** are those of the document routes. The upload limit counts the staff member, and the library limits count all patients' PDFs together.
 - **The audit log** gets the staff member and the patient: `pdf_uploaded` when the file arrives, and each correction, opening and deletion. The worker's `pdf_saved` row names the patient only.
 

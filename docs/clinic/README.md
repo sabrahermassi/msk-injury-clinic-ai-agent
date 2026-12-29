@@ -1,7 +1,7 @@
 # Clinic documents agent: system design
 
 **Partly built:** roles, patients, the access check, the owner commands (`app/clinic/manage.py`), the web routes and
-questions about a patient and the Patient files page. The timeline is planned. Clinic staff pick a patient and ask about that patient's PDFs. It builds on the
+the Patient files page, and questions about a patient on the Ask page. Clinic staff pick a patient and ask about that patient's PDFs. It builds on the
 [journal's design](../redesign/system-design.md). Its targets are in [slo.md](slo.md), the work is tracked in
 [#336](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/336).
 
@@ -59,7 +59,7 @@ The addresses (Python has the same paths without `/api`):
 
 | Route | Does |
 | --- | --- |
-| `GET /api/clinic/patients` | A clinician's assigned patients; all names for an admin; none for anyone else |
+| `GET /api/clinic/patients` | A clinician's assigned patients, each with their date of birth; all for an admin; none for anyone else |
 | `POST /api/clinic/patients/{patient}/agent/stream` | Ask about that patient |
 | `GET /api/clinic/patients/{patient}/documents` | That patient's PDFs |
 | `POST /api/clinic/patients/{patient}/documents` | Upload one PDF |
@@ -145,7 +145,11 @@ Uploading the same file twice for one patient saves it once. The same file for t
 
 It is today's agent loop (`run_agent`), with the patient's tools, its own instructions and its own rules
 (`app/clinic/agent.py`). The model only chooses tools. The reply is the quote-checked answer of "Ask documents", the list of
-PDFs written by code, or one short question back, never the model's own text. When the model writes text without asking the
+PDFs written by code, or one short question back. Only that question is the model's own wording, checked for links and
+advice. The list is the reply only when the question
+asks which PDFs exist. A question in two parts gets both answers, and a fixed line says when a part got none. The typed question
+is asked, unless it leans on the chat ("it", "that one") or the model split it, and no rewording may lose a body part, a
+side, a number or a month, or add a link. Passages saved under another body part than the one asked about are left out. When the model writes text without asking the
 documents, code asks them. A sum is worked out by code, and a sum on its own
 shows the calculator's result. A greeting gets a fixed line. When nothing is found, the reply says "in this patient's documents".
 
@@ -164,6 +168,10 @@ The clinic chat is its own path through the agent, not the journal's with a pati
 | The emergency warning speaks to the person asking | Staff ask about a patient, so there is none | N10 |
 | The advice check reads "you" and "I" | Advice can be about "she", "he", "the patient" or use the patient's name | N10 |
 | A model sorts questions as off-topic | Staff ask about someone else, so nothing is sorted out | N10 |
+
+**Known limit: two parts and the chat.** A question in two parts that also leans on the chat ("it", "that one") is
+asked in the model's words. If the model asks about one part only, that answer is the reply and no line says the other
+part got none. Ask each part on its own.
 
 **Known limit: "last", "how many" and "what treatments".** Search gives the model 5 pieces of text, not every PDF. A patient
 with 8 injections across 8 PDFs may get 5 counted, or an older one named as the last. Until then, such an answer, and the
@@ -196,6 +204,8 @@ uv run --env-file .env python -m app.clinic.load_fake
   Staff still have to be assigned to them (`app.clinic.manage assign`).
 
 ## Checking the example questions
+
+The worker (the second command) never ends: run it in its own terminal, and start the last command when it has read every PDF.
 
 ```bash
 uv run --env-file .env.eval python -m app.clinic.load_fake

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import AskPage from "./agent/AskPage";
+import { patientLabel } from "./clinic/api";
 import PatientsPage from "./clinic/PatientsPage";
 import usePatients from "./clinic/usePatients";
 import Failed from "./journal/Failed";
@@ -146,7 +147,7 @@ function App({
                   <option value="">My journal</option>
                   {patients?.map((found) => (
                     <option key={found.id} value={found.id}>
-                      {found.name}
+                      {patientLabel(found)}
                     </option>
                   ))}
                 </select>

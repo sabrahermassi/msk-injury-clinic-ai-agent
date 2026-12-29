@@ -4,6 +4,7 @@ import os
 import threading
 import uuid
 from collections.abc import Iterator
+from datetime import date
 from pathlib import Path
 
 import psycopg
@@ -197,3 +198,18 @@ def test_a_patients_saved_pdf_is_logged_without_a_staff_member(patients: tuple[s
     one, _ = patients
     ingest_document.ingest_document(pdf(), "made-up.pdf", MODEL, one)
     assert audit_rows(one)[-1] == (None, "pdf_saved") and documents_of(one) == 1
+
+
+def test_the_list_gives_the_date_of_birth_that_tells_two_patients_of_one_name_apart() -> None:
+    clinician, email, _ = account("clinician")
+    made = [manage.add_patient("Made Up Twin", born=date(1979, 5, 27)), manage.add_patient("Made Up Twin")]
+    try:
+        for patient_id in made:
+            manage.assign(email, patient_id)
+        manage.set_born(made[0], date(2000, 1, 1))  # one already saved stays
+        manage.set_born(made[1], date(1996, 11, 9))
+        assert {found.born for found in access.patients_of(clinician)} == {date(1979, 5, 27), date(1996, 11, 9)}
+    finally:
+        for patient_id in made:
+            manage.remove_patient(patient_id)
+

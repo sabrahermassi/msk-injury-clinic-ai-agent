@@ -3,6 +3,7 @@ import Fold from "../Fold";
 import SendButton from "../SendButton";
 import { fetchNote, NoteNotFound, type Note } from "../ask-notes/api";
 import { documentFileUrl, shortDate } from "../documents/api";
+import { patientDocuments, patientLabel, type Patient } from "../clinic/api";
 import { sentenceCase } from "../journal/words";
 import { messageFor } from "../server-message";
 import {
@@ -27,7 +28,6 @@ import {
   type FoundEvent,
   type TraceEvent,
 } from "./api";
-import { patientDocuments, type Patient } from "../clinic/api";
 import Facts from "./Facts";
 import Icon from "../Icon";
 import "./AgentPage.css";
@@ -806,7 +806,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
           <div className={empty ? "chat-start" : "card pane"}>
             <header className={empty ? "page-head start-head" : "pane-head"}>
               <h1>
-                {patient ? `Ask about ${patient.name}` : "Ask your journal"} <span className="badge">AI agent</span>
+                {patient ? `Ask about ${patientLabel(patient)}` : "Ask your journal"} <span className="badge">AI agent</span>
               </h1>
               {empty && <p>{patient ? "Ask about this patient's PDFs." : "Ask about your notes and PDFs, or tell it to save a note."}</p>}
             </header>
