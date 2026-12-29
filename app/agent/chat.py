@@ -23,6 +23,7 @@ from app.agent.agent import AgentResult, PausedRun, PendingWrite, run_agent, sti
 from app.agent.memory import CANCELLED, Memory, for_memory
 from app.agent.tools import default_registry
 from app.agent.writes import WriteResult, confirm_write
+from app.core import llm
 from app.core.accounts import terminal_user
 from app.core.env import require_env
 from app.core.db import DATABASE_DOWN, is_database_down
@@ -169,7 +170,7 @@ def chat_loop(user_id: str, read: Read, ask_fn: Ask | None, confirm: Confirm | N
             print(f"Agent: {MEDICAL}")
         try:
             result, answer = chat_once(user_id, question, memory, ask_fn, read, confirm, paused, resume_fn)
-        except ModelUnavailableError as error:  # keep the chat, its memory and any open question: retry works
+        except (ModelUnavailableError, llm.PromptTooLongError) as error:  # keep the chat, its memory and any open question
             print(f"Agent: {error}")
             continue
         except psycopg.OperationalError as error:

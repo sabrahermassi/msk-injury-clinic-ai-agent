@@ -2339,3 +2339,17 @@ def test_a_copied_sources_line_is_cut_and_the_answer_kept(tag: str, answer: str)
                {"role": "assistant", "content": "Noted.\n(Sources: note 7 dated 2026-04-02.)"}]
     ran = run_agent("Which side did I tell you?", TOOLS, chat=FakeModel(text(answer + tag)), history=history)
     assert (ran.stop_reason, ran.answer) == ("answered", answer)
+
+
+def test_dropping_the_chat_for_a_count_drops_it_from_the_count_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    kept: list[int] = []
+
+    def recorded(messages: Sequence[Mapping[str, Any]], tools: Any, older: int) -> list[Mapping[str, Any]]:
+        kept.append(older)
+        return list(messages)
+
+    monkeypatch.setattr("app.agent.agent.shorten", recorded)
+    history = [{"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}] * 3
+    model = FakeModel(*[text("You have 4 knee notes.")] * 4)
+    run_agent("How many knee notes do I have?", search_registry([]), chat=model, history=history)
+    assert kept[0] == len(history) and kept[1] == 0
