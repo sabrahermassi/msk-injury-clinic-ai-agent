@@ -18,7 +18,7 @@ flowchart LR
 - **TS API** (Express + Zod, `:3000`): the only entry the page uses. It checks every request, and every answer from Python, against a Zod schema.
 - **AI service** (FastAPI, `:8000`): does the work. It checks every request again with Pydantic.
 - **All bodies are JSON**, except the agent stream (Server-Sent Events), the PDF upload (multipart) and the saved PDF file.
-- **Every endpoint needs a session.** The TS API reads the cookie `session` and sends its value to Python as `X-Session-Id`; an `X-Session-Id` header from the browser is never passed on. Python looks the session up and works on that user's data only. Without a session, or with an ended one, Python answers `401` with `detail` `{"code": "no_session", "message": ...}`, and the TS API `401` with `{"error": "You are not logged in. Log in and try again.", "code": "no_session"}`. On the agent stream it comes instead of the stream, not as an event, unless the question is an emergency (see that route). The exceptions are log in, the invite and the reset link, on both hops. On any page, `no_session` leads to log in.
+- **Every endpoint needs a session.** The TS API reads the cookie `session` and sends its value to Python as `X-Session-Id`; an `X-Session-Id` header from the browser is never passed on. Python looks the session up and works on that user's data only. Without a session, or with an ended one, Python answers `401` with `detail` `{"code": "no_session", "message": ...}`, and the TS API `401` with `{"error": "You are not logged in. Log in and try again.", "code": "no_session"}`. On the agent stream it comes instead of the stream, not as an event, unless the question is an emergency (see that route). The exceptions are log in, the invite, the reset link and the health checks, on both hops. On any page, `no_session` leads to log in.
 - **Other websites may not call.** Both services answer `403` to a request whose Host name is not `localhost` or `127.0.0.1`, or that sends an Origin other than `http://localhost:5173` or `http://127.0.0.1:5173`. The TS API also refuses a write (anything but `GET`, `HEAD` and `OPTIONS`) with no Origin at all; a read without one is served. `ALLOWED_HOSTS` and `ALLOWED_ORIGINS` change the lists (README, "Who may call the app").
 - **Every answer of the TS API** has `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, also a refusal, the answer stream and a PDF. It sends no CORS headers.
 - **Same limits on both hops.** Text limits are written twice, in Zod and in Pydantic, and `api/tests/python-contract.test.ts` checks they match. The TS API rejects first, so Python's errors rarely reach the page.
@@ -333,7 +333,7 @@ FastAPI answers on `:8000`. The page never calls it directly. FastAPI's own page
 | `POST /journal/summary/highlights` | `{body_part, date_from?, date_to?, skip?}`; `422` if invalid | `200`, `{status, highlights, ...}` | TS API |
 | `POST /documents` | multipart, one PDF in `file` | `202`, `{job_id}`; a file saved before: `200`, `{document, created, chunks, blank_pages}` | TS API |
 | `GET /documents` | none | `200`, `{documents: [...]}` | TS API |
-| `GET /documents/jobs` | none | `200`, `{jobs}` |
+| `GET /documents/jobs` | none | `200`, `{jobs}` | TS API |
 | `PUT /documents/{document_id}/fields` | as `/api/documents/:id/fields` | `200`, the document | TS API |
 | `GET /documents/{document_id}/file` | none | `200`, the PDF bytes | TS API |
 | `DELETE /documents/{document_id}` | none | `204`, no body | TS API |
@@ -352,7 +352,7 @@ FastAPI answers on `:8000`. The page never calls it directly. FastAPI's own page
 | Status | When |
 | --- | --- |
 | `400` | The `Content-Length` header is not a number. `POST /documents`: no file, or more than one (`bad_upload`). |
-| `401` | No session, or an ended one (`no_session`): every route but `POST /auth/login`, `/auth/invite` and `/auth/reset`. A wrong log in (`bad_login`). |
+| `401` | No session, or an ended one (`no_session`): every route but `POST /auth/login`, `/auth/invite`, `/auth/reset`, `GET /health` and `GET /ready`. A wrong log in (`bad_login`). |
 | `404` | `GET /notes/{id}`, `PUT /notes/{id}/fields` or `DELETE /notes/{id}`: no such note for this user. `DELETE /facts/{id}`: no such fact for this user. `POST /agent/confirm`: no pending proposal with this key in this user's chat. |
 | `413` | The body is larger than 1,000,000 bytes. A declared `Content-Length` over the limit is refused before the body is read. Without one, the body is read and counted until it goes over the limit. `POST /documents` is the exception: it allows about 10 MB and answers the coded `too_large` body in both cases. |
 | `422` | The request fails the Pydantic model: a missing or unknown field, a value out of range, a NUL character. `detail` is FastAPI's list of problems. Two exceptions. `weak_password` on the account routes is a coded object. `POST /documents`: its `empty` refusal is `422` with `detail` as an object, `{"code": ..., "message": ...}`, not a list. |
@@ -470,7 +470,7 @@ One list for the whole app. The page shows the `error` text as it is.
 
 ## Planned for Project 4.2
 
-**Planned, not built.** The page calls the `/api/...` path; Python has the same path without `/api`.
+**Planned. Some of this is already built.** The page calls the `/api/...` path; Python has the same path without `/api`.
 
 ### Who must be logged in
 
@@ -545,5 +545,4 @@ As today, with these additions:
 ### Other changes
 
 - `POST /api/journal`: `limit` (50, at most 100) and `cursor`; answers `notes` and `next_cursor` (#241).
-- `PUT /api/notes/:id/fields`: also `injury` and `cause` (#237).
 - "Show treatments and effects" waits in the same line: `503` `busy` (#332).

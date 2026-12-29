@@ -54,7 +54,7 @@ named only when the whole `WHERE` is `ILIKE '%word%'` checks joined by `OR`: wit
 another condition, the page says "Nothing in your journal matches." or "2 notes match." instead. The SQL and
 the rows are folded under it.
 
-Layer 5 is the weakest: a 3B model rating its own confidence is not reliable. Layers 1 to 4 are the
+Layer 5 is the weakest: a small model rating its own confidence is not reliable. Layers 1 to 4 are the
 safety; layer 5 only saves you from running a query you didn't mean.
 
 ## Setup

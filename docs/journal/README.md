@@ -132,7 +132,7 @@ groups the number you gave, and the number is always written too.
 
 - The "10 per call" counts were taken before the wrong-number and other-body-part rules.
 - The TS API waits 90 s for each call.
-- Known limits: the 3B model misses many sentences, can put one under the wrong topic, and the quotes read choppy. The summary does not claim to be complete.
+- Known limits (measured on `qwen2.5:3b`, not re-run on `qwen3.5:4b`): the model misses many sentences, can put one under the wrong topic, and the quotes read choppy. The summary does not claim to be complete.
 
 ## Loading and errors
 

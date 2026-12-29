@@ -150,7 +150,7 @@ FROM notes WHERE user_id = current_setting('app.user_id', true);
 Made by migration 006. A save that is still running when its account is deleted must not leave a row behind.
 
 - `id` (the deleted account's id, never its email) and `deleted_at`. The column is not named `user_id`, so deleting an account does not empty it.
-- The trigger `refuse_deleted_user` on `notes`, `documents`, `query_log`, `memory_facts`, `write_requests`, `proposals` and `audit_log` refuses a row for an id in this table. It locks the `users` row first (`FOR KEY SHARE`), so a save and a delete wait for each other.
+- The trigger `refuse_deleted_user` on `notes`, `documents`, `query_log`, `memory_facts`, `write_requests`, `proposals`, `audit_log`, `jobs` and `rate_events` refuses a row for an id in this table. It locks the `users` row first (`FOR KEY SHARE`), so a save and a delete wait for each other.
 - A new table with a `user_id` needs that trigger or a foreign key to `users`: a test refuses one with neither.
 
 ### Accounts: `users`, `sessions`, `login_links`
@@ -301,9 +301,9 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 **`injury_writer` in detail** (built in `setup_writer`, `app/ask_notes/setup_db.py`)
 
 - Two connection URLs. `ADMIN_DATABASE_URL` is the database owner (`injury`): only `setup_db` and the benchmark's role setup use it (`connect(admin=True)`). `DATABASE_URL` is the writer: the service uses it for everything else.
-- Created `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`. `REVOKE ALL` on every table and sequence in `public`, then `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, `users`, `sessions`, `login_links`, `deleted_users` and `proposals` (the `WRITER_TABLES` list), only `SELECT` and `INSERT` on `audit_log`, and `USAGE` on the sequences. No `CREATE`, no `ALTER`, no `DROP`, no `TRUNCATE`. The owner keeps the tables, so the writer can't change them.
+- Created `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`. `REVOKE ALL` on every table and sequence in `public`, then `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, `users`, `sessions`, `login_links`, `deleted_users`, `proposals`, `jobs`, `worker_reports` and `rate_events` (the `WRITER_TABLES` list), only `SELECT` and `INSERT` on `audit_log`, and `USAGE` on the sequences. No `CREATE`, no `ALTER`, no `DROP`, no `TRUNCATE`. The owner keeps the tables, so the writer can't change them.
 - It may read `schema_migrations`, never change it: the ready check compares it with the code's files.
-- It has `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `worker_reports` too: without `WORKER_DATABASE_URL` the worker runs as the writer.
+- It has `worker_reports` for two reasons: the ready check reads it, and without `WORKER_DATABASE_URL` the worker runs as the writer.
 - It may run one advisory lock function, `pg_advisory_xact_lock(bigint)`: a PDF upload or delete holds it, so two of them never touch the same file at once.
 - `setup_db` then checks what the role can really do, through role membership or `PUBLIC` too, and stops with an error if it owns a table, can truncate, can create a schema or an object anywhere, or belongs to any other role. A role it can `SET ROLE` to counts, even with `INHERIT FALSE`, because it lends that role's rights (owning a table, making roles).
 - It cannot be the admin, the reader or a superuser, and `DATABASE_URL` must name the same database as `ADMIN_DATABASE_URL`.
