@@ -87,7 +87,7 @@ flowchart LR
 | `reset` | The text sent so far was not the answer | none: clear it |
 | `check` | The answer check's verdict | `round`, `problems` (empty = passed) |
 | `done` | Last event of a run | see below |
-| `error` | Last event when the run failed | `message` |
+| `error` | Last event when the run failed | `message`; `lost: true` when the TS API lost the Python service after the stream had started |
 
 The `done` event:
 

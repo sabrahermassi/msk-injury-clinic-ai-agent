@@ -256,3 +256,19 @@ def test_a_stopped_run_calls_no_model(tokens: list[tuple[int | None, int | None]
     with cancel.stoppable(stopped), pytest.raises(cancel.RunStopped):
         llm.chat_with_tools(MESSAGES, TOOLS)
     assert FakeClient.sent == []
+
+
+def test_a_stopped_run_closes_the_plain_stream_too(
+    tokens: list[tuple[int | None, int | None]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    FakeStreamClient.pieces = [Message(role="assistant", content="Your "), Message(role="assistant", content="knee")]
+    FakeStreamClient.closed, FakeStreamClient.finishes = False, True
+    monkeypatch.setattr(llm, "Client", FakeStreamClient)
+    stopped = threading.Event()
+    with cancel.stoppable(stopped):
+        pieces = llm.chat_stream(MESSAGES)
+        assert next(pieces) == "Your "
+        stopped.set()
+        with pytest.raises(cancel.RunStopped):
+            next(pieces)
+    assert FakeStreamClient.closed

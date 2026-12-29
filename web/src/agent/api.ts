@@ -101,7 +101,7 @@ export type TraceEvent =
   | ResetEvent
   | EmergencyEvent
   | DoneEvent
-  | { type: "error"; message: string };
+  | { type: "error"; message: string; lost?: boolean };
 
 export type ConfirmResult = {
   message: string;

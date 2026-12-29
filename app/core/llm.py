@@ -262,6 +262,7 @@ def chat_stream(messages: list[dict[str, str]], model: str | None = None) -> Gen
     first, stream = model_call.call_model(start, "language", model)
     try:
         for part in itertools.chain([first] if first is not None else [], stream):
+            cancel.check()
             if part.done:  # the last piece carries the token counts
                 query_log.add_tokens(part.prompt_eval_count, part.eval_count)
             yield part.message.content or ""

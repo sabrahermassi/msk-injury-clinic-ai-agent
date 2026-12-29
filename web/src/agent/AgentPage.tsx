@@ -532,7 +532,8 @@ export default function AgentPage({ visible, askFor, onSearch }: {
       } else dropAutoRead(index);
     }
     if (event.type === "error") {
-      update(index, { error: event.message, draft: "" }); // the service said why: its unchecked words go
+      // when the service said why, its unchecked words go; a lost connection keeps them, marked as cut
+      update(index, event.lost ? { error: event.message } : { error: event.message, draft: "" });
       dropAutoRead(index);
     }
   }

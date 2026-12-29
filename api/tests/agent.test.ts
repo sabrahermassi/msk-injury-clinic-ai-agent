@@ -242,7 +242,7 @@ describe("Agent API", () => {
       .send({ conversation_id: CONVERSATION, question: "knee" });
     expect(eventsIn(response.text)).toEqual([
       STEPS[0],
-      { type: "error", message: "Connection to the AI service was lost." },
+      { type: "error", message: "Connection to the AI service was lost.", lost: true },
     ]);
   });
 
