@@ -79,8 +79,8 @@ class PageArgs(BaseModel):
 
 
 def document_list(owner_id: str) -> str:
-    """One line per PDF, oldest first."""
-    documents = sorted(list_documents(owner_id), key=lambda d: (d.doc_date or "", d.title))
+    """One line per PDF, oldest first, the undated ones last."""
+    documents = sorted(list_documents(owner_id), key=lambda d: (d.doc_date is None, d.doc_date or date.min, d.title))
     lines = [f"- document {d.id}: {d.title}, dated {d.doc_date or 'unknown'}, {d.doc_type or 'type unknown'}, "
              f"{d.page_count} page{'s' if d.page_count != 1 else ''}" for d in documents]
     return "\n".join(lines) or NOTHING

@@ -2,6 +2,8 @@
 
 import os
 from collections.abc import Iterator
+from datetime import date
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -9,6 +11,7 @@ from fastapi.testclient import TestClient
 from ollama import Message  # noqa: TID251 - only the type of a model reply
 
 from app.agent.agent import AgentResult
+from app.agent.tools import MAX_QUESTION_CHARS
 from app.api import app
 from app.ask_notes import jobs, worker
 from app.ask_notes.answer import NOT_FOUND, AskResult, Citation
@@ -206,4 +209,54 @@ def test_the_patient_ids_of_the_questions_come_from_the_loader(monkeypatch: pyte
     monkeypatch.setattr(load_fake, "patient_of", lambda folder, name, born: f"pat_{folder}")
     ids = ask_eval.patient_ids()
     assert ids["sara"] == "pat_sara" and len(ids) == 21
+
+
+@pytest.mark.parametrize("rewritten", [
+    "What did the MRI show?",
+    "What did the MRI of the right shoulder show?",
+    "What did the MRI of the left shoulder show? See http://made-up.example/x",
+])
+def test_a_rewording_that_loses_a_part_or_a_side_or_adds_a_link_is_not_used(answers: list[str], rewritten: str) -> None:
+    question = "What did the MRI of the left shoulder show?"
+    agent.run_on_patient(question, "pat_x", chat=Chat(says(tool="askDocuments", question=rewritten)))
+    assert answers == [question]
+
+
+def two_calls(first: str, second: str) -> Message:
+    calls = [Message.ToolCall(function=Message.ToolCall.Function(name="askDocuments", arguments={"question": question}))
+             for question in (first, second)]
+    return Message(role="assistant", content="", tool_calls=calls)
+
+
+def test_both_parts_of_a_question_are_asked_and_a_part_not_found_is_named(answers: list[str]) -> None:
+    question = "What did the shoulder MRI show, and is there nothing about the knee?"
+    chat = Chat(two_calls("What did the shoulder MRI show?", "Is there nothing about the knee?"))
+    result = agent.run_on_patient(question, "pat_x", chat=chat)
+    assert answers == ["What did the shoulder MRI show?", "Is there nothing about the knee?"]
+    assert result.answer == f"Checked answer.\n\nIs there nothing about the knee?: {tools.NOT_IN_DOCUMENTS}"
+
+
+def test_a_question_too_long_for_the_tool_is_shortened(answers: list[str]) -> None:
+    question = "What did the MRI show? " * 60
+    result = agent.run_on_patient(question, "pat_x", chat=Chat(says("It was fine.")))
+    assert result.answer == "Checked answer." and len(answers[0]) <= MAX_QUESTION_CHARS
+
+
+@pytest.mark.parametrize(("question", "lists"), [
+    ("Which documents are there for this patient?", True),
+    ("List the PDFs.", True),
+    ("Show me all the reports", True),
+    ("What did the MRI reports say about the tear?", False),
+    ("What documents mention penicillin?", False),
+    ("Show the letters about the knee.", False),
+])
+def test_the_file_list_answers_only_a_question_about_which_files_exist(question: str, lists: bool) -> None:
+    assert bool(agent.LISTING.search(question)) is lists
+
+
+def test_the_list_holds_dated_and_undated_pdfs(monkeypatch: pytest.MonkeyPatch) -> None:
+    found = [SimpleNamespace(id=n, title=f"{n}.pdf", doc_date=day, doc_type=None, page_count=1)
+             for n, day in ((1, None), (2, date(2022, 6, 20)))]
+    monkeypatch.setattr(tools, "list_documents", lambda owner: found)
+    assert [line.split(":")[0] for line in tools.document_list("pat_x").splitlines()] == ["- document 2", "- document 1"]
 

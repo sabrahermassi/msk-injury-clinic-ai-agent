@@ -8,7 +8,18 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from app.agent.agent import AgentResult, ChatFn, EventFn, OwnRules, PausedRun, ToolStep, run_agent
+from app.agent.agent import (
+    AgentResult,
+    ChatFn,
+    EventFn,
+    OwnRules,
+    PausedRun,
+    ToolStep,
+    drops_a_body_part,
+    for_ask_notes,
+    run_agent,
+)
+from app.core.links import passed_on_links
 from app.agent.tools import CalculatorArgs, format_number, shown_sum
 from app.clinic.tools import Asked, document_list, registry
 
@@ -28,7 +39,25 @@ GREETING = re.compile(r"^\W*(?:hi|hello|hey|thanks|thank you|help|who are you|wh
 NUMBER = re.compile(r"\d{4}-\d{2}-\d{2}|\d+(?:\.\d+)?")
 # Search gives the model 5 passages, so these may miss a document
 MAY_MISS = re.compile(r"\b(?:how many|how often|count|last|latest|most recent|first|history|so far)\b", re.IGNORECASE)
-LISTING = re.compile(r"\b(?:list|which|what|show)\b[^?.]{0,40}\b(?:pdfs|documents|files|reports|letters)\b", re.IGNORECASE)
+# Only a question that asks which PDFs exist: "What did the MRI reports say?" is about what is in them
+_PDFS = r"(?:pdfs|documents|files|reports|letters)"
+LISTING = re.compile(
+    r"^\W*(?:(?:can|could) you )?(?:please )?"
+    rf"(?:(?:list|show(?: me)?)(?: (?:all|of|the|their|this|patient'?s))* {_PDFS}"
+    rf"|(?:which|what) {_PDFS} (?:are (?:there|on file|saved|uploaded)|(?:do (?:we|they|you)|does the patient) have))"
+    r"(?: (?:on file|saved|uploaded|here|for (?:this|the) patient|of this patient))?\W*$",
+    re.IGNORECASE,
+)
+SIDE = re.compile(r"\b(?:left|right)\b", re.IGNORECASE)
+MISSED = "I couldn't answer this part."
+
+
+def asked_of_documents(said: str, rewritten: str) -> str:
+    """The model's rewording, or the typed question when it lost a body part or a side, or added a link."""
+    lost_side = {side.lower() for side in SIDE.findall(said)} - {side.lower() for side in SIDE.findall(rewritten)}
+    if not rewritten or lost_side or drops_a_body_part(said, rewritten) or passed_on_links(rewritten, said):
+        return for_ask_notes(said)
+    return rewritten
 
 
 def own_sum(question: str, steps: list[ToolStep]) -> str | None:
@@ -45,19 +74,24 @@ def own_sum(question: str, steps: list[ToolStep]) -> str | None:
 
 
 def rules_for(owner_id: str, asked: Asked) -> OwnRules:
-    def answer() -> str | None:
-        if not asked.results or asked.results[-1].refused:
+    def answer(reply: list[ToolStep]) -> str | None:
+        answered = list(dict.fromkeys(r.answer for r in asked.results if not r.refused))
+        if not answered:
             return None
-        return asked.results[-1].answer
+        refusals = {r.answer for r in asked.results if r.refused}
+        missed = [f"{step.arguments.get('question')}: {step.result if step.status == 'ran' else MISSED}"
+                  for step in reply if step.tool == "askDocuments" and step.status != "repeated"
+                  and (step.status != "ran" or step.result in refusals)]
+        return "\n\n".join([*answered, *missed])
 
     def instead_of_text(question: str, steps: list[ToolStep]) -> str | None:
         if asked.results:  # the last refusal stands: the model's text is a guess
-            return asked.results[-1].answer
+            return answer([]) or asked.results[-1].answer
         if {step.tool for step in steps if step.status == "ran"} == {"listDocuments"} and LISTING.search(question):
             return document_list(owner_id)
         return own_sum(question, steps)
 
-    return OwnRules(PROMPT, "askDocuments", answer, instead_of_text)
+    return OwnRules(PROMPT, "askDocuments", answer, asked_of_documents, instead_of_text)
 
 
 def run_on_patient(
@@ -75,7 +109,7 @@ def run_on_patient(
     asked = Asked()
     result = run_agent(question, registry(owner_id, asked), chat, history=history, on_event=on_event, resume=resume,
                        rules=rules_for(owner_id, asked))
-    answered = asked.results and not asked.results[-1].refused and result.answer == asked.results[-1].answer
+    answered = any(not r.refused and r.answer in result.answer for r in asked.results)
     if answered and MAY_MISS.search(question):
         result.answer = f"{result.answer}\n\n{PARTIAL}"
     return result

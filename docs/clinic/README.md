@@ -143,7 +143,9 @@ Uploading the same file twice for one patient saves it once. The same file for t
 
 It is today's agent loop (`run_agent`), with the patient's tools, its own instructions and its own rules
 (`app/clinic/agent.py`). The model only chooses tools. The reply is the quote-checked answer of "Ask documents", the list of
-PDFs written by code, or one short question back, never the model's own text. When the model writes text without asking the
+PDFs written by code, or one short question back, never the model's own text. The list is the reply only when the question
+asks which PDFs exist. A question in two parts gets both answers, and a part that was not found is named. The typed question
+is asked when the model's rewording loses a body part or a side, adds a link, or the model did not ask. When the model writes text without asking the
 documents, code asks them. A sum is worked out by code, and a sum on its own
 shows the calculator's result. A greeting gets a fixed line. When nothing is found, the reply says "in this patient's documents".
 
