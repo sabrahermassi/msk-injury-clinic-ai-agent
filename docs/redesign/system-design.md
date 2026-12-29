@@ -462,7 +462,7 @@ What can go wrong, what guards against it, and what exists today.
 | Unconfirmed or duplicate write | Double click on Confirm saves twice | Confirm gate plus idempotency key, saved once per key | Built and tested |
 | Connected client reads the journal | Claude Desktop, Claude Code or Cursor are connected through MCP, and their model sees the note text a tool returns | Only the three read tools, read-only database role, an emergency check on askNotes and searchNotes (not askDatabase), note text labelled as data, stdio only (no network port). The client's own provider still receives what a tool returns, so connect only a client you trust with the journal. | Built and tested; the trust choice is the user's |
 | Lost pending write | The service restarts between "propose" and "Confirm" | Proposals are in the database for 24 hours, saved before the card is shown. Memory and paused questions stay in the process; the user asks again | Built and tested |
-| Wrong counts and averages | "How many times did I hurt my back?" | Known limit: the 3B model can't count reliably. Stretch: a stats tool that counts in code | Known limit |
+| Wrong counts and averages | "How many times did I hurt my back?" | Known limit: a small model can't count reliably. Stretch: a stats tool that counts in code | Known limit |
 | Silently cut context | A long prompt loses older messages: the question or a tool result | `num_ctx` set on every chat call | Built. Each prompt's size is estimated (characters ÷ 3, plus one for each digit) before the call and shortened if needed ([long prompts](#long-prompts-229)) |
 | Wrong extracted fields | Severity read as 8 instead of 3 | The user sees and fixes fields after saving; missing fields stay empty, never guessed. PDF fields are also checked against the text in code (`app/ask_notes/pdf_fields.py`, measured in the spec): 1 wrong of 120 on the fake PDFs with `qwen2.5:3b` | Built |
 | Health data in logs | A question's text ends up in a log | The query log holds ids and numbers only. As a second wall, every log line of the AI service and the MCP server is redacted before it is written (the TS API's `console.error` lines are not covered): emails, phone numbers and names become placeholders (`app/core/redact.py`). `tests/ask_notes/test_pii_not_stored.py` asks a question with a name, an email and a phone number and checks that none of them is in the query log row, a log line or the guard's memory | Built. Names are found by patterns (a title, a cue, two capitalised words), so a bare first name is missed. Conversation memory keeps the raw text in one process, by design: follow-up questions need it, and it is never written to disk or a log |
@@ -505,7 +505,7 @@ What can go wrong, what guards against it, and what exists today.
 
 ## Production (Project 4.2), planned
 
-**Planned, not built.** It changes the MVP above for an app on the internet with several users. Each part names the
+**Planned. Some of this is already built.** It changes the MVP above for an app on the internet with several users. Each part names the
 issue that builds it. Tables are in the [data model](data-model.md#planned-for-project-42), routes in the
 [API reference](api-reference.md#planned-for-project-42), threats in the
 [threat model](threat-model.md#planned-the-app-on-the-internet), targets in
@@ -544,7 +544,7 @@ reachable from the internet.
 - A write with no `Origin` header is refused by the TS API, on top of `SameSite=Lax`.
 - **Delete my account** asks for the password again and deletes everything in one transaction. The account's id is kept in `deleted_users`, so a save still running is refused.
 - The terminal chat and MCP are the owner's tools on the owner's machine: they name the user in a setting.
-- `askDatabase` reads the `journal` view of the user set for that query (`SET LOCAL app.user_id`), and only the admin and the backup user can run `set_config` (`pg_dump` needs it).
+- `askDatabase` reads the `journal` view of the user set for that query (`SET LOCAL app.user_id`), and only the admin can run `set_config` (the backup user, #236, will need it too, because `pg_dump` calls it).
 
 ### Several people at once
 
