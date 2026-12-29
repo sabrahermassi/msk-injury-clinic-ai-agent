@@ -191,3 +191,13 @@ afc150fe9054ce2824b8cbeae1afae082b64cfd8:eval/truth/results/truth-2026-12-28T22-
 6c50cd95e34bd1447f48dd6179b0da72feebeead:eval/truth/results/truth-2026-12-29T01-06-01-552650.json:generic-api-key:465337
 6c50cd95e34bd1447f48dd6179b0da72feebeead:eval/truth/results/truth-2026-12-29T01-06-01-552650.json:generic-api-key:466357
 6c50cd95e34bd1447f48dd6179b0da72feebeead:eval/truth/results/truth-2026-12-29T01-06-01-552650.json:generic-api-key:466867
+# Random UUIDs the agent gave proposed note saves, in the final baseline's result file.
+572e33069beff7f6251d23011703677a73bf4d6e:eval/truth/results/truth-2026-12-29T03-28-29-978077.json:generic-api-key:462788
+572e33069beff7f6251d23011703677a73bf4d6e:eval/truth/results/truth-2026-12-29T03-28-29-978077.json:generic-api-key:463298
+572e33069beff7f6251d23011703677a73bf4d6e:eval/truth/results/truth-2026-12-29T03-28-29-978077.json:generic-api-key:463808
+572e33069beff7f6251d23011703677a73bf4d6e:eval/truth/results/truth-2026-12-29T03-28-29-978077.json:generic-api-key:464318
+572e33069beff7f6251d23011703677a73bf4d6e:eval/truth/results/truth-2026-12-29T03-28-29-978077.json:generic-api-key:464828
+572e33069beff7f6251d23011703677a73bf4d6e:eval/truth/results/truth-2026-12-29T03-28-29-978077.json:generic-api-key:465338
+572e33069beff7f6251d23011703677a73bf4d6e:eval/truth/results/truth-2026-12-29T03-28-29-978077.json:generic-api-key:465848
+572e33069beff7f6251d23011703677a73bf4d6e:eval/truth/results/truth-2026-12-29T03-28-29-978077.json:generic-api-key:466358
+572e33069beff7f6251d23011703677a73bf4d6e:eval/truth/results/truth-2026-12-29T03-28-29-978077.json:generic-api-key:466868
