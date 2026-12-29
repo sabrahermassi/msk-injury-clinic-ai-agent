@@ -10,6 +10,7 @@ from functools import partial
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.agent.agent import WHICH_ONE
 from app.agent.tools import (
     CALCULATOR,
     MAX_QUESTION_CHARS,
@@ -26,6 +27,7 @@ from app.agent.tools import (
 )
 from app.ask_notes.answer import NOT_FOUND, REFUSAL, AskResult, ask
 from app.ask_notes.best_search import best_search
+from app.ask_notes.input_check import ADVICE, ADVICE_IN_ANSWER
 from app.ask_notes.ingest_document import list_documents
 from app.ask_notes.retrieve import DocumentFilters, RetrievedChunk
 from app.core.db import connect
@@ -35,8 +37,16 @@ FOUND = 5  # passages a search returns
 MAX_PAGE_CHARS = 6000  # a page is shorter than this; the cut only guards the model's prompt
 NOTHING = "No documents found."
 NOT_IN_DOCUMENTS = "I could not find that in this patient's documents."
-# ask() words its refusals for a journal
-REWORDED = {NOT_FOUND: NOT_IN_DOCUMENTS, REFUSAL: "I couldn't find a reliable answer in this patient's documents."}
+# the journal's fixed replies, said to clinic staff instead
+REWORDED = {
+    NOT_FOUND: NOT_IN_DOCUMENTS,
+    REFUSAL: "I couldn't find a reliable answer in this patient's documents.",
+    ADVICE: ("I can't give medical advice or say whether a result is good or bad. I can tell you what the patient's "
+             "documents say, for example the value itself: try asking for that."),
+    ADVICE_IN_ANSWER: ("I couldn't answer that without giving medical advice, so I stopped. I can tell you what the "
+                       "patient's documents say: try asking for that."),
+    WHICH_ONE: "Which one do you mean? Name the document, scan or visit in your question.",
+}
 
 
 @dataclass

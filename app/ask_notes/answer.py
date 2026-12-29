@@ -25,6 +25,7 @@ from app.ask_notes.input_check import (
     NO_ADVICE,
     Scope,
     Verdict,
+    asking_about_a_patient,
     check_question,
     gives_advice,
     logged_scope,
@@ -67,6 +68,16 @@ Each passage starts with its date. Passages can disagree: for how something is n
 Every fact in the answer must come from a passage you quote: quote each passage you use.
 A passage from a diary or log is split into <entry date="..."> blocks. A line belongs only to the block it is in: that date, not
 the document's date, is when it happened."""
+
+
+# The same rules for clinic staff: the reader is not the patient
+PATIENT_SYSTEM = SYSTEM.replace(
+    "You answer questions about the user's own injury notes.",
+    "You answer clinic staff's questions about one patient, from that patient's documents.",
+).replace(
+    'Speak to the person as "you" and "your". Never write "the user" or "their".',
+    'The reader is clinic staff, not the patient. Call the patient "the patient". Never write "you" or "your".',
+)
 
 
 class Quote(BaseModel):
@@ -452,7 +463,7 @@ def build_messages(question: str, chunks: list[RetrievedChunk]) -> list[dict[str
     """The system rules, then the numbered passages, each with its note's date, and the question last."""
     passages = "\n\n".join(f"[{number}] ({passage_label(chunk)}) {with_entry_blocks(chunk)}" for number, chunk in enumerate(chunks, start=1))
     return [
-        {"role": "system", "content": SYSTEM},
+        {"role": "system", "content": PATIENT_SYSTEM if asking_about_a_patient() else SYSTEM},
         {"role": "user", "content": f"Passages:\n\n{passages}\n\nQuestion: {question}"},
     ]
 

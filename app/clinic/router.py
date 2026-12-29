@@ -4,8 +4,9 @@ Every route with {patient} takes PatientAccess, which checks the assignment befo
 (tests/clinic/test_router.py tries each one without access). The bodies and refusals are the document routes'.
 """
 
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -25,6 +26,7 @@ from app.ask_notes.documents_router import (
 from app.ask_notes.ingest_document import Document, UploadResult, list_documents
 from app.ask_notes.jobs import list_jobs
 from app.agent.router import AgentRequest, EmergencyFirst, stream_reply
+from app.ask_notes.input_check import about_a_patient
 from app.clinic import access, ask
 from app.core import audit
 from app.core.auth_router import CurrentUser
@@ -102,10 +104,23 @@ def record_question(access_to: Access) -> None:
         audit.record(conn, "patient_asked", access_to.actor_id, patient_id=access_to.owner_id)
 
 
+class PatientEmergencyFirst(EmergencyFirst):
+    """The same order, with the rules for a question about a patient: also when the session or the access is refused."""
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        handler = super().get_route_handler()
+
+        async def checked(request: Request) -> Response:
+            with about_a_patient():
+                return await handler(request)
+
+        return checked
+
+
 async def ask_endpoint(request: AgentRequest, access_to: PatientAccess) -> Response:
     await run_in_threadpool(record_question, access_to)
     return await stream_reply(request.question, access_to.actor_id,
                               ask.runner(request.question, str(request.conversation_id), access_to.owner_id, access_to.actor_id))
 
 
-router.add_api_route("/patients/{patient}/agent/stream", ask_endpoint, methods=["POST"], route_class_override=EmergencyFirst)
+router.add_api_route("/patients/{patient}/agent/stream", ask_endpoint, methods=["POST"], route_class_override=PatientEmergencyFirst)

@@ -10,7 +10,6 @@ import {
   InvalidQuestionError,
   MAX_QUESTION_LENGTH,
   NOT_FOUND,
-  NOT_IN_DOCUMENTS,
   streamTrace,
   UnsureDecision,
   type CheckEvent,
@@ -136,7 +135,7 @@ const citedKeys = (turn: Turn) => [...new Set((turn.done?.citations ?? []).map(c
 
 // Under a medical warning, "I could not find that in your notes." reads as an answer to the warning
 function onlyTheWarning(turn: Turn): boolean {
-  return turn.done?.emergency?.level === "medical" && (turn.done.answer === NOT_FOUND || turn.done.answer === NOT_IN_DOCUMENTS);
+  return turn.done?.emergency?.level === "medical" && turn.done.answer === NOT_FOUND;
 }
 
 // Only for an answer that also passed the agent's checks.

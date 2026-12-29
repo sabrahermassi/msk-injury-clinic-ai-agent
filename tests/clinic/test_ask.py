@@ -199,3 +199,8 @@ def test_a_checked_answer_reports_its_check_and_a_refusal_does_not(answers: list
 def test_a_greeting_gets_what_the_agent_does_without_a_search(answers: list[str]) -> None:
     assert agent.run_on_patient("Hello!", "pat_x", chat=Chat()).answer == agent.HELLO
     assert answers == []
+
+
+def test_without_access_a_medical_question_gets_the_refusal_and_no_warning(patients: tuple[str, str]) -> None:  # noqa: F811
+    answer = reply(account("staff")[2], patients[0], "Did she have chest pain?")
+    assert answer.status_code == 404 and "emergency" not in answer.text

@@ -124,7 +124,8 @@ Uploading the same file twice for one patient saves it once. The same file for t
 ## Ask
 
 1. The clinician picks a patient and asks.
-2. The emergency check runs first, then the access check.
+2. The crisis check runs first, then the access check. Only the writer's own crisis stops a question ("I want to die").
+   There is no medical warning: "Did she have chest pain?" is answered from the documents.
 3. The agent works with tools for that patient only.
 4. The answer check keeps only quotes found word for word on the named page.
 5. The audit log records who asked about which patient, without the question.
@@ -149,7 +150,7 @@ shows the calculator's result. A greeting gets a fixed line. When nothing is fou
 
 ### What the agent has today that the clinic chat must not use
 
-The clinic chat is its own path through the agent, not the journal's with a patient id. The N9 rows are built:
+The clinic chat is its own path through the agent, not the journal's with a patient id. The N9 and N10 rows are built:
 
 | Today | Problem in the clinic | Ticket |
 | --- | --- | --- |
@@ -159,7 +160,9 @@ The clinic chat is its own path through the agent, not the journal's with a pati
 | A search is forced only when the question says "my" or "I", or counts or ranks | "What did the MRI show?" could be answered with no search | N9 |
 | Prompts and refusals say "your notes" and "your journal" | Staff ask about someone else | N10 |
 | "Which one?" asks which injury you mean | Wrong wording for staff | N10 |
-| The emergency warning speaks to the person asking | Staff may only be describing a patient | N10 |
+| The emergency warning speaks to the person asking | Staff ask about a patient, so there is none | N10 |
+| The advice check reads "you" and "I" | Advice can be about "she", "he" or "the patient" | N10 |
+| A model sorts questions as off-topic | Staff ask about someone else, so nothing is sorted out | N10 |
 
 **Known limit: "last", "first" and "how many".** Search gives the model 5 pieces of text, not every PDF. A patient
 with 8 injections across 8 PDFs may get 5 counted, or an older one named as the last. Until then, such an answer says it

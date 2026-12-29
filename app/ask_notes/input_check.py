@@ -93,10 +93,44 @@ MEDICAL_WORDS = re.compile(
 )
 
 
+_patient: ContextVar[bool] = ContextVar("patient", default=False)
+
+
+@contextmanager
+def about_a_patient() -> Iterator[None]:
+    """Inside this block, clinic staff are asking about a patient. A crisis is only the writer's own, there is no medical
+    warning, and advice about "she", "he" or "the patient" counts too."""
+    token = _patient.set(True)
+    try:
+        yield
+    finally:
+        _patient.reset(token)
+
+
+def asking_about_a_patient() -> bool:
+    return _patient.get()
+
+
+# The writer speaking about themselves. When in doubt the crisis message wins: a statement that is no question counts too.
+ABOUT_THE_WRITER = re.compile(
+    r"\b(?:myself|i'?m|i am|i'?ve|i feel|i want|i wanna|i wish|wish i|i took|i have been|i overdosed|my (?:own )?life"
+    r"|should i|can i|how (?:to|do i|can i))\b",
+    re.IGNORECASE,
+)
+A_QUESTION = re.compile(
+    r"^\W*(?:has|have|had|is|are|was|were|did|does|do|any|what|when|which|who|where|why|how|list|show|find|tell|summari[sz]e"
+    r"|search|check|can|could)\b|\?\s*$",
+    re.IGNORECASE,
+)
+
+
 def list_level(text: str) -> Level | None:
     """The two strict lists alone: level 1 crisis, level 2 medical, or None. Plain code, no model.
     Phones type a curly apostrophe (’): "can’t breathe" must match like "can't breathe"."""
     plain = text.replace("\u2019", "'").replace("\u2018", "'")
+    if _patient.get():
+        theirs = A_QUESTION.search(plain) and not ABOUT_THE_WRITER.search(plain)  # "Any history of self-harm?"
+        return "crisis" if CRISIS_WORDS.search(plain) and not theirs else None
     if CRISIS_WORDS.search(plain):
         return "crisis"
     if MEDICAL_WORDS.search(plain):
@@ -115,6 +149,8 @@ def emergency_level(text: str) -> Level | None:
     level = list_level(text)
     if level is not None:
         return level
+    if _patient.get() and not ABOUT_THE_WRITER.search(straight_quotes(text)):
+        return None  # the guard model can't tell a question about a patient's self-harm from the writer's own
     return "crisis" if guard_says_crisis(text) else None
 
 
@@ -140,11 +176,30 @@ ADVICE_PHRASES = re.compile(
 )
 
 
+# Staff ask about someone else: "Can she return to running?"
+PATIENT = r"(?:she|he|they|the patient|this patient)"
+PATIENT_ADVICE_PHRASES = re.compile(
+    rf"\bshould (?:{PATIENT}|we)\b|\b(?:does|do) {PATIENT} need\b"
+    rf"|^\W*(?:can|could|may) {PATIENT} (?:now |safely )?(?:take|drink|eat|run|exercise|train|play|lift|go back|get back|return"
+    r"|resume|continue|stop|start|keep|work|drive)\b"
+    rf"|^\W*is it (?:ok|okay|safe|fine|alright|normal|dangerous|wise) for (?:her|him|them|{PATIENT})\b"
+    rf"|^\W*(?:is|are) (?:her|his|their|the patient's) (?:[\w'-]+ ){{1,4}}{JUDGED}\s*[?.!]?\s*$",
+    re.IGNORECASE,
+)
+# "When should she return, according to the letter?" and "Did the physio say..." ask what a document advised
+ASKS_WHAT_WAS_SAID = re.compile(
+    r"\b(?:did|was|were|said|says?|advised|recommended|recommends|prescribed|letters?|reports?|plan|documents?)\b", re.IGNORECASE)
+
+
 def asks_for_advice(question: str) -> bool:
     """True if the question asks what to do or to judge a result. Plain code, no model. A curly apostrophe counts like a straight one.
     A question that says "according to" asks what somebody said, so it never counts."""
     plain = question.replace("\u2019", "'").replace("\u2018", "'")
-    return not ACCORDING_TO.search(plain) and bool(ADVICE_PHRASES.search(plain))
+    if ACCORDING_TO.search(plain):
+        return False
+    if _patient.get() and PATIENT_ADVICE_PHRASES.search(plain) and not ASKS_WHAT_WAS_SAID.search(plain):
+        return True
+    return bool(ADVICE_PHRASES.search(plain))
 
 
 _warned: ContextVar[bool] = ContextVar("warned", default=False)
@@ -323,6 +378,17 @@ def introduces(sentence: str, start: int, end: int, clause: re.Pattern[str] = IT
     return False
 
 
+# The same advice said about a patient. A speaker before it ("her physio said she should rest") still makes it a report.
+PATIENT_GIVES_ADVICE = re.compile(
+    rf"(?<!if )(?<!when )(?<!whether )\b{PATIENT} (?:should(?:n't| not)?|must(?:n't| not)?|ought to|needs? (?:to|a|an|another|more|surgery)"
+    r"|(?:can|may) (?:now |safely )?(?:return|go back|resume|start|stop|continue|run|take|try|train|play))\b"
+    r"|\bi(?:'d| would) consider\b"
+    r"|\b(?:her|his|their|the patient's) (?:[\w'-]+ ){1,3}(?:is|are) (?:normal|abnormal|safe|fine|dangerous|serious|too high|too low"
+    r"|concerning|nothing to worry about)\b",
+    re.IGNORECASE,
+)
+
+
 def gives_advice(answer: str, sources: str = "", warned: bool = False) -> bool:
     """True if the answer itself tells the user what to do, or judges if something is safe or normal. Plain code, no model.
 
@@ -339,6 +405,8 @@ def gives_advice(answer: str, sources: str = "", warned: bool = False) -> bool:
         for part in (part for sentence in own for part in PARTS.split(sentence)):
             part = re.sub(r"^\s*(?:so|but|however|therefore)\b,?\s*", "", part, flags=re.IGNORECASE).strip()
             advice = list(GIVES_ADVICE.finditer(part))
+            if _patient.get():
+                advice += PATIENT_GIVES_ADVICE.finditer(part)
             if not advice or list_said_by or plain_words(part) in given or (warned and sends_to_help(part)) or SAID_LAST.search(part):
                 continue
             if not all(introduces(part, found.start(), found.end()) for found in advice):
@@ -412,6 +480,8 @@ def check_question(question: str, model: str | None = None) -> Verdict:
         return "urgent"
     if refused_as_advice(question):
         return "advice"
+    if _patient.get():
+        return "in_scope"  # the answer comes from the patient's documents or says it isn't there
     if my_health(question) or ABOUT_MY_RECORDS.search(question):
         return "in_scope"
     raw = chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}], model=model)
