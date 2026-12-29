@@ -99,6 +99,7 @@ class Patient:
     triggers: list[str] = field(default_factory=list)
     stages: list[str] = field(default_factory=list)
     status: tuple[str, ...] = ()
+    goals: str = ""
 
     @property
     def folder(self) -> str:
@@ -385,7 +386,7 @@ def documents(p: Patient) -> dict[str, str]:
         diagnoses.insert(0, p.earlier_clinic)
 
     out = {f"{p.last}-clinic-history": t.clinic_history(
-        who, long_date(p.last), sara.DOCTOR, health=health(p, p.last), diagnoses=diagnoses, goals=kind.goals, visits=visits,
+        who, long_date(p.last), sara.DOCTOR, health=health(p, p.last), diagnoses=diagnoses, goals=p.goals or kind.goals, visits=visits,
         discharge=f"{long_date(p.last)}. {p.discharge}", status=(p.status or kind.status)[2])}
 
     picked = report_sessions(p, seen)
@@ -393,7 +394,7 @@ def documents(p: Patient) -> dict[str, str]:
     since = "".join(f" {operated(op)}" for op in p.surgeries)
     out[f"{p.last}-physiotherapy-report"] = t.physio_report(
         who, long_date(p.last), sara.PHYSIO, health=health(p, p.last),
-        assessment=f"{long_date(p.first)}. {p.onset}" + (f" Later:{since}" if since else ""), goals=kind.goals,
+        assessment=f"{long_date(p.first)}. {p.onset}" + (f" Later:{since}" if since else ""), goals=p.goals or kind.goals,
         sessions=[t.session(long_date(s.day), f"Pain {s.pain} of 10.", f"{label}: {s.value} {unit}.", s.text,
                             "Discharged." if s.day == p.last else RESPONSE[s.effect], cap(s.stage) + ".") for s in picked],
         exercises=exercises(p.stages or kind.stages),

@@ -211,6 +211,16 @@ def test_the_failed_repair_shows_in_how_far_the_arm_lifts() -> None:
     assert max(s.value for s in seen) <= seen[-1].value + 5
 
 
+def test_no_patients_goal_names_a_sport_or_job_they_do_not_have() -> None:
+    for p in clinic.roster.PATIENTS:
+        life = p.health.get("lifestyle", "").lower()
+        goal = p.goals or p.kind.goals
+        for words, needed in (("football", "football"), ("10 km", "runner"), ("work a full day", "software")):
+            assert words not in goal.lower() or needed in life, (p.number, goal)
+        history = clinic.story.documents(p)[f"{p.last}-clinic-history"]
+        assert f"<h2>Goals</h2><p>{goal}</p>" in history, p.number
+
+
 def test_a_result_outside_its_range_is_flagged() -> None:
     assert clinic.templates.flag(["Vitamin D", "41", "nmol/L", "50-125"]) == "Low"
     assert clinic.templates.flag(["HbA1c", "58", "mmol/mol", "below 48"]) == "High"
