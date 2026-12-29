@@ -203,9 +203,9 @@ Nothing here is built, so every test is still to add.
 
 | Threat | Defense | Issue | Test to add |
 | --- | --- | --- | --- |
-| A clinician reads a patient who is not theirs, by changing an id | One access check on every clinic route; `404` for unknown and unassigned alike | #339 | Both get the same `404` |
-| Other staff or an admin reads documents | The check asks for the clinician role and the assignment | #339 | Each role is refused |
-| A new route forgets the check | A test lists the clinic routes and tries each without access | #339 | That test |
+| A clinician reads a patient who is not theirs, by changing an id | One access check on every route that reads a patient's documents or chat; `404` for unknown and unassigned alike | #339 | Both get the same `404` |
+| Other staff or an admin reads documents | The check asks for the clinician role and the assignment. Admin work (names, assigning, adding staff) is checked apart, and reads no documents | #339 | Each role is refused |
+| A new route forgets the check | A test lists the patient routes and tries each without access | #339 | That test |
 | The model is talked into another patient | Tools are made for one patient; no tool takes a patient id | #342 | No tool accepts a patient id |
 | A tool is given another patient's document id | Every read filters by the owner as well as the id | #342 | Another patient's id finds nothing |
 | Chat memory carries one patient into the next | Memory is keyed by staff member, patient and conversation | #339 | Changing patient starts empty |

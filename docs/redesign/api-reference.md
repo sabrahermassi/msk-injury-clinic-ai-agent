@@ -477,9 +477,9 @@ download, wrong-answer reports, off switches, the demo button and the waiting li
 
 ### Who must be logged in
 
-- Every route needs a session, except: log in, the invite and reset links, the privacy text, the demo button and the health checks.
+- Every route needs a session, except: log in, the invite and reset links and the health checks.
 - The session travels as a cookie to the TS API, and as `X-Session-Id` to Python.
-- No session or an ended one: `401` `no_session`. Only this code leads the page to log in. Not agreed to the current privacy text: `403` `consent_required`, except on the privacy text, `GET /api/auth/me`, agreeing, log out, download and delete account. Demo accounts need no consent (`needs_consent` is false): the one exception (#238, #239).
+- No session or an ended one: `401` `no_session`. Only this code leads the page to log in.
 
 ### One error format (#241)
 
@@ -492,13 +492,10 @@ Error events in the answer stream have the same three fields.
 
 ### Accounts
 
-The routes of #220 are built: see [`/api/auth/...`](#accounts-apiauth). Log in, the invite, the reset and Delete my account answer `429` over a limit. The rows for `me` and the invite show what #239 adds.
+The routes of #220 are built: see [`/api/auth/...`](#accounts-apiauth). Log in, the invite, the reset and Delete my account answer `429` over a limit.
 
 | Route | Request | Success | Refused | Issue |
 | --- | --- | --- | --- | --- |
-| `GET /api/auth/me` | none | `200` `{email, demo, needs_consent}` | `401` | #239, #238, dropped |
-| `POST /api/auth/invite` | `{code, email, password, agreed, version}` | `204` and the cookie | `400` `bad_link`, `409` `email_in_use`, `422` `weak_password`, `429` | #239, #235 |
-| `POST /api/auth/consent` | `{version}` | `204` | `401`, `422` | #239, dropped |
 | `POST /api/account/delete` | `{password}` | as today | also `429` (built) | #235 |
 | `POST /api/account/export` | `{password}` | `200`, a zip as it is made | `403` `wrong_password`, `403` `demo`, `429` | #239, dropped |
 | `GET /api/privacy` | none | `200` `{name, contact, version}` | | #239, dropped |

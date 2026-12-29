@@ -524,14 +524,14 @@ issue that builds it. Tables are in the [data model](data-model.md#planned-for-p
 | --- | --- | --- | --- |
 | Proxy (Caddy) | New. HTTPS, HSTS, the only door | In and out | #238 |
 | TS API | Also serves the built page. Passes the session on | None | #238, #220 |
-| Python | Owns accounts, sessions, limits, the waiting line. One process | None | #220, #235 |
+| Python | Owns accounts, sessions, limits. One process | None | #220, #235 |
 | Worker | New. Reads PDFs, cleans up, sends alerts | Out (alerts) | #222, #230 |
 | Backup | New. One encrypted backup a day | Out (storage) | #236 |
 | Postgres | One per environment | None | #238 |
 | Ollama | One, shared by staging and production | None | #238 |
 
 - **Models stay loaded all the time.** The app asks Ollama to keep them for 1 hour today; #238 makes that a setting. An idle free server can be taken back ([server-test.md](server-test.md)).
-- **Python stays one process.** The waiting line, chat memory and paused questions live in it.
+- **Python stays one process.** Chat memory and paused questions live in it.
 - **Staging and production** have their own database, files, keys, network and address. Only Ollama is shared.
 
 ### Who is logged in (#219, #220)
@@ -554,16 +554,11 @@ reachable from the internet.
 
 ### Several people at once
 
-The limits are built (#235): one question at a time per user, the guard limit, and the others in the root `README.md`. The waiting line is not built (#332): until then, questions from different users go to Ollama as they come.
+The limits are built (#235): one question at a time per user, the guard limit, and the others in the root `README.md`.
+The waiting line is dropped (#332): questions from different users go to Ollama as they come.
 
-- **One question is answered at a time**, because one Ollama answers one request at a time.
-- The line is in Python's memory, first come, first served. It covers questions and "Show treatments and effects".
-- Waiting requests wait in the event loop, not in a worker thread.
-- While waiting, the stream sends a `waiting` event. After 30 seconds: "busy, try again".
 - A second question from the same user is refused at once (`429`).
-- A crisis message never waits and is never limited. A medical warning is shown before the wait.
-- A place is freed when the run really ends, also after an error. A user who leaves is removed.
-- The worker and note saves are not in the line. Ollama itself queues their model calls, so **a question can wait behind a PDF**.
+- Ollama queues the model calls of questions, note saves and the worker, so **a question can wait behind a PDF**.
 - **The crisis guard must not wait.** It is its own model, and Ollama queues each model apart, so it waits only for other guard calls. That holds only while all three models stay loaded (`OLLAMA_MAX_LOADED_MODELS=3`). They still share the processor, and a guard slower than 5 s is skipped: the phrase lists decide alone, and catch 16 of 23. So:
   - The server test fails if the guard misses its 5 s once in 100 questions.
   - #238 checks the guard again while a PDF is being read. If it misses, the worker waits while a question runs.
@@ -644,10 +639,10 @@ flowchart TB
 | U5 | Disk full, cannot write | `save_failed` | The job is removed. A leftover `uploading` job goes after 1 hour |
 | U6 | No worker running | "Waiting" | The job stays. `/ready` says not ready, and the outside check reports it |
 | U7 | Model down or slow | "Waiting to try again" | Retries, then `dead` |
-| U8 | Worker killed | "Reading", then saved once | The job goes back to `waiting` when the worker starts; one transaction |
+| U8 | Worker killed | "Reading", then saved once | The job goes back to `waiting` when the worker starts, or to `dead` after its 4th try (an owner command restarts it); one transaction |
 | Q1 | No connection | The page says the answer was cut, and offers "Ask again" | A stream that ends stops the agent |
 | Q2 | Guard model down or slow | The phrase lists decide alone | A crisis on the lists needs no model |
-| Q3 | Over a limit, line full | `429`, or "busy, try again" | A refused question is not counted |
+| Q3 | Over a limit | `429` | A refused question is not counted |
 | Q4 | Python restarts | "Ask again". Saved proposals survive (#221) | Nothing is written without Confirm |
 | Q5 | Model down, slow | A clear `error` event | 60 s per call, one retry, 90 s budget |
 | Q6 | Database down | "The journal is unavailable" | No partial write |
