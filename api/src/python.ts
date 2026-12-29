@@ -9,12 +9,25 @@ const PYTHON_URL = process.env.PYTHON_URL ?? "http://localhost:8000";
 export const SESSION_COOKIE = "session";
 const SESSION_ID = /^[\w-]{1,200}$/;
 
+const LimitBody = z.object({ detail: z.object({ code: z.literal("rate_limited"), message: z.string().max(500) }) });
+
 const NoSessionBody = z.object({ detail: z.object({ code: z.literal("no_session"), message: z.string() }) });
 
 // Python answered 401 no_session: this browser is not logged in. `message` is Python's text for the user.
 class NoSession extends Error {}
 
-const session = new AsyncLocalStorage<string | undefined>();
+// Python answered 429: over a limit. `message` is Python's text for the user, `retryAfter` its Retry-After header.
+class OverLimit extends Error {
+  constructor(
+    message: string,
+    readonly retryAfter: string | null,
+  ) {
+    super(message);
+  }
+}
+
+// Whose request this is: the cookie's session id and the browser's network address.
+const caller = new AsyncLocalStorage<{ session: string | undefined; address: string | undefined }>();
 
 function sessionIn(cookies: string | undefined): string | undefined {
   for (const pair of (cookies ?? "").split(";")) {
@@ -24,24 +37,39 @@ function sessionIn(cookies: string | undefined): string | undefined {
   return undefined;
 }
 
-// Keeps the cookie's session id for the calls this request makes. An X-Session-Id header from the browser is never read.
-export const withSession: RequestHandler = (req, _res, next) => session.run(sessionIn(req.headers.cookie), next);
+// Keeps the cookie's session id and the address for the calls this request makes. An X-Session-Id or
+// X-Client-Address header from the browser is never read: the calls to Python set their own.
+export const withSession: RequestHandler = (req, _res, next) =>
+  caller.run({ session: sessionIn(req.headers.cookie), address: req.ip }, next);
 
 export async function callPython(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
-  const id = session.getStore();
-  if (id !== undefined) headers.set("X-Session-Id", id);
+  const { session, address } = caller.getStore() ?? {};
+  if (session !== undefined) headers.set("X-Session-Id", session);
+  if (address !== undefined) headers.set("X-Client-Address", address);
   const response = await fetch(`${PYTHON_URL}${path}`, { ...init, headers });
   if (response.status === 401) {
     const body = NoSessionBody.safeParse(await response.clone().json().catch(() => null));
     if (body.success) throw new NoSession(body.data.detail.message);
   }
+  if (response.status === 429) {
+    const body = LimitBody.safeParse(await response.clone().json().catch(() => null));
+    if (body.success) throw new OverLimit(body.data.detail.message, response.headers.get("Retry-After"));
+  }
   return response;
 }
 
-// For a route's catch: answers 401 when the browser is not logged in, and says whether it did. Only this code means "log in".
-export function refusedNoSession(res: ExpressResponse, error: unknown): boolean {
-  if (!(error instanceof NoSession)) return false;
-  res.status(401).json({ error: error.message, code: "no_session" });
-  return true;
+// For a route's catch: answers 401 when the browser is not logged in, and 429 when it is over a limit, and says whether
+// it did. Only the code no_session means "log in".
+export function refusedByPython(res: ExpressResponse, error: unknown): boolean {
+  if (error instanceof NoSession) {
+    res.status(401).json({ error: error.message, code: "no_session" });
+    return true;
+  }
+  if (error instanceof OverLimit) {
+    if (error.retryAfter !== null) res.set("Retry-After", error.retryAfter);
+    res.status(429).json({ error: error.message, code: "rate_limited" });
+    return true;
+  }
+  return false;
 }

@@ -18,9 +18,10 @@ from app.ask_notes.documents_router import router as documents_router
 from app.ask_notes.ingest_document import remove_leftover_temporary_files
 from app.ask_notes.router import router as ask_notes_router
 from app.core.allowed_callers import AllowedCallersOnly
-from app.core import audit, embed, llm, step_log, tracing
+from app.core import audit, embed, llm, rate_limits, step_log, tracing
 from app.core.auth_router import router as auth_router
 from app.core.db import DATABASE_DOWN, is_database_down
+from app.core.env import require_env
 from app.core.health import router as health_router
 from app.core.model_call import ModelUnavailableError
 from app.core.request_limits import BodySizeLimit
@@ -31,8 +32,8 @@ logger = logging.getLogger(__name__)
 
 
 def remove_old_rows() -> None:
-    """Confirm cards older than 24 hours, and audit rows older than 1 year."""
-    for cleanup in (delete_expired, audit.delete_old):
+    """Confirm cards and limit counts older than 24 hours, and audit rows older than 1 year."""
+    for cleanup in (delete_expired, audit.delete_old, rate_limits.delete_old):
         try:
             cleanup()
         except psycopg.Error as error:  # the emergency message must still work with the database down
@@ -45,6 +46,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     Llama Guard too (if GUARD_MODEL is set), so the first message isn't checked by the lists alone.
     Then the chat and embedding models, so the first question doesn't wait for Ollama to load them.
     Tests use TestClient(app) without `with`, so this doesn't run in tests."""
+    require_env(rate_limits.KEY_ENV)  # stop now, not at the first log in
     install_log_redaction()  # names, emails and phone numbers never reach a log line, whoever wrote it
     step_log.setup()
     tracing.setup()
@@ -86,6 +88,13 @@ def unavailable(request: Request, message: str) -> JSONResponse:
     request_id = getattr(request.state, "request_id", None)
     headers = {"X-Request-ID": request_id} if request_id else None
     return JSONResponse(status_code=503, content={"detail": message}, headers=headers)
+
+
+@app.exception_handler(rate_limits.RateLimited)
+def over_a_limit(request: Request, error: rate_limits.RateLimited) -> JSONResponse:
+    """Any endpoint: 429, with the words for the user and when to try again."""
+    detail = {"code": "rate_limited", "message": error.message}
+    return JSONResponse(status_code=429, content={"detail": detail}, headers={"Retry-After": str(error.retry_after)})
 
 
 @app.exception_handler(ModelUnavailableError)

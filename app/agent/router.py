@@ -26,6 +26,7 @@ import threading
 import time
 from collections.abc import AsyncIterator, Callable, Coroutine
 from datetime import date
+from functools import partial
 from typing import Any, Literal
 from uuid import UUID
 
@@ -61,8 +62,9 @@ from app.agent.hybrid import goes_to_notes, run_hybrid
 from app.agent.split import counts_time, dated, halves, split_question, when_question, written_date
 from app.agent.memory import CANCELLED, NOTES_UNSEARCHED, for_memory
 from app.agent.proposals import Card
-from app.agent.tools import NOT_ANSWERED, ToolRegistry, collecting_citations, default_registry, keep_citations, reporting_reads
+from app.agent.tools import NOTE_SAVED, NOT_ANSWERED, ToolRegistry, collecting_citations, default_registry, keep_citations, reporting_reads
 from app.agent.writes import confirm_write
+from app.ask_notes import guard
 from app.ask_notes.answer import NOT_FOUND, REFUSAL, Citation
 from app.ask_notes.input_check import (
     ADVICE,
@@ -76,7 +78,7 @@ from app.ask_notes.input_check import (
     undoes_warning,
 )
 from app.ask_notes.router import reject_nul
-from app.core import cancel, llm, query_log, tracing
+from app.core import cancel, llm, query_log, rate_limits, tracing
 from app.core.auth_router import CurrentUser
 from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelUnavailableError
@@ -454,12 +456,44 @@ class EmergencyFirst(APIRoute):
         return checked
 
 
-async def agent_stream(request: AgentRequest, user: CurrentUser) -> StreamingResponse:
+def take_place(user_id: str, question: str) -> list[int] | Response | None:
+    """This user's place for a question: the rows it counted. Over a limit, or when counting fails, the emergency
+    check still runs: a crisis goes on with no place (None), a medical emergency gets its warning and then the
+    refusal, and any other question raises the refusal (over a limit: a 429)."""
+    try:
+        return rate_limits.start_question(user_id)
+    except (rate_limits.RateLimited, psycopg.Error) as refused:
+        if is_database_down(refused):
+            raise  # EmergencyFirst answers it
+        level = emergency_level(question)
+        if level == "crisis":
+            return None
+        if level != "medical":
+            raise
+        reason = refused.message if isinstance(refused, rate_limits.RateLimited) else FAILED
+        events = [{"type": "emergency", "level": level, "message": emergency_message(level)},
+                  {"type": "error", "message": reason}]
+        return Response("".join(as_text(event) for event in events), media_type="text/event-stream")
+
+
+def give_back_safely(counted: list[int]) -> None:
+    """Never in the way of an answer: a count that stays only makes the limit a little stricter."""
+    try:
+        rate_limits.give_back(counted)
+    except psycopg.Error as error:
+        logger.warning("crisis message stayed counted (%s)", type(error).__name__)
+
+
+async def agent_stream(request: AgentRequest, user: CurrentUser) -> Response:
     """The agent runs in a worker thread; each step it reports is sent to the page right away.
 
     If the user leaves, the run stops before its next step (app/core/cancel.py). A model call that is not
     streamed, or has not sent its first piece, finishes first.
     """
+    guard.limit_checks(partial(rate_limits.guard_place, user.id))  # the worker threads below see this too
+    place = await run_in_threadpool(take_place, user.id, request.question)
+    if isinstance(place, Response):
+        return place
     conversation = conversations.get(user.id, str(request.conversation_id))
     events: asyncio.Queue[Event] = asyncio.Queue()
     loop = asyncio.get_running_loop()
@@ -486,6 +520,8 @@ async def agent_stream(request: AgentRequest, user: CurrentUser) -> StreamingRes
             if stopped.is_set():  # the last step finished after the page left: nobody saw the reply
                 trace.outcome = "stopped"
             last = done_event(result, time.monotonic() - started)
+            if result.emergency == "crisis" and place is not None:  # a crisis message is never counted
+                await run_in_threadpool(give_back_safely, place)
             traced.note(answer_chars=len(result.answer), bad_answer=bad_answer(result))
         except cancel.RunStopped:
             trace.outcome = "stopped"
@@ -499,6 +535,9 @@ async def agent_stream(request: AgentRequest, user: CurrentUser) -> StreamingRes
             trace.outcome = query_log.failure_outcome(error)
             logger.warning("agent run failed (%s), request %s", type(error).__name__, trace.request_id)
             last = {"type": "error", "message": DATABASE_DOWN if is_database_down(error) else FAILED}
+        finally:
+            if place is not None:  # before the last event: the page may send the next question at once
+                rate_limits.end_question(user.id)
         # an answer that arrived whole has its first word at its end
         answered = bool(first_word) or last["type"] != "error"  # a failure with no word has no time to the first one
         ttft_ms = round(((first_word or [time.monotonic()])[0] - started) * 1000) if answered else None
@@ -559,6 +598,8 @@ def confirm_endpoint(request: ConfirmRequest, user: CurrentUser) -> ConfirmResul
         logger.warning("confirmed write %s failed (%s)", card.tool, type(error).__name__)
         raise HTTPException(status_code=503, detail=f"Saving failed ({type(error).__name__}). Try again: "
                                                     "it can't save twice.") from error
+    if card.tool == "addNote" and result.outcome == "ran" and result.message == NOTE_SAVED:
+        count_saved_note(user.id)
     if result.outcome == "still_running":  # keep the card and its key: Confirm again checks on it
         return ConfirmResult(message=result.message, outcome="still_running")
     try:
@@ -573,6 +614,14 @@ def confirm_endpoint(request: ConfirmRequest, user: CurrentUser) -> ConfirmResul
         kept = f"{result.message}\n{result.details}" if result.details else result.message
         remember(user.id, chat_id, removed.question, kept)
     return ConfirmResult(message=result.message, outcome=result.outcome, details=result.details)
+
+
+def count_saved_note(user_id: str) -> None:
+    """Counted, never refused: what the user confirmed is saved."""
+    try:
+        rate_limits.count(rate_limits.of_user(rate_limits.NOTES, user_id), refuse=False)
+    except psycopg.Error as error:  # the note is saved, so the user must not see an error
+        logger.warning("saved note not counted (%s)", type(error).__name__)
 
 
 def remember(user_id: str, conversation_id: str, question: str | None, outcome: str) -> None:

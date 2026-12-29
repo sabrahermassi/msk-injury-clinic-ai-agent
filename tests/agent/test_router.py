@@ -12,6 +12,7 @@ from typing import Any, cast
 
 import psycopg
 import pytest
+from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 from ollama import Message  # noqa: TID251 - the type of a message
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -1167,7 +1168,7 @@ def test_leaving_the_stream_marks_the_run_as_stopped(monkeypatch: pytest.MonkeyP
     async def leave_after_the_first_step() -> None:
         request = agent_router.AgentRequest(conversation_id=uuid.uuid4(), question="40 + 2")
         response = await agent_router.agent_stream(request, SimpleNamespace(id=TEST_USER))  # type: ignore[arg-type]
-        body = cast(AsyncGenerator[str, None], response.body_iterator)
+        body = cast(AsyncGenerator[str, None], cast(StreamingResponse, response).body_iterator)
         await anext(body)
         await body.aclose()
         left.set()
@@ -1372,7 +1373,7 @@ def test_after_a_disconnect_no_new_model_call_starts(monkeypatch: pytest.MonkeyP
     async def leaves() -> None:
         request = agent_router.AgentRequest(conversation_id=uuid.uuid4(), question="What is 40 + 2?")
         response = await agent_router.agent_stream(request, cast(Any, SimpleNamespace(id=TEST_USER)))
-        reading = asyncio.ensure_future(anext(cast(AsyncGenerator[str, None], response.body_iterator)))
+        reading = asyncio.ensure_future(anext(cast(AsyncGenerator[str, None], cast(StreamingResponse, response).body_iterator)))
         assert await asyncio.to_thread(asked.wait, 5)
         reading.cancel()  # what the server does when the browser disconnects
         with pytest.raises(asyncio.CancelledError):

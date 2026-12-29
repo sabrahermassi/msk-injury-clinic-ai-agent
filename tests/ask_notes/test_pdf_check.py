@@ -101,11 +101,11 @@ def test_the_scan_rule_edges(pages: list[str], scan: bool) -> None:
 
 def test_every_refusal_has_a_message_that_says_what_to_do_and_no_file_content() -> None:
     assert set(REFUSALS) == {"not_pdf", "too_large", "too_many_pages", "no_text", "empty", "unreadable", "bad_upload",
-                            "fields_failed", "model_down", "save_failed"}
+                            "fields_failed", "model_down", "save_failed", "library_full"}
     statuses = {code: status for code, (status, _) in REFUSALS.items()}
     assert statuses == {
         "not_pdf": 415, "too_large": 413, "too_many_pages": 422, "no_text": 422, "empty": 422, "unreadable": 422, "bad_upload": 400,
-        "fields_failed": 503, "model_down": 503, "save_failed": 500,
+        "fields_failed": 503, "model_down": 503, "save_failed": 500, "library_full": 409,
     }
     for _, message in REFUSALS.values():
         assert message.endswith(".") and len(message) < 120

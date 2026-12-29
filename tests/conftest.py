@@ -6,12 +6,13 @@ from psycopg.conninfo import conninfo_to_dict
 
 from app.api import app
 from app.ask_notes import answer, guard
-from app.core import query_log
+from app.core import query_log, rate_limits
 from app.core.accounts import User
 from app.core.auth_router import current_user
 from app.core.database_guard import DATABASE_URLS, ends_in, name_problem
 
 TEST_USER = "test-user"
+os.environ.setdefault(rate_limits.KEY_ENV, "test-key")  # noqa: TID251 - the tests' own
 
 
 def unsafe_urls(env: Mapping[str, str]) -> list[str]:
@@ -53,6 +54,14 @@ def saved_traces(monkeypatch: pytest.MonkeyPatch) -> list[query_log.QueryTrace]:
     saved: list[query_log.QueryTrace] = []
     monkeypatch.setattr(query_log, "save", saved.append)
     return saved
+
+
+@pytest.fixture(autouse=True)
+def no_rate_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test: nothing is counted or refused, so no test needs the counts table or hits a limit by asking a lot.
+    Tests of the limits (tests/core/test_rate_limits.py) put the real counting back."""
+    monkeypatch.setattr(rate_limits, "count", lambda *wanted, refuse=True: [])
+    monkeypatch.setattr(rate_limits, "give_back", lambda ids: None)
 
 
 @pytest.fixture(autouse=True)

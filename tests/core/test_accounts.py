@@ -320,6 +320,7 @@ def save_rows(conn: psycopg.Connection, user: str, text_hash: str) -> None:
     conn.execute("INSERT INTO jobs (user_id, file_hash, original_name, state) VALUES (%s, %s, 'x', 'waiting')", (user, text_hash))
     conn.execute("INSERT INTO memory_facts (user_id, fact, content_hash, embedding, embed_model) VALUES (%s, 'SECRET', %s, %s::vector, 'x')",
                  (user, text_hash, str([0.0] * 768)))
+    conn.execute("INSERT INTO rate_events (user_id, kind) VALUES (%s, 'notes')", (user,))
 
 
 def counts(user: str) -> dict[str, int]:

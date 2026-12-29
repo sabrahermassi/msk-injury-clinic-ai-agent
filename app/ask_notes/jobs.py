@@ -15,6 +15,7 @@ from app.ask_notes.ingest_document import (
     UploadResult,
     clean_title,
     file_hash,
+    final_path,
     lock_file,
     queued_path,
     remove_unused,
@@ -22,6 +23,7 @@ from app.ask_notes.ingest_document import (
     write_file,
 )
 from app.ask_notes.pdf_check import REFUSALS, PdfRefused, check_bytes
+from app.core import rate_limits
 from app.core.db import connect
 
 logger = logging.getLogger(__name__)
@@ -48,8 +50,9 @@ class Job(BaseModel):
     created_at: datetime
 
 
-def submit(data: bytes, original_name: str | None, embed_model: str, user_id: str) -> UploadResult | int:
-    """Take an upload: the saved document if this file is already searchable, else the id of the job that will read it."""
+def submit(data: bytes, original_name: str | None, embed_model: str, user_id: str, limited: bool = False) -> UploadResult | int:
+    """Take an upload: the saved document if this file is already searchable, else the id of the job that will read it.
+    `limited` is for the web page: a new file counts against the upload and library limits. Owner commands have none."""
     check_bytes(data)  # empty, not a PDF, over 10 MB: no job for these
     sha = file_hash(data)
     again = saved_again(data, sha, embed_model, user_id)
@@ -57,9 +60,15 @@ def submit(data: bytes, original_name: str | None, embed_model: str, user_id: st
         return again
     try:
         for _ in range(2):  # a second try: the job shared with another upload of this file can vanish or fail
-            job_id = new_job(sha, clean_title(original_name), user_id)
-            if store_file(job_id, sha, data, user_id):
-                return job_id
+            counted: list[int] = []
+            try:
+                job_id = new_job(sha, clean_title(original_name), user_id, len(data) if limited else None, counted)
+                if store_file(job_id, sha, data, user_id):
+                    return job_id
+            except BaseException:
+                rate_limits.give_back(counted)
+                raise
+            rate_limits.give_back(counted)
     except (psycopg.Error, OSError) as error:
         logger.error("upload not queued: %s", type(error).__name__)
         raise PdfRefused("save_failed") from error
@@ -67,9 +76,36 @@ def submit(data: bytes, original_name: str | None, embed_model: str, user_id: st
     raise PdfRefused("save_failed")
 
 
-def new_job(sha: str, title: str, user_id: str) -> int:
-    """A job for this file, or the one already waiting for it. It replaces a dead one."""
+def check_library(conn: psycopg.Connection, user_id: str, size: int) -> None:
+    """Refuse a new file when this user's saved documents and unfinished jobs are at the limit. Sizes come from the files."""
+    (most_files,), (most_bytes,) = (rate_limits.numbers_of("RATE_LIMIT_PDFS_KEPT", (rate_limits.PDFS_KEPT,)),
+                                    rate_limits.numbers_of("RATE_LIMIT_PDF_BYTES", (rate_limits.PDF_BYTES_KEPT,)))
+    saved = conn.execute("SELECT file_hash FROM documents WHERE user_id = %s", (user_id,)).fetchall()
+    waiting = conn.execute(
+        "SELECT file_hash FROM jobs WHERE user_id = %s AND state IN ('uploading', 'waiting', 'running')", (user_id,)
+    ).fetchall()
+    files = [final_path(row[0]) for row in saved] + [queued_path(conn, row[0]) for row in waiting]
+    kept = sum(path.stat().st_size for path in files if path.is_file())
+    if len(files) >= most_files or kept + size > most_bytes:
+        raise PdfRefused("library_full")
+
+
+def new_job(sha: str, title: str, user_id: str, size: int | None = None, counted: list[int] | None = None) -> int:
+    """A job for this file, or the one already waiting for it. It replaces a dead one.
+    With a size, a new job must fit the limits. What it counted goes into `counted`, to give back if the file is not stored."""
     with connect(with_vectors=False) as conn:
+        if size is not None:
+            # One upload of this user at a time gets here, so two can't both take the last place.
+            conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"library:{user_id}",))
+            waiting = conn.execute(
+                "SELECT 1 FROM jobs WHERE user_id = %s AND file_hash = %s AND state IN ('uploading', 'waiting', 'running')",
+                (user_id, sha),
+            ).fetchone()
+            if waiting is None:  # the same file again is the same job: not a new upload
+                check_library(conn, user_id, size)
+                ids = rate_limits.count(rate_limits.of_user(rate_limits.UPLOADS, user_id))
+                if counted is not None:
+                    counted.extend(ids)
         conn.execute("DELETE FROM jobs WHERE user_id = %s AND file_hash = %s AND state = 'dead'", (user_id, sha))
         row = conn.execute(
             "INSERT INTO jobs (user_id, file_hash, original_name, state) VALUES (%s, %s, %s, 'uploading')"

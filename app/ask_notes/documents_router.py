@@ -124,7 +124,7 @@ async def upload_document(request: Request, user: CurrentUser) -> UploadResult |
     embed_model = require_env("EMBED_MODEL")
     try:
         # it can wait for a child process and for the database: not on the event loop
-        taken = await anyio.to_thread.run_sync(partial(submit, data, name, embed_model, user.id), limiter=PDF_READS)
+        taken = await anyio.to_thread.run_sync(partial(submit, data, name, embed_model, user.id, limited=True), limiter=PDF_READS)
     except PdfRefused as error:
         raise refusal(error.code) from error
     return JSONResponse(status_code=202, content={"job_id": taken}) if isinstance(taken, int) else taken

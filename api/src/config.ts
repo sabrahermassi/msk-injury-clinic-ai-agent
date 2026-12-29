@@ -32,3 +32,7 @@ export const JOURNAL_SEARCH_TIMEOUT_MS = 130_000;
 // Saving a note, and Confirm: two model calls (read the fields, then embed). This leaves room for one of them to be slow twice.
 // Python may still finish after it, so the message says so.
 export const SAVE_TIMEOUT_MS = 180_000;
+
+// How many proxies are in front of this API. With none, the browser's address is the connection's own, and a
+// forwarded-for header is not believed: anyone can send one.
+export const TRUSTED_PROXIES = Math.max(0, Math.trunc(Number(process.env.TRUSTED_PROXIES?.trim() || 0)) || 0);

@@ -51,6 +51,7 @@ REFUSALS: dict[str, tuple[int, str]] = {
     "empty": (422, "This file is empty."),
     "unreadable": (422, "This PDF can't be read. It may be damaged, locked or too complex. Try saving it again."),
     "bad_upload": (400, "Upload exactly one PDF file."),  # no file, or more than one: made by the upload route
+    "library_full": (409, "Your library is full (200 PDFs or 500 MB). Delete a PDF first."),
     "fields_failed": (503, "The model could not read the fields of this PDF. Nothing was saved. Try again."),
     "model_down": (503, "The model is not responding. Check that Ollama is running, then try again."),
     "save_failed": (500, "Saving failed. Nothing was saved. Try again."),

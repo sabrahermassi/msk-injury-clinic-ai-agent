@@ -433,8 +433,8 @@ def test_a_shared_job_that_is_lost_before_the_file_is_written_is_replaced(monkey
     real = jobs.new_job
     ids: list[int] = []
 
-    def lost_once(sha: str, title: str, user_id: str) -> int:
-        ids.append(real(sha, title, user_id))
+    def lost_once(sha: str, title: str, user_id: str, *limits: Any) -> int:
+        ids.append(real(sha, title, user_id, *limits))
         if len(ids) == 1:
             with connect() as conn:
                 conn.execute(meanwhile, (ids[0],))
