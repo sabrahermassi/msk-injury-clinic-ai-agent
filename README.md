@@ -230,21 +230,22 @@ uv run --env-file .env python -m app.ask_notes.dead_jobs start 12
 uv run --env-file .env python -m app.ask_notes.dead_jobs start --code model_down
 ```
 
-**Traces of the live app (optional).** [Phoenix](https://docs.arize.com/phoenix) shows each question's steps, with their times, errors and time to the first word. A trace holds ids, numbers and fixed names, never text, and is deleted after 30 days.
+**Traces of the live app (optional).** [Phoenix](https://docs.arize.com/phoenix) shows each question's steps, with their times, errors and time to the first word. A trace holds ids, numbers and fixed names, never text. One older than 30 days is deleted at Phoenix's next clean-up.
 
 1. Start it: `docker compose up -d --wait phoenix`.
 2. In `.env`, set `PHOENIX_ENDPOINT=http://127.0.0.1:6007/v1/traces`, then restart the AI service and the PDF worker.
 3. Open http://127.0.0.1:6007 and pick the project `injury-journal`.
-4. To find one question, take the request id the page shows with an error, and filter the spans with `'3f2a9c1e' in attributes['request_id']`.
+4. In Settings, under data retention, change the default policy's schedule to `0 * * * *` (every hour). Phoenix's own schedule is Sundays at midnight UTC, and a run missed while the computer is off is not made up.
+5. To find one question, take the request id the page shows with an error, and filter the spans with `'3f2a9c1e' in attributes['request_id']`.
 
 The Phoenix on port 6006 is another one: it shows [test runs](docs/agent/README.md), with their text, on made-up data only.
 
 On a server, Phoenix listens on that server only, with its login on:
 
 1. In the `.env` next to `docker-compose.yml`, set `PHOENIX_ENABLE_AUTH=true` and `PHOENIX_SECRET=` to a long random string (`openssl rand -hex 32`), then start it.
-2. From your computer: `ssh -N -L 6007:127.0.0.1:6007 <you>@<server>`, and open http://127.0.0.1:6007.
+2. From your computer: `ssh -N -L 6008:127.0.0.1:6007 <you>@<server>`, and open http://127.0.0.1:6008 (6007 on your computer is your own Phoenix).
 3. Log in as `admin@localhost` with the password `admin`, and choose a new one.
-4. In Settings, make a system API key, put it in `.env` as `PHOENIX_API_KEY`, and restart the AI service and the PDF worker.
+4. Set the clean-up schedule there too. In Settings, make a system API key, put it in `.env` as `PHOENIX_API_KEY`, and restart the AI service and the PDF worker.
 
 ### Update the database
 
