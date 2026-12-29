@@ -13,6 +13,8 @@ from typing import Any, cast
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from ollama import Message  # noqa: TID251 - the type of a message
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from app.api import app
 from app.agent.hybrid import Decision, HybridResult
@@ -42,7 +44,7 @@ from app.agent.conversations import Conversation, Conversations
 from app.agent.facts import Fact
 from app.agent.proposals import Card
 from app.agent.writes import STILL_RUNNING, WriteResult
-from app.core import llm, query_log
+from app.core import cancel, llm, query_log, tracing
 from app.core.db import DATABASE_DOWN
 from app.core.model_call import ModelUnavailableError
 from tests.conftest import TEST_USER
@@ -1322,3 +1324,73 @@ def test_the_date_is_added_to_the_rewritten_half(monkeypatch: pytest.MonkeyPatch
 def test_the_second_half_is_searched_as_typed_without_a_date(monkeypatch: pytest.MonkeyPatch) -> None:
     asked, _ = linked(monkeypatch, NOT_FOUND)
     assert asked == [FIRST, "When was the epidural?", LATER_PART]
+
+
+def test_a_question_is_traced_with_numbers_and_no_text(monkeypatch: pytest.MonkeyPatch,
+                                                      saved_traces: list[query_log.QueryTrace]) -> None:
+    exporter = InMemorySpanExporter()
+    tracing.shutdown()
+    tracing.setup(exporter)
+    monkeypatch.setenv("FINGERPRINT_KEY", "test-key")
+    use(monkeypatch, FakeAgent(result_text="MARKEDRESULT"))
+    ask("MARKEDQUESTION", str(uuid.uuid4()))
+    use(monkeypatch, FakeAgent(fail=RuntimeError("MARKEDERROR")))
+    ask("MARKEDQUESTION", str(uuid.uuid4()))
+    tracing.shutdown()
+
+    answered, failed = [span for span in exporter.get_finished_spans() if span.name == "question"]
+    assert answered.attributes is not None and failed.attributes is not None
+    assert answered.attributes["question_chars"] == len("MARKEDQUESTION")
+    assert cast(int, answered.attributes["answer_chars"]) > 0 and cast(int, answered.attributes["ttft_ms"]) >= 0
+    assert answered.attributes["request_id"] == str(saved_traces[0].request_id)
+    assert failed.status.description == "RuntimeError"
+    for span in exporter.get_finished_spans():
+        assert "MARKED" not in f"{dict(span.attributes or {})} {span.status.description} {list(span.events)}"
+    assert saved_traces[0].fingerprint == saved_traces[1].fingerprint
+    assert "MARKED" not in str(query_log.as_row(saved_traces[0]))
+
+
+def test_a_prompt_that_does_not_fit_tells_the_user_to_ask_a_narrower_question(monkeypatch: pytest.MonkeyPatch) -> None:
+    use(monkeypatch, FakeAgent(fail=llm.PromptTooLongError(llm.TOO_LONG)))
+    assert ask("long", str(uuid.uuid4()))[-1] == {"type": "error", "message": llm.TOO_LONG}
+
+
+def test_after_a_disconnect_no_new_model_call_starts(monkeypatch: pytest.MonkeyPatch,
+                                                     saved_traces: list[query_log.QueryTrace]) -> None:
+    calls, asked, gate = 0, threading.Event(), threading.Event()
+
+    def model(messages: Any, tools: Any, on_text: Any, **options: Any) -> Message:
+        nonlocal calls
+        calls += 1
+        asked.set()
+        assert gate.wait(5)  # still writing when the page leaves
+        return Message(role="assistant", content="", tool_calls=[Message.ToolCall(
+            function=Message.ToolCall.Function(name="calculator", arguments={"a": 40, "op": "+", "b": 2}))])
+
+    monkeypatch.setattr(llm, "chat_with_tools_stream", model)
+
+    async def leaves() -> None:
+        request = agent_router.AgentRequest(conversation_id=uuid.uuid4(), question="What is 40 + 2?")
+        response = await agent_router.agent_stream(request, cast(Any, SimpleNamespace(id=TEST_USER)))
+        reading = asyncio.ensure_future(anext(cast(AsyncGenerator[str, None], response.body_iterator)))
+        assert await asyncio.to_thread(asked.wait, 5)
+        reading.cancel()  # what the server does when the browser disconnects
+        with pytest.raises(asyncio.CancelledError):
+            await reading
+        gate.set()
+        for _ in range(500):
+            if saved_traces:
+                break
+            await asyncio.sleep(0.01)
+
+    asyncio.run(leaves())
+    assert calls == 1
+    assert only_trace(saved_traces).outcome == "stopped"
+
+
+def test_a_stopped_reply_to_a_clarifying_question_keeps_the_question(monkeypatch: pytest.MonkeyPatch) -> None:
+    conversation = Conversation(paused=PausedRun("How bad was my knee?", [], 1))
+    monkeypatch.setattr(agent_router, "run_agent", FakeAgent(fail=cast(Exception, cancel.RunStopped())))
+    with pytest.raises(cancel.RunStopped):
+        agent_router.answer("My knee", conversation, lambda event: None, TEST_USER, "chat")
+    assert conversation.paused is not None

@@ -27,7 +27,7 @@ from app.ask_notes.pdf_check import PdfRefused, check_bytes, check_pdf_isolated
 from app.ask_notes.pdf_chunker import chunk_pdf, join_small_chunks
 from app.ask_notes.pdf_fields import DocumentFields, FieldsFailed, fields_of
 from app.ask_notes.pdf_prefix import texts_to_embed
-from app.core import audit
+from app.core import audit, tracing
 from app.core.cards import forget_card_questions
 from app.core.db import connect
 from app.core.embed import embed_documents
@@ -272,7 +272,7 @@ def ingest_document(data: bytes, original_name: str | None, embed_model: str, us
     try:
         DOCS_DIR.mkdir(parents=True, exist_ok=True)
         temporary.write_bytes(data)
-        with connect() as conn:
+        with tracing.step("save"), connect() as conn:
             row = conn.execute(
                 "INSERT INTO documents (user_id, file_hash, file_path, original_name, page_count, doc_date, doctor, clinic,"
                 " diagnosis, medications, follow_ups, body_part, doc_type)"

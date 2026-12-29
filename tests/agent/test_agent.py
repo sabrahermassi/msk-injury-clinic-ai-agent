@@ -48,7 +48,7 @@ from app.agent.memory import NOTES_UNSEARCHED, Memory, for_memory
 from app.agent.tools import NOT_ANSWERED, AskNotesArgs, Tool, ToolRegistry, default_registry, report_found, reporting_reads
 from app.ask_notes.input_check import CRISIS, OUT_OF_SCOPE
 from app.ask_notes.retrieve import RetrievedChunk
-from app.core import llm, query_log
+from app.core import cancel, llm, query_log
 
 TOOLS = default_registry("test-user")
 SEARCH_NOTES, ASK_NOTES = TOOLS.get("searchNotes"), TOOLS.get("askNotes")
@@ -2366,3 +2366,46 @@ def test_a_copied_sources_line_is_cut_and_the_answer_kept(tag: str, answer: str)
                {"role": "assistant", "content": "Noted.\n(Sources: note 7 dated 2026-04-02.)"}]
     ran = run_agent("Which side did I tell you?", TOOLS, chat=FakeModel(text(answer + tag)), history=history)
     assert (ran.stop_reason, ran.answer) == ("answered", answer)
+
+
+def test_a_stopped_run_starts_no_tool_and_no_model_call() -> None:
+    stopped = threading.Event()
+
+    class LeavesWhileWriting(FakeModel):
+        def __call__(self, messages: Sequence[Mapping[str, Any]], tools: Sequence[Mapping[str, Any]] | None) -> Message:
+            stopped.set()
+            return super().__call__(messages, tools)
+
+    model = LeavesWhileWriting(tool_call("sleep", seconds=0), text("Done."))
+    events: list[dict[str, Any]] = []
+    with cancel.stoppable(stopped), pytest.raises(cancel.RunStopped):
+        run_agent("Wait", registry=sleep_registry(), chat=model, on_event=events.append)
+    assert len(model.calls) == 1
+    assert not [e for e in events if e["type"] == "tool"]
+
+
+def test_dropping_the_chat_for_a_count_drops_it_from_the_count_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    kept: list[int] = []
+
+    def recorded(messages: Sequence[Mapping[str, Any]], tools: Any, older: int) -> list[Mapping[str, Any]]:
+        kept.append(older)
+        return list(messages)
+
+    monkeypatch.setattr("app.agent.agent.shorten", recorded)
+    history = [{"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}] * 3
+    model = FakeModel(*[text("You have 4 knee notes.")] * 4)
+    run_agent("How many knee notes do I have?", search_registry([]), chat=model, history=history)
+    assert kept[0] == len(history) and kept[1] == 0
+
+
+def test_a_tools_too_long_prompt_ends_the_run_instead_of_going_to_the_model() -> None:
+    class NoArgs(BaseModel):
+        pass
+
+    def too_long(args: NoArgs) -> str:
+        raise llm.PromptTooLongError(llm.TOO_LONG)
+
+    registry = ToolRegistry("test-user")
+    registry.register(Tool(name="lookup", description="Looks up.", args_model=NoArgs, run=too_long))
+    with pytest.raises(llm.PromptTooLongError):
+        run_agent("go", registry=registry, chat=FakeModel(tool_call("lookup")))

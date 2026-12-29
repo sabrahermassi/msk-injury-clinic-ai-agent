@@ -131,6 +131,6 @@ export const AgentEvent = z.discriminatedUnion("type", [
     citations: z.array(Citation),
     emergency: Emergency.nullable().optional(),
   }),
-  z.object({ type: z.literal("error"), message: z.string() }),
+  z.object({ type: z.literal("error"), message: z.string(), lost: z.boolean().optional() }),
 ]);
 export type AgentEvent = z.infer<typeof AgentEvent>;

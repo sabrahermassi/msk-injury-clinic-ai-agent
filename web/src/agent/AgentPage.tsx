@@ -42,6 +42,7 @@ type Turn = {
   file: Found | null; // a file to read that no quote points at: picked by you, or while the agent works
   shownQuote: number; // the source whose quote is open
   draft: string; // the answer as it is written, not checked yet: replaced by done.answer
+  requestId: string; // the first 8 characters of the server's id for this question
   done: DoneEvent | null;
   emergency: Emergency | null; // the medical warning, shown above the answer as soon as it arrives
   error: string;
@@ -162,10 +163,13 @@ function working(steps: Step[]): string {
   return "Thinking";
 }
 
+// A draft that outlived its run: only a lost connection leaves one, and it never passed the checks.
+const CUT = "The answer was cut. It is not checked.";
+
 // What the status region says about the newest question.
 function announcement(turn: Turn | undefined): string {
   if (!turn) return "";
-  if (turn.error) return turn.error;
+  if (turn.error) return turn.draft ? `${turn.error} ${CUT}` : turn.error;
   if (turn.done?.emergency?.level === "crisis") return turn.done.emergency.message;
   if (turn.done) return "Answer ready.";
   return turn.draft ? "Writing the answer, not checked yet." : "Working on your question.";
@@ -528,7 +532,8 @@ export default function AgentPage({ visible, askFor, onSearch }: {
       } else dropAutoRead(index);
     }
     if (event.type === "error") {
-      update(index, { error: event.message });
+      // when the service said why, its unchecked words go; a lost connection keeps them, marked as cut
+      update(index, event.lost ? { error: event.message } : { error: event.message, draft: "" });
       dropAutoRead(index);
     }
   }
@@ -547,7 +552,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
     controller.current = current;
     setTurns((all) => [
       ...all,
-      { question: text, steps: [], file: null, shownQuote: 0, draft: "", done: null, emergency: null, error: "", decision: "", details: "", outcome: null, deciding: false, decided: false },
+      { question: text, steps: [], file: null, shownQuote: 0, draft: "", done: null, emergency: null, error: "", requestId: "", decision: "", details: "", outcome: null, deciding: false, decided: false },
     ]);
     setQuestion("");
     setRunning(true);
@@ -568,6 +573,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
           handleEvent(index, event);
         },
         current.signal,
+        (id) => update(index, { requestId: id.slice(0, 8) }),
       );
       if (!finished) {
         update(index, { error: "Connection lost." });
@@ -802,11 +808,11 @@ export default function AgentPage({ visible, askFor, onSearch }: {
                       </div>
                     )}
 
-                    {/* The answer as it is written. Only done.answer has passed the checks. */}
-                    {!turn.done && !turn.error && turn.draft && (
-                      <div className="answer draft" aria-busy="true">
+                    {/* The answer as it is written, or as far as it got. Only done.answer has passed the checks. */}
+                    {!turn.done && turn.draft && (
+                      <div className="answer draft" aria-busy={!turn.error}>
                         <p>{turn.draft}</p>
-                        <p className="unchecked">Writing… not checked yet</p>
+                        <p className={turn.error ? "unchecked cut" : "unchecked"}>{turn.error ? CUT : "Writing… not checked yet"}</p>
                       </div>
                     )}
 
@@ -853,6 +859,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
                     {turn.error && (
                       <p className="error" role="alert">
                         {turn.error}{" "}
+                        {turn.requestId && turn.error !== "Stopped." && <span className="request-id">Request id: {turn.requestId} </span>}
                         {!turn.done && (
                           <button type="button" className="secondary retry" disabled={running} onClick={() => void ask(turn.question)}>
                             Try again

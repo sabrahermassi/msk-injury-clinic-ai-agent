@@ -33,7 +33,8 @@ export function agentRoutes(python: AgentClient): Router {
     res.on("close", () => controller.abort());
 
     try {
-      for await (const raw of python.stream(parsed.data, controller.signal)) {
+      const named = (id: string) => void (res.headersSent || res.setHeader("X-Request-ID", id));
+      for await (const raw of python.stream(parsed.data, controller.signal, named)) {
         const event = AgentEvent.safeParse(raw); // check every event from Python
         if (!event.success) {
           send(res, { type: "error", message: "The AI service sent something unexpected." });
@@ -45,7 +46,9 @@ export function agentRoutes(python: AgentClient): Router {
       if (!controller.signal.aborted) {
         if (refusedNoSession(res, error)) return;
         console.error(error);
-        send(res, { type: "error", message: streamFailure(error, "Connection to the AI service was lost.") });
+        const message = streamFailure(error, "Connection to the AI service was lost.");
+        // lost: events were already sent and Python said nothing about the run, so the page keeps the words it has
+        send(res, res.headersSent ? { type: "error", message, lost: true } : { type: "error", message });
       }
     }
     startStream(res);

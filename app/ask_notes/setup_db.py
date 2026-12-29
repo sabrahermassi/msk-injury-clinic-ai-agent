@@ -85,7 +85,8 @@ def setup_writer(conn: psycopg.Connection) -> str | None:
 
 
 # The worker's rights, and nothing else. An audit row can be added, not read.
-WORKER_RIGHTS = {"jobs": "SELECT, UPDATE, DELETE", "documents": "SELECT, INSERT", "chunks": "SELECT, INSERT", "audit_log": "INSERT"}
+WORKER_RIGHTS = {"jobs": "SELECT, UPDATE, DELETE", "documents": "SELECT, INSERT", "chunks": "SELECT, INSERT", "audit_log": "INSERT",
+                 "query_log": "SELECT, DELETE"}  # it deletes the old rows
 
 
 def setup_worker(conn: psycopg.Connection) -> str | None:

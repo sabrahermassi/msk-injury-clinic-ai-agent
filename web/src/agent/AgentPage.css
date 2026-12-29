@@ -325,6 +325,10 @@ main:has(.ask-start) {
   color: var(--muted);
 }
 
+.answer .unchecked.cut {
+  color: var(--error);
+}
+
 .answer .stopped {
   margin-top: 10px;
   color: var(--muted);
@@ -1027,4 +1031,9 @@ button.secondary.pane-close {
   .run .flow li {
     animation: none;
   }
+}
+
+.request-id {
+  font-size: var(--text-secondary);
+  color: var(--muted);
 }

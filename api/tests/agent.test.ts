@@ -61,6 +61,18 @@ describe("Agent API", () => {
     expect(python.asked).toEqual([{ conversation_id: CONVERSATION, question: "What is 17 times 4?" }]);
   });
 
+  it("passes Python's request id on to the page", async () => {
+    const python = fakePython([]);
+    python.stream = async function* (_request, _signal, onRequestId) {
+      onRequestId(KEY);
+      yield* STEPS;
+    };
+    const response = await fromPage(app(python))
+      .post("/api/agent/stream")
+      .send({ conversation_id: CONVERSATION, question: "What is 17 times 4?" });
+    expect(response.headers["x-request-id"]).toBe(KEY);
+  });
+
   it("passes the emergency warning and level through, and rejects an unknown level", async () => {
     const warning = { level: "medical", message: "This could be a medical emergency." };
     const events = [{ type: "emergency", ...warning }, { ...STEPS[4], emergency: warning }];
@@ -230,7 +242,7 @@ describe("Agent API", () => {
       .send({ conversation_id: CONVERSATION, question: "knee" });
     expect(eventsIn(response.text)).toEqual([
       STEPS[0],
-      { type: "error", message: "Connection to the AI service was lost." },
+      { type: "error", message: "Connection to the AI service was lost.", lost: true },
     ]);
   });
 
