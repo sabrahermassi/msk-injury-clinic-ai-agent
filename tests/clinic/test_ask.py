@@ -228,12 +228,12 @@ def two_calls(first: str, second: str) -> Message:
     return Message(role="assistant", content="", tool_calls=calls)
 
 
-def test_both_parts_of_a_question_are_asked_and_a_part_not_found_is_named(answers: list[str]) -> None:
+def test_both_parts_of_a_question_are_asked_and_a_missed_part_is_said_in_fixed_words(answers: list[str]) -> None:
     question = "What did the shoulder MRI show, and is there nothing about the knee?"
     chat = Chat(two_calls("What did the shoulder MRI show?", "Is there nothing about the knee?"))
     result = agent.run_on_patient(question, "pat_x", chat=chat)
     assert answers == ["What did the shoulder MRI show?", "Is there nothing about the knee?"]
-    assert result.answer == f"Checked answer.\n\nIs there nothing about the knee?: {tools.NOT_IN_DOCUMENTS}"
+    assert result.answer == f"Checked answer.\n\n{agent.MISSED}"
 
 
 def test_a_question_too_long_for_the_tool_is_shortened(answers: list[str]) -> None:

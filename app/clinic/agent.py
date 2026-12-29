@@ -49,7 +49,8 @@ LISTING = re.compile(
     re.IGNORECASE,
 )
 SIDE = re.compile(r"\b(?:left|right)\b", re.IGNORECASE)
-MISSED = "I couldn't answer this part."
+# fixed words: the model's wording of a missed part is checked by nothing, so it is never shown
+MISSED = "Part of your question got no answer from this patient's documents. Ask it on its own."
 
 
 def asked_of_documents(said: str, rewritten: str) -> str:
@@ -79,10 +80,9 @@ def rules_for(owner_id: str, asked: Asked) -> OwnRules:
         if not answered:
             return None
         refusals = {r.answer for r in asked.results if r.refused}
-        missed = [f"{step.arguments.get('question')}: {step.result if step.status == 'ran' else MISSED}"
-                  for step in reply if step.tool == "askDocuments" and step.status != "repeated"
-                  and (step.status != "ran" or step.result in refusals)]
-        return "\n\n".join([*answered, *missed])
+        missed = any(step.tool == "askDocuments" and step.status != "repeated"
+                     and (step.status != "ran" or step.result in refusals) for step in reply)
+        return "\n\n".join([*answered, *([MISSED] if missed else [])])
 
     def instead_of_text(question: str, steps: list[ToolStep]) -> str | None:
         if asked.results:  # the last refusal stands: the model's text is a guess
