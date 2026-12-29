@@ -86,7 +86,7 @@ def test_a_count_or_a_last_says_it_covers_only_the_passages_found(answers: list[
 
 
 def test_the_agent_has_no_journal_tool_and_no_tool_takes_a_patient(answers: list[str]) -> None:
-    made = tools.registry("pat_x", tools.Asked())
+    made = tools.registry("pat_x")
     assert made.names() == ["askDocuments", "askUser", "calculator", "listDocuments", "readPage", "searchDocuments"]
     for schema_ in made.schemas():
         assert not any("patient" in name for name in schema_["function"]["parameters"]["properties"])
@@ -288,7 +288,7 @@ def test_the_body_parts_the_question_names_filter_the_passages(
     monkeypatch.setattr(tools, "ask", fake)
     monkeypatch.setattr(tools, "list_documents", lambda owner: [SimpleNamespace(body_part="knee")])
     monkeypatch.setenv("EMBED_MODEL", MODEL)
-    tools.ask_documents(tools.AskArgs(question=question), "pat_x", tools.Asked())
+    tools.ask_documents(tools.AskArgs(question=question), "pat_x")
     assert given == [parts]
 
 
@@ -299,11 +299,23 @@ def test_a_part_refused_in_an_earlier_reply_or_over_the_limit_is_said(answers: l
     assert agent.run_on_patient(question, "pat_x", chat=chat).answer.endswith(agent.MISSED)
 
 
-def test_an_answer_that_came_after_the_timeout_is_not_shown(monkeypatch: pytest.MonkeyPatch) -> None:
-    asked = tools.Asked([AskResult(answer="Late answer.", citations=[], refused=False)])
-    step = ToolStep("askDocuments", {"question": "q"}, "The askDocuments tool timed out.", "timed_out", 1.0)
-    rules = agent.rules_for("pat_x", asked)
-    assert rules.answer([step]) is None and rules.instead_of_text("q", [step]) is None
+def test_only_the_answer_of_a_call_that_finished_is_shown() -> None:
+    refused = AskResult(answer=tools.NOT_IN_DOCUMENTS, citations=[], refused=True)
+    late = ToolStep("askDocuments", {"question": "q"}, "The askDocuments tool timed out.", "timed_out", 1.0)
+    done = ToolStep("askDocuments", {"question": "q2"}, tools.Answered(refused), "ran", 1.0)
+    rules = agent.rules_for("pat_x")
+    assert rules.answer([late, done]) is None and rules.instead_of_text("q", [late, done]) == tools.NOT_IN_DOCUMENTS
+    assert rules.instead_of_text("q", [late]) is None
+
+
+@pytest.mark.parametrize(("question", "a", "b", "shown"), [
+    ("What is .5 plus 2?", 0.5, 2, "0.5 + 2 = 2.5"),
+    ("What is 1,000 plus 2.0?", 1000, 2, "1000 + 2 = 1002"),
+])
+def test_a_number_written_another_way_is_the_same_number(answers: list[str], question: str, a: float, b: float, shown: str) -> None:
+    chat = Chat(says(tool="calculator", op="+", a=a, b=b), says("Done."))
+    assert agent.run_on_patient(question, "pat_x", chat=chat).answer == shown
+    assert answers == []
 
 
 def test_a_long_rewording_is_replaced_by_the_shortened_question() -> None:

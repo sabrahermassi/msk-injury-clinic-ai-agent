@@ -4,7 +4,6 @@ The patient is fixed when the tools are made. No tool takes a patient id, and ev
 another patient's document id finds nothing. No tool writes, and none reads notes, saved facts or the database.
 """
 
-from dataclasses import dataclass, field
 from datetime import date
 from functools import partial
 
@@ -41,11 +40,18 @@ NOT_IN_DOCUMENTS = "I could not find that in this patient's documents."
 REWORDED = {NOT_FOUND: NOT_IN_DOCUMENTS, REFUSAL: "I couldn't find a reliable answer in this patient's documents."}
 
 
-@dataclass
-class Asked:
-    """Every checked answer askDocuments gave in one run. The reply is taken from here, never from the model's text."""
+class Answered(str):
+    """askDocuments' text with the checked answer of that very call. The reply is taken from these, never from the model's text.
 
-    results: list[AskResult] = field(default_factory=list)
+    It reaches a step only when the call finished in time: a late call's answer can't pass for another's.
+    """
+
+    result: AskResult
+
+    def __new__(cls, result: AskResult) -> "Answered":
+        text = super().__new__(cls, result.answer)
+        text.result = result
+        return text
 
 
 class Narrowing(BaseModel):
@@ -109,7 +115,7 @@ def read_page(args: PageArgs, owner_id: str) -> str:
     return text[:MAX_PAGE_CHARS] or "No text on that page."
 
 
-def ask_documents(args: AskArgs, owner_id: str, asked: Asked) -> str:
+def ask_documents(args: AskArgs, owner_id: str) -> Answered:
     """The same ask() as the journal: search, answer, check every quote."""
     # the parts the question names count also when no PDF is saved under them: a knee report must not answer for a shoulder
     known = [document.body_part for document in list_documents(owner_id) if document.body_part]
@@ -120,12 +126,11 @@ def ask_documents(args: AskArgs, owner_id: str, asked: Asked) -> str:
         call = calculator_call(result.calc)
         result = result.model_copy(update={"answer": shown_sum(call, calculate(CalculatorArgs.model_validate(call)))})
     result = result.model_copy(update={"answer": REWORDED.get(result.answer, result.answer)})
-    asked.results.append(result)
     keep_citations(result.citations)
-    return result.answer
+    return Answered(result)
 
 
-def registry(owner_id: str, asked: Asked) -> ToolRegistry:
+def registry(owner_id: str) -> ToolRegistry:
     """One patient's tools for one run."""
     tools = ToolRegistry(owner_id)
     tools.register(CALCULATOR)
@@ -145,7 +150,7 @@ def registry(owner_id: str, asked: Asked) -> ToolRegistry:
     tools.register(Tool(
         name="askDocuments",
         description="Answer a question about the patient from their PDFs, with checked quotes. Its answer is shown as it is.",
-        args_model=AskArgs, run=partial(ask_documents, owner_id=owner_id, asked=asked), untrusted=True,
+        args_model=AskArgs, run=partial(ask_documents, owner_id=owner_id), untrusted=True,
     ))
     tools.register(Tool(
         name="askUser",

@@ -23,7 +23,7 @@ from app.agent.agent import (
 from app.core.links import passed_on_links
 from app.agent.tools import MAX_QUESTION_CHARS, CalculatorArgs, format_number, shown_sum
 from app.ask_notes.answer import AskResult
-from app.clinic.tools import Asked, document_list, registry
+from app.clinic.tools import Answered, document_list, registry
 
 PROMPT = (
     "You help clinic staff find what one patient's documents say. The patient is already chosen: every tool reads only "
@@ -38,7 +38,8 @@ PARTIAL = "This covers only the passages found, not every document."
 HELLO = "I answer questions about this patient's documents. Ask about a diagnosis, a test result, a treatment or a date."
 # Only a message that is nothing but a greeting: "hi, what did the MRI show?" is a question
 GREETING = re.compile(r"^\W*(?:hi|hello|hey|thanks|thank you|help|who are you|what can you do)\W*$", re.IGNORECASE)
-NUMBER = re.compile(r"\d{4}-\d{2}-\d{2}|(?:(?<![\w.])-)?\d+(?:\.\d+)?")  # "-5" is signed, the 5 in "10-5" is not
+NUMBER = re.compile(r"\d{4}-\d{2}-\d{2}|(?:(?<![\w.])-)?(?:\d+(?:\.\d+)?|(?<![\d.])\.\d+)")  # "-5" is signed, "10-5" is not
+THOUSANDS = re.compile(r"(?<=\d),(?=\d{3}\b)")
 # Search gives the model 5 passages, so these may miss a document
 MAY_MISS = re.compile(r"\b(?:how many|how often|count|last|latest|most recent|first|history|so far)\b", re.IGNORECASE)
 # Only a question that asks which PDFs exist: "What did the MRI reports say?" is about what is in them
@@ -75,6 +76,14 @@ def asked_of_documents(said: str, rewordings: list[str], rewritten: str) -> str:
     return rewritten
 
 
+def same_number(text: str) -> str:
+    """".5", "0.50" and "0.5" are one number; a date stays as written."""
+    try:
+        return format_number(float(text))
+    except ValueError:
+        return text
+
+
 def own_sum(question: str, steps: list[ToolStep]) -> str | None:
     """The calculator's result, when it was the only tool and every number in it is in the question itself."""
     ran = [step for step in steps if step.status == "ran"]
@@ -83,22 +92,24 @@ def own_sum(question: str, steps: list[ToolStep]) -> str | None:
     args = CalculatorArgs.model_validate(ran[-1].arguments)
     given = args.values if args.values is not None else [v for v in (args.a, args.b) if v is not None]
     values = [format_number(v) if isinstance(v, float) else v for v in given]
-    if not set(values) <= set(NUMBER.findall(question)):  # a number the model made up, or read nowhere it can be checked
+    said = {same_number(n) for n in NUMBER.findall(THOUSANDS.sub("", question))}
+    if not {same_number(v) for v in values} <= said:  # a number the model made up, or read nowhere it can be checked
         return None
     return shown_sum({"op": args.op, "values": values}, ran[-1].result)
 
 
-def rules_for(owner_id: str, asked: Asked) -> OwnRules:
-    def accepted(steps: list[ToolStep]) -> list[AskResult]:
-        """Without the answers of calls that timed out: their threads finish later, and their quotes are not kept."""
-        given = {step.result for step in steps if step.tool == "askDocuments" and step.status == "ran"}
-        return [result for result in asked.results if result.answer in given]
+def checked(steps: list[ToolStep]) -> list[AskResult]:
+    """The answers of the calls that finished in time, in order."""
+    return [step.result.result for step in steps if step.status == "ran" and isinstance(step.result, Answered)]
 
+
+def rules_for(owner_id: str) -> OwnRules:
     def answer(steps: list[ToolStep]) -> str | None:
-        answered = list(dict.fromkeys(r.answer for r in accepted(steps) if not r.refused))
+        results = checked(steps)
+        answered = list(dict.fromkeys(r.answer for r in results if not r.refused))
         if not answered:
             return None
-        refusals = {r.answer for r in asked.results if r.refused}
+        refusals = {r.answer for r in results if r.refused}
         tries = [(step.arguments.get("question"), step.status == "ran" and step.result not in refusals)
                  for step in steps if step.tool == "askDocuments" and step.status != "repeated"]
         found = {question for question, ok in tries if ok}  # a failed try that was asked again and answered is not missed
@@ -106,7 +117,7 @@ def rules_for(owner_id: str, asked: Asked) -> OwnRules:
         return "\n\n".join([*answered, *([MISSED] if missed else [])])
 
     def instead_of_text(question: str, steps: list[ToolStep]) -> str | None:
-        if results := accepted(steps):  # the last refusal stands: the model's text is a guess
+        if results := checked(steps):  # the last refusal stands: the model's text is a guess
             return answer(steps) or results[-1].answer
         if {step.tool for step in steps if step.status == "ran"} == {"listDocuments"} and LISTING.search(question):
             return document_list(owner_id)
@@ -127,10 +138,9 @@ def run_on_patient(
     """One question about one patient. owner_id is the patient's, already checked (app/clinic/access.py)."""
     if resume is None and GREETING.match(question):
         return AgentResult(answer=HELLO, stop_reason="answered", model_calls=0)
-    asked = Asked()
-    result = run_agent(question, registry(owner_id, asked), chat, history=history, on_event=on_event, resume=resume,
-                       rules=rules_for(owner_id, asked))
-    answered = any(not r.refused and r.answer in result.answer for r in asked.results)
+    result = run_agent(question, registry(owner_id), chat, history=history, on_event=on_event, resume=resume,
+                       rules=rules_for(owner_id))
+    answered = any(not r.refused and r.answer in result.answer for r in checked(result.steps))
     if answered and MAY_MISS.search(question):
         result.answer = f"{result.answer}\n\n{PARTIAL}"
     return result
