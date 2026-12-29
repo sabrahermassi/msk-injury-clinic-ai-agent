@@ -344,7 +344,10 @@ ALTER TABLE audit_log ADD COLUMN patient_id TEXT;    -- whose data the action to
 - **The other rows keep the staff member's id:** `sessions`, `query_log`, `rate_events` and `audit_log`.
 - **Who did what to whom** is an `audit_log` row: `user_id` is the staff member, `patient_id` the patient. The worker's
   `pdf_saved` row has no staff member; the upload itself is recorded when the file arrives.
-- **An account with a role can't delete itself,** because that removes its audit rows. The owner removes it.
+- **An account with a role, or with a `patient_id` in its audit rows, can't delete itself,** because that removes its
+  audit rows. The owner removes it.
+- **Taking access back** is an owner command: delete one `patient_access` row, or set `role` to null and delete all of
+  the person's rows. Both are read on every request. The account and its audit rows stay.
 - **Removing a patient** is an owner command. It also adds the id to `deleted_users`, so a running job saves nothing.
 - **Removal and a save lock the same row.** A patient has no `users` row, so the `refuse_deleted_user` trigger also locks
   the `patients` row (`FOR KEY SHARE`). Removal first locks that row (`FOR UPDATE`), then adds the id and deletes, all in

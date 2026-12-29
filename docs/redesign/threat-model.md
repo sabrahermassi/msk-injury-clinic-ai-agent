@@ -205,13 +205,14 @@ Nothing here is built, so every test is still to add.
 | --- | --- | --- | --- |
 | A clinician reads a patient who is not theirs, by changing an id | One access check on every clinic route; `404` for unknown and unassigned alike | #339 | Both get the same `404` |
 | Other staff or an admin reads documents | The check asks for the clinician role and the assignment | #339 | Each role is refused |
+| A clinician who left, or was moved off a patient, still reads them | Owner commands remove the assignment or the role; both are read on every request | #339 | After removal, the next request is refused |
 | A new route forgets the check | A test lists the clinic routes and tries each without access | #339 | That test |
 | The model is talked into another patient | Tools are made for one patient; no tool takes a patient id | #342 | No tool accepts a patient id |
 | A tool is given another patient's document id | Every read filters by the owner as well as the id | #342 | Another patient's id finds nothing |
-| Chat memory carries one patient into the next | Memory is keyed by staff member, patient and conversation | #339 | Changing patient starts empty |
+| Chat memory carries one patient into the next | Memory is keyed by staff member, patient and conversation | #342 | Changing patient starts empty |
 | Instructions hidden in a PDF | PDF text is labelled as data; the chat has no write tools | #342, #246 | A planted instruction changes nothing |
-| A leak goes unnoticed | The audit log records who asked about which patient | #339 | A question leaves one row |
-| A deleted PDF's text stays in another staff member's chat | Deleting or correcting a PDF forgets every chat about that patient | #339 | The other chat forgets it |
+| A leak goes unnoticed | The audit log records who asked about which patient | #342 (column: #339) | A question leaves one row |
+| A deleted PDF's text stays in another staff member's chat | Deleting or correcting a PDF forgets every chat about that patient | #342 | The other chat forgets it |
 | Saved facts of the staff member enter a patient's answer | The clinic chat recalls no saved facts | #342 | A saved fact is not recalled |
 | A visitor changes the demo for everyone: uploads, edits, deletes, or logs all visitors out | The demo login may only log in and out, pick a patient, read and ask. Every other route refuses it, a new one too; the question limit stays on | #238 | A test tries every route: all but the allowed ones refuse |
 | A visitor types real health details, which a hosted model service would receive | The page says not to type real details; the stored documents are made up | #238 | The notice is on the chat page |
