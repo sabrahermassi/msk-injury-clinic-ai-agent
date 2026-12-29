@@ -137,11 +137,12 @@ By field, first 2 pages, after the code checks:
 | File type | PDF only | Both hops. By the first bytes of the file (`%PDF-`), not only the name or the type the browser sends. |
 | File size | 10 MB | The TS API counts bytes as they arrive; FastAPI counts again. |
 | Pages | 50 | FastAPI, from the PDF's page count, before reading any text. |
-| Parse time | 5 s | FastAPI. The parser runs in a child process that is killed at the limit; the answer is `unreadable`. The route handles at most 2 uploads at once; a third waits there (an `anyio` limiter), not in a thread of the server's shared pool, so other routes keep their threads. The model calls run in the worker, one PDF at a time. A child that dies half way through its answer is `unreadable` too. |
+| Parse time | 5 s | FastAPI. The parser runs in a child process that is killed at the limit; the answer is `unreadable`. The route handles at most 2 journal uploads at once, and 1 patient upload beside them; the next waits there (an `anyio` limiter), not in a thread of the server's shared pool, so other routes keep their threads. The model calls run in the worker, one PDF at a time. A child that dies half way through its answer is `unreadable` too. |
 | Files per request | 1 | Both hops. No file, or a second file, is `bad_upload` `400` in Python (built); the TS API answers its own `400` first (built; [API reference](api-reference.md)). |
 
 - **A patient's PDFs** have their own limits, chosen from the owner's id (`limits_of` in `app/ask_notes/pdf_check.py`): 50 MB,
-  500 pages, 180 s of parse time and 220 MB of extra memory, and their refusals name those numbers. See the
+  500 pages, 180 s of parse time and 220 MB of extra memory. The size and page refusals name their numbers; running out of
+  time or memory gives the general `unreadable` message. See the
   [clinic design](../clinic/README.md#limits).
 - **A date the model writes day-first** (`20-06-2022`) is read as that date, and kept only if the text holds it.
 - **A multipart upload:** one file in a field named `file`, nothing else.
