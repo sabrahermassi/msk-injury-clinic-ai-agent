@@ -24,7 +24,7 @@ The two zero targets and the quote check have no tolerance: one miss in one run 
 
 ## How they are measured
 
-- **Data:** 20 made-up patients with several PDFs each, some with tables, and known answers. Patients share body parts and
+- **Data:** 21 made-up patients with several PDFs each, some with tables, and known answers. Patients share body parts and
   treatments, so a search that crosses patients gives a wrong answer that shows.
 - **Questions:** about 40, such as "when was the last cortisone injection?" and "what changed after
   physiotherapy?", including ones for each clinic tool, then fresh ones for the final score.
