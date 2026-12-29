@@ -1,0 +1,98 @@
+[
+  {
+    "patient": "sara",
+    "question": "When did the pain come back, and how?",
+    "answer": "September 2021, lifting a semi-heavy weight.",
+    "document": "2024-03-13-northbay-clinic-history",
+    "page": 2,
+    "quote": "Pain returned in September 2021 while lifting"
+  },
+  {
+    "patient": "sara",
+    "question": "What is Sara allergic to?",
+    "answer": "Penicillin.",
+    "document": "2024-03-13-northbay-clinic-history",
+    "page": 1,
+    "quote": "Penicillin, which gave her a rash."
+  },
+  {
+    "patient": "sara",
+    "question": "When was Sara first injured, and did she recover?",
+    "answer": "2018, and she recovered.",
+    "document": "2022-06-27-doctor-letter",
+    "page": 1,
+    "quote": "Lifting injury in 2018, recovered."
+  },
+  {
+    "patient": "sara",
+    "question": "Did the X-ray show a bone injury?",
+    "answer": "No.",
+    "document": "2021-11-24-x-ray-report",
+    "page": 2,
+    "quote": "No bone injury seen."
+  },
+  {
+    "patient": "sara",
+    "question": "What did the lumbar MRI conclude?",
+    "answer": "Mild disc bulges, no clear nerve root compression.",
+    "document": "2022-06-20-mri-lumbar-spine",
+    "page": 2,
+    "quote": "Mild disc bulges without clear nerve root compression."
+  },
+  {
+    "patient": "sara",
+    "question": "What was Sara's CRP in July 2022?",
+    "answer": "1 mg/L.",
+    "document": "2022-07-04-lab-results",
+    "page": 1,
+    "quote": "CRP 1 mg/L below 5"
+  },
+  {
+    "patient": "sara",
+    "question": "What did the August 2022 ultrasound find?",
+    "answer": "Left trochanteric bursitis and mild tendinopathy.",
+    "document": "2022-08-10-ultrasound-left-hip",
+    "page": 1,
+    "quote": "Left trochanteric bursitis with mild gluteal tendinopathy."
+  },
+  {
+    "patient": "sara",
+    "question": "Which cortisone injection made no difference?",
+    "answer": "The one on 5 October 2022.",
+    "document": "2024-03-13-northbay-clinic-history",
+    "page": 18,
+    "quote": "The cortisone injection on 5 October 2022 made no difference."
+  },
+  {
+    "patient": "sara",
+    "question": "Was sciatic nerve irritation confirmed?",
+    "answer": "No.",
+    "document": "2022-06-27-doctor-letter",
+    "page": 2,
+    "quote": "cannot be confirmed"
+  },
+  {
+    "patient": "sara",
+    "question": "What caused the July 2023 flare?",
+    "answer": "Two heavy sets of deadlifts.",
+    "document": "2024-03-13-northbay-clinic-history",
+    "page": 48,
+    "quote": "did two heavy sets of deadlifts"
+  },
+  {
+    "patient": "sara",
+    "question": "What did the July 2023 prescription cost?",
+    "answer": "97 SEK.",
+    "document": "2023-07-12-prescription",
+    "page": 1,
+    "quote": "97 SEK"
+  },
+  {
+    "patient": "sara",
+    "question": "How was Sara at discharge?",
+    "answer": "Much better, not fully gone.",
+    "document": "2024-03-13-northbay-clinic-history",
+    "page": 73,
+    "quote": "Much better, not fully gone."
+  }
+]

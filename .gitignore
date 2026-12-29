@@ -39,3 +39,6 @@ playwright-report/
 
 # Steps behind golden runs: large, rebuilt by each run
 eval/agent/results/traces/
+
+# Fake clinic PDFs: built by eval/clinic/make_pdfs.py
+eval/clinic/patients/

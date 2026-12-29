@@ -140,6 +140,19 @@ X-ray scans, other treatments and visits, each linked to its PDF and page. It is
 saved in its own table, designed in its ticket
 ([#345](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/345)).
 
+## Fake data
+
+Every clinic, person and value is made up.
+
+```bash
+python3 eval/clinic/make_pdfs.py
+uv run python eval/clinic/check_answers.py
+```
+
+- The first builds the blank templates (`docs/clinic/templates/`) and each patient's PDFs (`eval/clinic/patients/`, not in git).
+  It needs macOS with Google Chrome.
+- The second checks that each known answer (`eval/clinic/known_answers.json`) is on the page it names.
+
 ## Limits
 
 | Limit | Today | Clinic | Counted for |
