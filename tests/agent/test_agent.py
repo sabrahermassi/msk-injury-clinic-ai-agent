@@ -2355,3 +2355,17 @@ def test_a_stopped_run_starts_no_tool_and_no_model_call() -> None:
         run_agent("Wait", registry=sleep_registry(), chat=model, on_event=events.append)
     assert len(model.calls) == 1
     assert not [e for e in events if e["type"] == "tool"]
+
+
+def test_dropping_the_chat_for_a_count_drops_it_from_the_count_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    kept: list[int] = []
+
+    def recorded(messages: Sequence[Mapping[str, Any]], tools: Any, older: int) -> list[Mapping[str, Any]]:
+        kept.append(older)
+        return list(messages)
+
+    monkeypatch.setattr("app.agent.agent.shorten", recorded)
+    history = [{"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}] * 3
+    model = FakeModel(*[text("You have 4 knee notes.")] * 4)
+    run_agent("How many knee notes do I have?", search_registry([]), chat=model, history=history)
+    assert kept[0] == len(history) and kept[1] == 0

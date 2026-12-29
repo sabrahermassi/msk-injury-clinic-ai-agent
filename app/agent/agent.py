@@ -1365,6 +1365,7 @@ def run_agent(
                     and not REFERS_BACK.search(said)):
                 # In a long chat the 3B model counted from memory and made up the query; asked alone it ran the real one
                 result.messages[1:1 + len(history)] = facts_only(history)
+                older = len(facts_only(history))  # shorten() drops this many: a stale count would drop the question
                 result.messages.pop()  # the made-up draft
                 continue
             result.messages.append({"role": "user", "content": REPAIR.format(problems="\n".join(problems))})
