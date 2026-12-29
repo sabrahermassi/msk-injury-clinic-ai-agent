@@ -167,10 +167,10 @@ def reading_text(chunks: list[PdfChunk], pages: int = READ_PAGES, with_sections:
 def extract_fields(text: str, model: str | None = None) -> DocumentFields:
     """The model's answer, validated, with one retry that shows it the exact error. Not yet checked against the text."""
     # a very dense PDF: its last passages are cut, or Ollama would cut the prompt without saying so
-    limit = max(0, llm.MAX_PROMPT_CHARS - len(SYSTEM) - len(DOCUMENT_LABEL) - 6 * MAX_OUTPUT_TOKENS)
-    if len(text) > limit:
+    room = max(0, llm.MAX_PROMPT_CHARS - llm.size(SYSTEM) - llm.size(DOCUMENT_LABEL) - 6 * MAX_OUTPUT_TOKENS)
+    if llm.size(text) > room:
         tracing.note(**{"prompt.shortened": True})
-        text = text[:limit]
+        text = llm.cut_to(text, room)
     messages = [
         {"role": "system", "content": SYSTEM},
         {"role": "user", "content": DOCUMENT_LABEL + text + "\n\nReturn the JSON now."},
