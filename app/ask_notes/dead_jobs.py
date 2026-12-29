@@ -44,7 +44,8 @@ def start(job_id: int) -> Outcome:
             )
             if started.rowcount == 0:
                 return "skipped"
-            audit.record(conn, "owner_restart_job", user_id, job_id)
+            by, patient = audit.parties(user_id)
+            audit.record(conn, "owner_restart_job", by, job_id, patient_id=patient)
     except psycopg.errors.UniqueViolation:  # an upload of the same file arrived in between
         return "skipped"
     return "started"

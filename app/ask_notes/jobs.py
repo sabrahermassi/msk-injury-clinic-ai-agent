@@ -69,7 +69,7 @@ def submit(data: bytes, original_name: str | None, embed_model: str, user_id: st
             counted: list[int] = []
             try:
                 job_id = new_job(sha, clean_title(original_name), user_id, len(data) if limited else None, counted, actor_id)
-                if store_file(job_id, sha, data, user_id):
+                if store_file(job_id, sha, data, user_id, actor_id):
                     return job_id
             except BaseException:
                 rate_limits.give_back(counted)
@@ -119,26 +119,32 @@ def new_job(sha: str, title: str, user_id: str, size: int | None = None, counted
             " DO UPDATE SET state = jobs.state RETURNING id",  # an update that changes nothing, so the old id comes back
             (user_id, sha, title),
         ).fetchone()
-        assert row is not None
-        if actor_id is not None:  # the upload is recorded when the file arrives: the worker's row names no staff member
-            audit.record(conn, "pdf_uploaded", actor_id, row[0], patient_id=user_id)
+    assert row is not None
     return int(row[0])
 
 
-def store_file(job_id: int, sha: str, data: bytes, user_id: str) -> bool:
+def store_file(job_id: int, sha: str, data: bytes, user_id: str, actor_id: str | None = None) -> bool:
     """Write the file of an `uploading` job and make it `waiting`. If the file can't be written, the job is removed.
-    False if the job is gone or ended without saving, so this upload needs another one."""
+    False if the job is gone or ended without saving, so this upload needs another one.
+    A staff member's upload is recorded in the same transaction: the worker's row names no staff member."""
     try:
         with connect(with_vectors=False) as conn:
+            if actor_id is not None:
+                audit.lock_user(conn, user_id)  # before the job's row, in the order a patient's removal locks them
             uploading = conn.execute(
                 "SELECT 1 FROM jobs WHERE id = %s AND user_id = %s AND state = 'uploading' FOR UPDATE", (job_id, user_id)
             ).fetchone()
             if uploading is None:  # an earlier upload of this file got here first
                 row = conn.execute("SELECT state FROM jobs WHERE id = %s AND user_id = %s", (job_id, user_id)).fetchone()
-                return row is not None and row[0] in ("waiting", "running", "done")
+                taken = row is not None and row[0] in ("waiting", "running", "done")
+                if taken and actor_id is not None:
+                    audit.record(conn, "pdf_uploaded", actor_id, job_id, patient_id=user_id)
+                return taken
             lock_file(conn, sha)
             write_file(queued_path(conn, sha), data)
             conn.execute("UPDATE jobs SET state = 'waiting' WHERE id = %s AND user_id = %s", (job_id, user_id))
+            if actor_id is not None:
+                audit.record(conn, "pdf_uploaded", actor_id, job_id, patient_id=user_id)
         return True
     except (psycopg.Error, OSError):
         with connect(with_vectors=False) as conn:
