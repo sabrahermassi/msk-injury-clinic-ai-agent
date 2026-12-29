@@ -165,6 +165,10 @@ The clinic chat is its own path through the agent, not the journal's with a pati
 | "Which one?" asks which injury you mean | Wrong wording for staff | N10 |
 | The emergency warning speaks to the person asking | Staff may only be describing a patient | N10 |
 
+**Known limit: two parts and the chat.** A question in two parts that also leans on the chat ("it", "that one") is
+asked in the model's words. If the model asks about one part only, that answer is the reply and no line says the other
+part got none. Ask each part on its own.
+
 **Known limit: "last", "first" and "how many".** Search gives the model 5 pieces of text, not every PDF. A patient
 with 8 injections across 8 PDFs may get 5 counted, or an older one named as the last. Until then, such an answer says it
 covers only the passages found. The agent reads the [treatment timeline](#treatment-timeline) for these questions once
