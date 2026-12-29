@@ -26,14 +26,14 @@ test("a clinician asks about a patient, and changing back starts empty", async (
   });
   await answerToday(page);
   await page.route("**/api/auth/me", (route) => route.fulfill({ json: { email: "name@example.com", role: "clinician" } }));
-  await page.route("**/api/clinic/patients", (route) => route.fulfill({ json: { patients: [{ id: SARA, name: "Sara Example" }] } }));
+  await page.route("**/api/clinic/patients", (route) => route.fulfill({ json: { patients: [{ id: SARA, name: "Sara Example", born: "1988-02-03" }] } }));
   await page.route(`**/api/clinic/patients/${SARA}/agent/stream`, (route) =>
     route.fulfill({ contentType: "text/event-stream", body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") }),
   );
 
   await openAsk(page);
   await page.getByLabel("Asking about").selectOption(SARA);
-  await expect(page.getByRole("heading", { name: "Ask about Sara Example" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ask about Sara Example, born Feb 3, 1988" })).toBeVisible();
   await page.getByPlaceholder("Ask a question").fill("What did the MRI conclude?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
 
@@ -50,7 +50,7 @@ test("a clinician asks about a patient, and changing back starts empty", async (
 test("your journal chat stays while you ask about a patient, and a failed patient list says so", async ({ page }) => {
   await answerToday(page);
   await page.route("**/api/auth/me", (route) => route.fulfill({ json: { email: "name@example.com", role: "clinician" } }));
-  await page.route("**/api/clinic/patients", (route) => route.fulfill({ json: { patients: [{ id: SARA, name: "Sara Example" }] } }));
+  await page.route("**/api/clinic/patients", (route) => route.fulfill({ json: { patients: [{ id: SARA, name: "Sara Example", born: "1988-02-03" }] } }));
   await page.route("**/api/agent/stream", (route) =>
     route.fulfill({ contentType: "text/event-stream", body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") }),
   );

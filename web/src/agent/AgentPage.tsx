@@ -3,6 +3,7 @@ import Fold from "../Fold";
 import SendButton from "../SendButton";
 import { fetchNote, NoteNotFound, type Note } from "../ask-notes/api";
 import { documentFileUrl, shortDate } from "../documents/api";
+import { patientDocuments, patientLabel, type Patient } from "../clinic/api";
 import { sentenceCase } from "../journal/words";
 import { messageFor } from "../server-message";
 import {
@@ -27,7 +28,6 @@ import {
   type Found,
   type FoundEvent,
   type TraceEvent,
-  type Patient,
 } from "./api";
 import Facts from "./Facts";
 import Icon from "../Icon";
@@ -708,14 +708,14 @@ export default function AgentPage({ visible, askFor, onSearch, patient, picker }
               <p>
                 <mark>{quote.quote}</mark>
               </p>
-              <a href={documentFileUrl(quote.document_id, quote.page, patient?.id)} target="_blank" rel="noopener noreferrer">Open PDF</a>
+              <a href={documentFileUrl(quote.document_id, quote.page, patient ? patientDocuments(patient.id) : undefined)} target="_blank" rel="noopener noreferrer">Open PDF</a>
             </article>
           ) : shown.file?.kind === "pdf" ? (
             <article className="paper">
               <h3>{shown.file.title}</h3>
               <p className="meta">PDF · page {shown.file.page}</p>
               <p>Found by the search. Open it to read the page.</p>
-              <a href={documentFileUrl(shown.file.document_id, shown.file.page, patient?.id)} target="_blank" rel="noopener noreferrer">Open PDF</a>
+              <a href={documentFileUrl(shown.file.document_id, shown.file.page, patient ? patientDocuments(patient.id) : undefined)} target="_blank" rel="noopener noreferrer">Open PDF</a>
             </article>
           ) : reading ? (
             <article className="paper note">
@@ -801,7 +801,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient, picker }
           <div className={empty ? "chat-start" : "card pane"}>
             <header className={empty ? "page-head start-head" : "pane-head"}>
               <h1>
-                {patient ? `Ask about ${patient.name}` : "Ask your journal"} <span className="badge">AI agent</span>
+                {patient ? `Ask about ${patientLabel(patient)}` : "Ask your journal"} <span className="badge">AI agent</span>
               </h1>
               {empty && <p>{patient ? "Ask about this patient's PDFs." : "Ask about your notes and PDFs, or tell it to save a note."}</p>}
             </header>

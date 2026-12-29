@@ -2,7 +2,7 @@
 
 Staff log in like anyone: make an invite link first (app.core.accounts), then give the account its role here.
 
-    uv run --env-file .env python -m app.clinic.manage add-patient "<made-up name>"
+    uv run --env-file .env python -m app.clinic.manage add-patient "<made-up name>" --born 1990-01-31
     uv run --env-file .env python -m app.clinic.manage role <email> clinician|staff|admin
     uv run --env-file .env python -m app.clinic.manage assign <email> <patient id>
     uv run --env-file .env python -m app.clinic.manage unassign <email> <patient id>
@@ -16,6 +16,7 @@ The audit log gets ids only, never a name or an email.
 import argparse
 import logging
 import secrets
+from datetime import date
 from pathlib import Path
 
 import psycopg
@@ -42,13 +43,13 @@ def account_id(conn: psycopg.Connection, email: str) -> tuple[str, str | None]:
     return str(row[0]), None if row[1] is None else str(row[1])
 
 
-def add_patient(name: str, patient_id: str | None = None) -> str:
+def add_patient(name: str, patient_id: str | None = None, born: date | None = None) -> str:
     name = name.strip()
     if not name or len(name) > 200:
         raise NotDone("A patient's name has 1 to 200 characters.")
     patient_id = patient_id or audit.PATIENT_PREFIX + secrets.token_hex(12)
     with connect(with_vectors=False) as conn:
-        conn.execute("INSERT INTO patients (id, name) VALUES (%s, %s)", (patient_id, name))
+        conn.execute("INSERT INTO patients (id, name, born) VALUES (%s, %s, %s)", (patient_id, name, born))
         audit.record(conn, "owner_add_patient", None, patient_id=patient_id)
     return patient_id
 
@@ -107,6 +108,12 @@ def remove_patient(patient_id: str) -> None:
     logger.info("a patient was removed")
 
 
+def set_born(patient_id: str, born: date) -> None:
+    """Fill in a date of birth that is missing. One already saved stays."""
+    with connect(with_vectors=False) as conn:
+        conn.execute("UPDATE patients SET born = %s WHERE id = %s AND born IS NULL", (born, patient_id))
+
+
 def list_patients() -> list[tuple[str, str]]:
     with connect(with_vectors=False, read_limits=True) as conn:
         rows = conn.execute("SELECT id, name FROM patients ORDER BY name, id").fetchall()
@@ -116,7 +123,9 @@ def list_patients() -> list[tuple[str, str]]:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="The clinic's staff and patients.")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("add-patient").add_argument("name")
+    add = commands.add_parser("add-patient")
+    add.add_argument("name")
+    add.add_argument("--born", required=True, type=date.fromisoformat)
     role = commands.add_parser("role")
     role.add_argument("email")
     role.add_argument("role", choices=ROLES)
@@ -131,7 +140,7 @@ def main(argv: list[str] | None = None) -> None:
 
     try:
         if args.command == "add-patient":
-            print(add_patient(args.name))
+            print(add_patient(args.name, born=args.born))
         elif args.command == "patients":
             for patient_id, name in list_patients():
                 print(f"{patient_id}  {name}")

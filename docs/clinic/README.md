@@ -1,7 +1,7 @@
 # Clinic documents agent: system design
 
 **Partly built:** roles, patients, the access check, the owner commands (`app/clinic/manage.py`), the web routes and
-questions about a patient, on the Ask page. The clinic tabs are planned. Clinic staff pick a patient and ask about that patient's PDFs. It builds on the
+the Patient files page, and questions about a patient on the Ask page. Clinic staff pick a patient and ask about that patient's PDFs. It builds on the
 [journal's design](../redesign/system-design.md). Its targets are in [slo.md](slo.md), the work is tracked in
 [#336](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/336).
 
@@ -58,7 +58,7 @@ The addresses (Python has the same paths without `/api`):
 
 | Route | Does |
 | --- | --- |
-| `GET /api/clinic/patients` | A clinician's assigned patients; all names for an admin; none for anyone else |
+| `GET /api/clinic/patients` | A clinician's assigned patients, each with their date of birth; all for an admin; none for anyone else |
 | `POST /api/clinic/patients/{patient}/agent/stream` | Ask about that patient |
 | `GET /api/clinic/patients/{patient}/documents` | That patient's PDFs |
 | `POST /api/clinic/patients/{patient}/documents` | Upload one PDF |

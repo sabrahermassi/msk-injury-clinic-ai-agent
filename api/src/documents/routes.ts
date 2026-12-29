@@ -105,7 +105,7 @@ export function addDocumentRoutes(
         return;
       }
       // Python may still finish and queue it, so say that: the same file again then answers with the same job.
-      const tooSlow = "Uploading this PDF took too long. It may still be read: check your documents, then try again.";
+      const tooSlow = "Uploading this PDF took too long. It may still be read: check the saved documents, then try again.";
       sendFailure(res, error, "The AI service is not available.", tooSlow);
     }
   });

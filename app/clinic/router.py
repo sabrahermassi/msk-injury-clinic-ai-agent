@@ -5,6 +5,7 @@ Every route with {patient} takes PatientAccess, which checks the assignment befo
 """
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -36,6 +37,7 @@ router = APIRouter(prefix="/clinic", tags=["clinic"])
 class PatientName(BaseModel):
     id: str
     name: str
+    born: date | None  # tells two patients of one name apart
 
 
 class PatientList(BaseModel):
@@ -60,7 +62,7 @@ PatientAccess = Annotated[Access, Depends(patient_access)]
 
 @router.get("/patients")
 def patients_endpoint(user: CurrentUser) -> PatientList:
-    return PatientList(patients=[PatientName(id=found.id, name=found.name) for found in access.patients_of(user.id)])
+    return PatientList(patients=[PatientName(id=found.id, name=found.name, born=found.born) for found in access.patients_of(user.id)])
 
 
 @router.post("/patients/{patient}/documents", response_model=UploadResult)

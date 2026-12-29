@@ -167,6 +167,21 @@ def follows(words: re.Pattern[str], text: str, end: int) -> re.Match[str] | None
     return words.search(text, max(0, last - NEAR), last) if last < end else None
 
 
+def words_before(text: str, end: int, count: int) -> str:
+    """The last `count` words before `end`, one space apart, however wide the gaps are (a PDF's columns leave wide ones)."""
+    words: list[str] = []
+    for _ in range(count):
+        end = space_before(text, end)
+        start = end
+        while start > 0 and end - start < NEAR and not text[start - 1].isspace():
+            start -= 1
+        if start == end:
+            break
+        words.append(text[start:end])
+        end = start
+    return " ".join(reversed(words))
+
+
 def precedes(words: re.Pattern[str], text: str, start: int) -> bool:
     """The text from `start` is space, then one of the words."""
     first = space_after(text, start)
@@ -183,7 +198,7 @@ def mentions(text: str) -> Iterator[tuple[str, int]]:
             continue
         if part in ("hand", "foot") and follows(HAND_FOOT_BEFORE, text, start):
             continue
-        if part == "neck" and (follows(BONE_BEFORE, text, start) or precedes(BONE_AFTER, text, end)):
+        if part == "neck" and (BONE_BEFORE.search(words_before(text, start, 3)) or precedes(BONE_AFTER, text, end)):
             continue
         yield part, start
 

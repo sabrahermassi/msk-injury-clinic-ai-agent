@@ -15,12 +15,13 @@ from app.ask_notes.answer import (
     Quote,
     ask,
     build_messages,
+    carried_words,
     find_bad_quotes,
     only_about,
     place_quotes,
     proof,
 )
-from app.ask_notes.retrieve import RetrievedChunk
+from app.ask_notes.retrieve import PAGE_BEFORE_SQL, RetrievedChunk, with_page_before
 from app.ask_notes.stream_answer import AnswerStream
 from app.core.search_filters import SearchFilters
 from app.core.data_label import DATA_LABEL, DOCUMENT_LABEL
@@ -631,3 +632,36 @@ def test_the_second_try_also_drops_passages_to_fit(model: Prompts, monkeypatch: 
     first, second = model
     assert CHUNKS[1].text in first[1]["content"] and CHUNKS[1].text not in second[1]["content"]
     assert len(second) == 4 and second[2]["content"] == "not json"
+
+
+def page_two(before: str, text: str, section: str | None = None) -> RetrievedChunk:
+    return RetrievedChunk(chunk_id=1, document_id=1, position=1, text=text, score=1.0, body_part=None, severity=None,
+                          note_date=None, page=2, section_title=section, title="made-up.pdf", before=before,
+                          before_section=section)
+
+
+def test_a_sentence_from_the_page_before_is_read_and_proves_but_is_not_quoted() -> None:
+    chunk = page_two("The sling was worn. Pain was 4 out of", "10 at rest. The wound was dry.")
+    assert '"Pain was 4 out of"' in build_messages("How bad was the pain?", [chunk])[1]["content"]
+    whole = Quote(chunkId=1, text="Pain was 4 out of 10 at rest.")
+    placed = place_quotes([whole], [chunk], fix_wrong_number=True)
+    assert [quote.text for quote in placed] == ["10 at rest."] and not find_bad_quotes(placed, [chunk])
+    assert "Pain was 4 out of 10" in proof(placed, [chunk])
+
+
+@pytest.mark.parametrize(("before", "text"), [("The wound was dry.", "10 days later it healed."), ("Home plan", "The wound was dry.")])
+def test_a_finished_sentence_or_a_new_one_carries_nothing(before: str, text: str) -> None:
+    assert carried_words(page_two(before, text)) == ""
+
+
+def test_a_diary_entry_keeps_its_date_on_the_next_page() -> None:
+    chunk = page_two("2 March 2024\nWalked.\n5 March 2024\nRan a little.", "Knee swelled after.\n9 March 2024\nRested.", "Diary")
+    said = build_messages("When did the knee swell?", [chunk])[1]["content"]
+    assert '<entry date="5 March 2024">\nKnee swelled after.\n</entry>' in said
+    assert "5 March 2024" in proof([Quote(chunkId=1, text="Knee swelled after.")], [chunk])
+
+
+
+def test_the_text_of_the_page_before_is_read_only_from_the_owners_document() -> None:
+    assert "d.user_id = %(user_id)s" in PAGE_BEFORE_SQL
+    assert with_page_before([chunk(1, "A note.")], "u_made_up") == [chunk(1, "A note.")]  # no PDF passage: no query

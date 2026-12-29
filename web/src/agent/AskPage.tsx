@@ -1,7 +1,7 @@
 import { useEffect, useState, type ComponentProps } from "react";
 import { messageFor } from "../server-message";
 import AgentPage from "./AgentPage";
-import { fetchPatients, type Patient } from "./api";
+import { fetchPatients, patientLabel, type Patient } from "../clinic/api";
 
 // The Ask page, and for a clinician the list of whose documents it asks about.
 export default function AskPage({ clinician, ...page }: { clinician: boolean } & Omit<ComponentProps<typeof AgentPage>, "patient" | "picker">) {
@@ -51,7 +51,7 @@ export default function AskPage({ clinician, ...page }: { clinician: boolean } &
             <option value="">My journal</option>
             {patients.map((patient) => (
               <option key={patient.id} value={patient.id}>
-                {patient.name}
+                {patientLabel(patient)}
               </option>
             ))}
           </select>

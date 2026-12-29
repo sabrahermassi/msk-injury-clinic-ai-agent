@@ -40,8 +40,8 @@ class Known(BaseModel):
 def patient_ids() -> dict[str, str]:
     """Folder name to patient id, as load_fake made them."""
     ids: dict[str, str] = {}
-    for name, folder in load_fake.fake_patients():
-        ids[folder] = load_fake.patient_of(folder, name)
+    for name, folder, born in load_fake.fake_patients():
+        ids[folder] = load_fake.patient_of(folder, name, born)
     return ids
 
 

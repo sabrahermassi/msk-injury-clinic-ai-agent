@@ -15,6 +15,7 @@ from app.ask_notes.answer import NOT_FOUND, AskResult, Citation
 from app.ask_notes.ingest_document import list_documents
 from app.ask_notes.retrieve import DocumentFilters, retrieve
 from app.clinic import agent, ask, manage, tools
+from app.clinic import ask_eval, load_fake
 from app.core import embed
 from app.rag_evals.bm25 import BM25Retriever
 from tests.ask_notes.test_ingest_document import MODEL, Models, models, pdf  # noqa: F401
@@ -199,3 +200,10 @@ def test_a_checked_answer_reports_its_check_and_a_refusal_does_not(answers: list
 def test_a_greeting_gets_what_the_agent_does_without_a_search(answers: list[str]) -> None:
     assert agent.run_on_patient("Hello!", "pat_x", chat=Chat()).answer == agent.HELLO
     assert answers == []
+
+
+def test_the_patient_ids_of_the_questions_come_from_the_loader(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(load_fake, "patient_of", lambda folder, name, born: f"pat_{folder}")
+    ids = ask_eval.patient_ids()
+    assert ids["sara"] == "pat_sara" and len(ids) == 21
+

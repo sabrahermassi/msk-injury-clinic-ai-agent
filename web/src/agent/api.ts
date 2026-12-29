@@ -109,15 +109,6 @@ export type ConfirmResult = {
   details?: string | null; // a query you ran: the SQL and the rows, folded under the message
 };
 
-export type Patient = { id: string; name: string };
-
-// A clinician's assigned patients.
-export async function fetchPatients(): Promise<Patient[]> {
-  const response = await callApi("/api/clinic/patients");
-  if (!response.ok) throw await failure(response, "Could not load your patients");
-  return (await response.json()).patients;
-}
-
 // A fact the user asked the agent to remember.
 export type Fact = { id: number; text: string };
 
