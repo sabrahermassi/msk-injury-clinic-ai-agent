@@ -154,7 +154,8 @@ def count(*wanted: Counted, refuse: bool = True) -> list[int]:
         if refuse:
             refusals = [found for item in wanted if (found := wait_for(conn, item, now)) is not None]
             if refusals:
-                raise max(refusals, key=lambda found: found.retry_after)
+                worst = max(refusals, key=lambda found: found.retry_after)
+                raise RateLimited(worst.message, worst.retry_after)
         ids = []
         for item in wanted:
             row = conn.execute(
