@@ -40,6 +40,8 @@ class RetrievedChunk(BaseModel):
     section_title: str | None = None
     title: str | None = None  # the document's title (the name it was uploaded with)
     doctor: str | None = None  # the doctor saved with the document
+    before: str | None = None  # the text of the chunk before, when that one ends the page before (with_page_before)
+    before_section: str | None = None
 
     @model_validator(mode="after")
     def one_owner(self) -> "RetrievedChunk":
@@ -209,3 +211,26 @@ def with_whole_short_documents(chunks: list[RetrievedChunk], embed_model: str, u
         # details edited since the search: the new ones may not pass its filters
         if row[0] not in given and (row[4], row[5], row[9]) == (hit.body_part, hit.note_date, hit.doctor)
     ]
+
+
+PAGE_BEFORE_SQL = """
+SELECT c.id, p.text, p.section_title
+FROM chunks c
+JOIN documents d ON d.id = c.document_id
+JOIN chunks p ON p.document_id = c.document_id AND p.embed_model = c.embed_model
+    AND p.position = c.position - 1 AND p.page = c.page - 1
+WHERE d.user_id = %(user_id)s AND c.id = ANY(%(ids)s)
+"""
+
+
+@logged
+def with_page_before(chunks: list[RetrievedChunk], user_id: str) -> list[RetrievedChunk]:
+    """The same chunks. A PDF chunk that is first on its page also gets the text of the chunk before it, to be read with it:
+    a chunk never crosses a page, so a sentence or a diary entry can start on the page before."""
+    ids = [chunk.chunk_id for chunk in chunks if chunk.document_id is not None and (chunk.page or 1) > 1]
+    if not ids:
+        return chunks
+    with connect(read_limits=True) as conn:
+        rows = conn.execute(PAGE_BEFORE_SQL, {"user_id": user_id, "ids": ids}).fetchall()
+    found = {row[0]: {"before": row[1], "before_section": row[2]} for row in rows}
+    return [chunk.model_copy(update=found[chunk.chunk_id]) if chunk.chunk_id in found else chunk for chunk in chunks]
