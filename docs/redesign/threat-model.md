@@ -200,7 +200,7 @@ What stays open after the defenses. Ordered by how likely and how bad.
 **Partly built.** It adds to the threats above for the [clinic design](../clinic/README.md). Made-up data only.
 
 Built so far: the access check, the owner commands, patient removal and the clinic routes (`app/clinic/`,
-`tests/clinic/`), and questions about a patient, on the Ask page.
+`tests/clinic/`), the Patient files page, and questions about a patient, on the Ask page.
 
 | Threat | Defense | Issue | Test to add |
 | --- | --- | --- | --- |

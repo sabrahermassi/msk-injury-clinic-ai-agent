@@ -73,8 +73,11 @@ def test_a_refusal_stands_over_the_models_guess(answers: list[str]) -> None:
     assert agent.run_on_patient("nothing here?", "pat_x", chat=chat).answer == tools.NOT_IN_DOCUMENTS
 
 
-@pytest.mark.parametrize("question", ["How many injections were there?", "When was the last visit?"])
-def test_a_count_or_a_last_says_it_covers_only_the_passages_found(answers: list[str], question: str) -> None:
+@pytest.mark.parametrize("question", [
+    "How many injections were there?", "When was the last visit?",
+    "What has been diagnosed?", "What treatments has the patient had?", "What follow-up was advised?",  # the ready-made ones
+])
+def test_a_question_about_everything_says_it_covers_only_the_passages_found(answers: list[str], question: str) -> None:
     result = agent.run_on_patient(question, "pat_x", chat=Chat(says(tool="askDocuments", question=question)))
     assert result.answer == f"Checked answer.\n\n{agent.PARTIAL}"
 

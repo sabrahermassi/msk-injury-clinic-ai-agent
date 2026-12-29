@@ -29,7 +29,7 @@ HELLO = "I answer questions about this patient's documents. Ask about a diagnosi
 GREETING = re.compile(r"^\W*(?:hi|hello|hey|thanks|thank you|help|who are you|what can you do)\W*$", re.IGNORECASE)
 NUMBER = re.compile(r"\d{4}-\d{2}-\d{2}|\d+(?:\.\d+)?")
 # Search gives the model 5 passages, so these may miss a document
-MAY_MISS = re.compile(r"\b(?:how many|how often|count|last|latest|most recent|first|history|so far)\b", re.IGNORECASE)
+MAY_MISS = re.compile(r"\b(?:how many|how often|count|last|latest|most recent|first|history|so far|has been diagnosed|what (?:treatments|medications|scans|visits|follow-up))\b", re.IGNORECASE)
 LISTING = re.compile(r"\b(?:list|which|what|show)\b[^?.]{0,40}\b(?:pdfs|documents|files|reports|letters)\b", re.IGNORECASE)
 
 

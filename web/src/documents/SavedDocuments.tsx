@@ -9,11 +9,13 @@ import "./UploadPage.css";
 export default function SavedDocuments({
   uploaded,
   onChanged,
+  onList,
   base = MY_DOCUMENTS,
   title = "Your documents",
 }: {
   uploaded: number;
   onChanged?: () => void;
+  onList?: (documents: SavedDocument[]) => void; // the list as shown, for a page that counts it
   base?: string;
   title?: string;
 }) {
@@ -42,6 +44,10 @@ export default function SavedDocuments({
       current = false;
     };
   }, [base, uploaded, attempt]);
+
+  useEffect(() => {
+    if (documents) onList?.(documents);
+  }, [documents, onList]);
 
   return (
     <>

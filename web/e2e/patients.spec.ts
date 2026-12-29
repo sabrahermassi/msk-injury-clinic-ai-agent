@@ -116,3 +116,30 @@ test("switching patient leaves each upload with its own patient", async ({ page 
   await expect.poll(() => posted.length).toBe(2);
   expect(posted.every((url) => url.includes("/p-a/"))).toBe(true);
 });
+
+test("the patient's record counts their PDFs and names body regions", async ({ page }) => {
+  await open(page, "clinician");
+  const doc = (id: number, title: string, doc_date: string, body_part: string, page_count: number) => ({
+    id, title, page_count, doc_date, doctor: null, clinic: null, diagnosis: null, medications: null, follow_ups: null,
+    body_part, doc_type: "letter",
+  });
+  await page.route("**/api/clinic/patients/p-a/documents", (route) =>
+    route.fulfill({ json: { documents: [doc(1, "old.pdf", "2025-01-05", "Knee", 2), doc(2, "new.pdf", "2026-04-02", "left knee", 3)] } }),
+  );
+  await pick(page, "p-a");
+  const record = page.locator(".rail:visible");
+  await expect(record.locator(".record")).toContainText("PDFs2body regions1pages5");
+  await expect(record).toContainText("Knee · 2 PDFs");
+  await expect(record).toContainText("new.pdf");
+  await expect(page.getByRole("term").filter({ hasText: "Body region" }).first()).toBeVisible();
+  await expect(page.getByRole("term").filter({ hasText: "Body part" })).toHaveCount(0);
+  const card = page.locator(".doc-card:visible").first();
+  await card.getByRole("button", { name: "Edit details" }).click();
+  await expect(card.getByRole("textbox", { name: "Body region" })).toBeVisible();
+  await page.route("**/api/clinic/patients/p-a/documents/1", (route) => route.fulfill({ json: {} }));
+  await card.getByRole("button", { name: "Delete this PDF" }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(record.locator(".record")).toContainText("PDFs1body regions1pages3");
+  await pick(page, "p-b");
+  await expect(record.locator(".record")).toContainText("PDFs0");
+});

@@ -365,6 +365,13 @@ const STARTERS = [
   { title: "Remember a fact", text: "Something it should keep in mind", start: "Remember that ", icon: "M6 4h12v17l-6-4-6 4Z" },
 ];
 
+// Staff asking about a patient start from a ready-made question.
+const PATIENT_STARTERS = [
+  { title: "Diagnosis", start: "What has been diagnosed?", icon: "M6 4h12v16H6zM9 9h6M12 6v6M9 16h6" },
+  { title: "Treatment", start: "What treatments has the patient had?", icon: "M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z" },
+  { title: "Follow-up", start: "What follow-up was advised?", icon: "M5 5h14v15H5zM5 9h14M9 3v4M15 3v4M9 14l2 2 4-4" },
+].map((starter) => ({ ...starter, text: starter.start }));
+
 // Before the first question: a centred ask box. After it: each question with its steps and answer, its sources beside them.
 export default function AgentPage({ visible, askFor, onSearch, patient }: {
   visible: boolean;
@@ -903,10 +910,10 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
               <SendButton label="Ask" disabled={!question.trim() || unfinished} onStop={running ? stop : undefined} />
             </form>
 
-            {empty && !patient && (
+            {empty && (
               <>
                 <ul className="starters">
-                  {STARTERS.map((starter) => (
+                  {(patient ? PATIENT_STARTERS : STARTERS).map((starter) => (
                     <li key={starter.title}>
                       <button
                         type="button"
@@ -927,7 +934,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
                     </li>
                   ))}
                 </ul>
-                <p className="quiet">It searches your notes, reads your PDFs, and saves only after your OK.</p>
+                {!patient && <p className="quiet">It searches your notes, reads your PDFs, and saves only after your OK.</p>}
               </>
             )}
 

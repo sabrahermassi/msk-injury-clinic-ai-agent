@@ -34,6 +34,9 @@ test("a clinician asks about a patient, and changing back starts empty", async (
   await openAsk(page);
   await page.getByLabel("Patient", { exact: true }).selectOption(SARA);
   await expect(page.getByRole("heading", { name: "Ask about Sara Example" })).toBeVisible();
+  await page.getByRole("button", { name: /^Diagnosis/ }).click();
+  await expect(page.getByPlaceholder("Ask a question")).toHaveValue("What has been diagnosed?"); // written, not sent
+  await expect(page.locator(".answer")).toHaveCount(0);
   await page.getByPlaceholder("Ask a question").fill("What did the MRI conclude?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
 

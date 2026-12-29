@@ -162,12 +162,12 @@ The clinic chat is its own path through the agent, not the journal's with a pati
 | Prompts and refusals say "your notes" and "your journal" | Staff ask about someone else | N10 |
 | "Which one?" asks which injury you mean | Wrong wording for staff | N10 |
 | The emergency warning speaks to the person asking | Staff ask about a patient, so there is none | N10 |
-| The advice check reads "you" and "I" | Advice can be about "she", "he" or "the patient" | N10 |
+| The advice check reads "you" and "I" | Advice can be about "she", "he", "the patient" or use the patient's name | N10 |
 | A model sorts questions as off-topic | Staff ask about someone else, so nothing is sorted out | N10 |
 
-**Known limit: "last", "first" and "how many".** Search gives the model 5 pieces of text, not every PDF. A patient
-with 8 injections across 8 PDFs may get 5 counted, or an older one named as the last. Until then, such an answer says it
-covers only the passages found. The agent reads the [treatment timeline](#treatment-timeline) for these questions once
+**Known limit: "last", "how many" and "what treatments".** Search gives the model 5 pieces of text, not every PDF. A patient
+with 8 injections across 8 PDFs may get 5 counted, or an older one named as the last. Until then, such an answer, and the
+answer to each ready-made question, says it covers only the passages found. The agent reads the [treatment timeline](#treatment-timeline) for these questions once
 [#345](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/345) is built.
 
 ## Treatment timeline

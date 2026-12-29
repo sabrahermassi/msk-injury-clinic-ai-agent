@@ -1,8 +1,12 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import ListCard from "../ListCard";
+import PageLayout from "../PageLayout";
 import PdfUpload from "../documents/PdfUpload";
 import SavedDocuments from "../documents/SavedDocuments";
+import type { SavedDocument } from "../documents/api";
 import { useUploads } from "../documents/useUploads";
 import { patientDocuments, type Patient } from "./api";
+import PatientRecord from "./PatientRecord";
 
 // Patient files: upload the picked patient's PDFs and see the saved ones. The pick is in the menu.
 export default function PatientsPage({ visit, patients, patient }: {
@@ -18,33 +22,46 @@ export default function PatientsPage({ visit, patients, patient }: {
     if (chosen) setPicks((all) => ({ ...all, [chosen]: (all[chosen] ?? 0) + 1 }));
   }
 
-  return (
-    <main>
-      <header className="page-head">
-        <h1>Patient files</h1>
-        <p>Upload and check one patient's PDFs. A scan without selectable text can't be read.</p>
-      </header>
+  const [lists, setLists] = useState<Record<string, SavedDocument[]>>({}); // each patient's PDFs, for the right column
+  const keep = useCallback((id: string, documents: SavedDocument[]) => setLists((all) => ({ ...all, [id]: documents })), []);
+  const shown = patient && lists[patient.id];
 
+  return (
+    <PageLayout
+      title="Patient files"
+      intro="Upload and check one patient's PDFs. A scan without selectable text can't be read."
+      rail={
+        <>
+          <ListCard title="Good to upload" items={["Scan and MRI reports", "Referral and physio letters", "Lab results", "Discharge and surgery notes"]} />
+          {shown && <PatientRecord documents={shown} />}
+        </>
+      }
+    >
       {/* One per patient, only hidden on a switch, so an upload stays with the patient it was chosen for.
           A patient no longer on the list is removed, with what was loaded. */}
       {patients
         ?.filter((patient) => patient.id in picks)
         .map((patient) => (
           <div key={patient.id} hidden={patient.id !== chosen}>
-            <PatientFiles patient={patient} reload={visit + picks[patient.id]} />
+            <PatientFiles patient={patient} reload={visit + picks[patient.id]} onList={keep} />
           </div>
         ))}
-    </main>
+    </PageLayout>
   );
 }
 
-function PatientFiles({ patient, reload }: { patient: Patient; reload: number }) {
+function PatientFiles({ patient, reload, onList }: {
+  patient: Patient;
+  reload: number;
+  onList: (id: string, documents: SavedDocument[]) => void;
+}) {
+  const listed = useCallback((documents: SavedDocument[]) => onList(patient.id, documents), [onList, patient.id]);
   const base = patientDocuments(patient.id);
   const uploads = useUploads(true, base);
   return (
     <>
       <PdfUpload {...uploads} hint={`For ${patient.name} · up to 50 MB and 500 pages each`} />
-      <SavedDocuments base={base} title={`${patient.name}'s documents`} uploaded={uploads.finished + reload} />
+      <SavedDocuments base={base} title={`${patient.name}'s documents`} uploaded={uploads.finished + reload} onList={listed} />
     </>
   );
 }

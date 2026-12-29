@@ -53,7 +53,7 @@ Run the checks for what you changed, never the whole suite; this also holds insi
 
 A change to search, the agent, a prompt, the emergency check or the embeddings also needs its eval, and the numbers go in the docs: the golden set (`python -m app.agent.golden_run`), the retrieval evals (`python -m app.rag_evals.compare`), the injection eval (`python -m app.agent.injection_eval`), the PDF golden run (`python -m app.ask_notes.evaluation.pdf_golden_run`), the doctor summary highlights eval (`python -m app.journal.highlights_eval`) or the patient questions (`python -m app.clinic.ask_eval`).
 
-The eval questions, expected answers and targets are fixed: `tests/test_fixed_evals.py` locks them. Never change one, or its hash in `tests/fixed_evals.sha256`, without the owner's OK. A ticket that asks for new cases is the OK to add them, not to change old ones.
+The eval questions, expected answers, targets and hidden advice sentences are fixed: `tests/test_fixed_evals.py` locks them. Never change one, or its hash in `tests/fixed_evals.sha256`, without the owner's OK. A ticket that asks for new cases is the OK to add them, not to change old ones.
 
 ## Web UI
 
