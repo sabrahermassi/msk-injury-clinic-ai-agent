@@ -80,12 +80,15 @@ def test_a_clinician_works_on_a_patients_pdf_and_each_step_names_both(
               ("doc_date", "doctor", "clinic", "diagnosis", "medications", "follow_ups", "body_part", "doc_type")}
     assert call(session, "PUT", f"{base}/{document}/fields", json=fields | {"doctor": "Dr. Made Up"}).status_code == 200
     assert call(session, "GET", f"{base}/{document}/file").content == pdf()
+    again = call(session, "POST", base, files={"file": ("made-up.pdf", pdf(), "application/pdf")})
+    assert again.status_code == 200
     assert call(session, "GET", f"/clinic/patients/{two}/documents/{document}/file").status_code == 404  # another patient's id
     assert call(session, "DELETE", f"/clinic/patients/{two}/documents/{document}").status_code == 404
     assert call(session, "DELETE", f"{base}/{document}").status_code == 204
 
     assert [row for row in audit_rows(one) if row[1].startswith(("pdf_", "fields"))] == [
-        (user, "pdf_uploaded"), (None, "pdf_saved"), (user, "fields_corrected"), (user, "pdf_opened"), (user, "pdf_deleted")]
+        (user, "pdf_uploaded"), (None, "pdf_saved"), (user, "fields_corrected"), (user, "pdf_opened"), (user, "pdf_uploaded"),
+        (user, "pdf_deleted")]
 
 
 @pytest.mark.parametrize(("path", "found"), [

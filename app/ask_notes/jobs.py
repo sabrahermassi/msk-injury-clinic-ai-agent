@@ -61,7 +61,8 @@ def submit(data: bytes, original_name: str | None, embed_model: str, user_id: st
     if again is not None:
         if actor_id is not None:
             with connect(with_vectors=False) as conn:
-                audit.record(conn, "pdf_uploaded", actor_id, again.document.id, patient_id=user_id)
+                # no job for a saved file: this row holds the document's id, the others the job's
+                audit.record(conn, "pdf_uploaded", actor_id, again.document.id, "already_saved", user_id)
         return again
     try:
         for _ in range(2):  # a second try: the job shared with another upload of this file can vanish or fail
