@@ -18,7 +18,7 @@ Action = Literal[
     "login", "login_failed", "logout", "password_reset", "invite_used", "note_saved", "pdf_saved", "fields_corrected",
     "note_deleted", "pdf_deleted", "fact_deleted", "fact_saved", "proposal_confirmed", "proposal_cancelled",
     "pdf_opened", "account_deleted", "owner_invite", "owner_reset", "owner_end_sessions", "owner_move_data",
-    "owner_restart_job", "owner_add_patient", "owner_set_role", "owner_assign", "owner_unassign", "owner_remove_patient",
+    "owner_restart_job", "owner_add_patient", "owner_set_role", "owner_assign", "owner_unassign", "owner_remove_patient", "pdf_uploaded",
 ]
 
 PATIENT_PREFIX = "pat_"  # a patient's id: it stands where a user's id does on their documents, never on an account
@@ -47,6 +47,13 @@ def lock_user(conn: psycopg.Connection, user_id: str) -> None:
         conn.execute("SELECT 1 FROM patients WHERE id = %s FOR KEY SHARE", (user_id,))
     else:
         conn.execute("SELECT 1 FROM users WHERE id = %s FOR KEY SHARE", (user_id,))
+
+
+def parties(owner_id: str, actor_id: str | None = None) -> tuple[str | None, str | None]:
+    """The row's user_id and patient_id. For a patient's document the user is the staff member who acted, or nobody."""
+    if owner_id.startswith(PATIENT_PREFIX):
+        return actor_id, owner_id
+    return owner_id, None
 
 
 def record(conn: psycopg.Connection, action: Action, user_id: str | None, thing_id: object = None, result: str = "ok",

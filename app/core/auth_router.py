@@ -68,6 +68,7 @@ class SessionStarted(BaseModel):
 
 class Me(BaseModel):
     email: str | None
+    role: str | None  # a clinic role, so the page can show the clinic tabs
 
 
 def refusal(status: int, code: str, message: str) -> HTTPException:
@@ -135,7 +136,7 @@ def log_out_everywhere_endpoint(user: CurrentUser) -> None:
 
 @router.get("/me")
 def me_endpoint(user: CurrentUser) -> Me:
-    return Me(email=user.email)
+    return Me(email=user.email, role=user.role)
 
 
 @router.post("/invite")

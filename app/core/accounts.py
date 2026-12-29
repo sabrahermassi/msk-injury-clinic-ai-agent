@@ -58,6 +58,7 @@ class NotMoved(Exception):
 class User:
     id: str
     email: str | None
+    role: str | None = None  # a clinic role
 
 
 def digest(secret: str) -> str:
@@ -131,10 +132,10 @@ def signed_in(session_id: str) -> User | None:
         row = conn.execute(
             "UPDATE sessions s SET last_used_at = now() FROM users u"
             " WHERE u.id = s.user_id AND s.id_hash = %s AND s.expires_at > now()"
-            " AND s.last_used_at > now() - make_interval(days => %s) RETURNING u.id, u.email",
+            " AND s.last_used_at > now() - make_interval(days => %s) RETURNING u.id, u.email, u.role",
             (digest(session_id), IDLE_DAYS),
         ).fetchone()
-    return User(row[0], row[1]) if row else None
+    return User(row[0], row[1], row[2]) if row else None
 
 
 def log_out(session_id: str) -> None:

@@ -289,9 +289,8 @@ def ingest_document(data: bytes, original_name: str | None, embed_model: str, us
             assert found is not None
             document_id = int(found[0])
             if created:
-                patient = user_id if user_id.startswith(audit.PATIENT_PREFIX) else None
-                # A patient's row names no staff member: the worker does not know who uploaded.
-                audit.record(conn, "pdf_saved", None if patient else user_id, document_id, patient_id=patient)
+                by, patient = audit.parties(user_id)  # a patient's row names no staff member: the worker does not know who
+                audit.record(conn, "pdf_saved", by, document_id, patient_id=patient)
             with conn.cursor() as cur:
                 cur.executemany(
                     "INSERT INTO chunks (document_id, position, text, embedding, embed_model, page, section_title)"
@@ -343,7 +342,8 @@ def get_document(document_id: int, user_id: str) -> Document | None:
     return to_document(row) if row else None
 
 
-def fix_document_fields(document_id: int, fields: DocumentFieldValues, user_id: str) -> Document | None:
+def fix_document_fields(document_id: int, fields: DocumentFieldValues, user_id: str,
+                        actor_id: str | None = None) -> Document | None:
     """Replace the 8 fields of one document. Only these change: the hash, the file, the chunks and the vectors stay."""
     with connect() as conn:
         audit.lock_user(conn, user_id)
@@ -354,7 +354,8 @@ def fix_document_fields(document_id: int, fields: DocumentFieldValues, user_id: 
              fields.body_part, fields.doc_type, document_id, user_id),
         ).fetchone()
         if row:
-            audit.record(conn, "fields_corrected", user_id, document_id, "pdf")
+            by, patient = audit.parties(user_id, actor_id)
+            audit.record(conn, "fields_corrected", by, document_id, "pdf", patient)
     return to_document(row) if row else None
 
 
@@ -398,7 +399,7 @@ class FileNotDeleted(Exception):
 
 
 @logged
-def delete_document(document_id: int, user_id: str) -> bool:
+def delete_document(document_id: int, user_id: str, actor_id: str | None = None) -> bool:
     """Delete one of this user's documents, its chunks (ON DELETE CASCADE), its jobs and its file. False if it isn't theirs.
 
     The files go before the commit: if one can't be removed, the rows come back (FileNotDeleted), so no PDF stays on disk
@@ -409,7 +410,8 @@ def delete_document(document_id: int, user_id: str) -> bool:
         if row is None:
             return False
         forget_card_questions(conn, user_id)
-        audit.record(conn, "pdf_deleted", user_id, document_id)
+        by, patient = audit.parties(user_id, actor_id)
+        audit.record(conn, "pdf_deleted", by, document_id, patient_id=patient)
         sha = str(row[0])
         conn.execute("DELETE FROM jobs WHERE user_id = %s AND file_hash = %s", (user_id, sha))
         lock_file(conn, sha)  # else two users deleting it together would each see the other's row, and both keep the file
@@ -424,7 +426,7 @@ def delete_document(document_id: int, user_id: str) -> bool:
     return True
 
 
-def document_file(document_id: int, user_id: str) -> Path | None | Literal["missing"]:
+def document_file(document_id: int, user_id: str, actor_id: str | None = None) -> Path | None | Literal["missing"]:
     """The saved PDF of this user's document: its path, "missing" when the row exists but the file does not, None when no such
     document. The path is built from the row's hash, never from anything the client sent."""
     with connect(read_limits=True) as conn:
@@ -435,5 +437,6 @@ def document_file(document_id: int, user_id: str) -> Path | None | Literal["miss
     if not path.is_file():
         return "missing"
     with connect(with_vectors=False) as conn:  # a PDF whose opening can't be recorded is not opened
-        audit.record(conn, "pdf_opened", user_id, document_id)
+        by, patient = audit.parties(user_id, actor_id)
+        audit.record(conn, "pdf_opened", by, document_id, patient_id=patient)
     return path

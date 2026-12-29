@@ -3,7 +3,7 @@
 An AI agent over personal injury notes, built one project at a time: semantic search (P1),
 RAG over long notes (P2), retrieval evals (P3), an agent with tools (P4), re-architecture and the new UI
 (P4.1), production RAG with medical PDFs (P4.2), real-world testing on the live app (P4.3).
-The [clinic demo](docs/clinic/README.md) replaces what is left of P4.2 and P4.3; it is planned, not built.
+The [clinic demo](docs/clinic/README.md) replaces what is left of P4.2 and P4.3; it is partly built.
 
 ## Priorities
 

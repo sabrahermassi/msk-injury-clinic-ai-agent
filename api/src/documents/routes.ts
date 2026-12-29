@@ -1,4 +1,4 @@
-import { Router, type Response as ExpressResponse } from "express";
+import { Router, type Request, type Response as ExpressResponse } from "express";
 import { Readable } from "node:stream";
 import { MAX_UPLOAD_BYTES } from "../config.js";
 import { deleteRoute } from "../delete-route.js";
@@ -28,11 +28,9 @@ function badUpload(res: ExpressResponse): void {
 
 const startsLikePdf = (bytes: Uint8Array) => PDF_START.every((byte, index) => bytes[index] === byte);
 
-// /api/documents (upload, list), /api/documents/jobs, /api/documents/:id (delete), and its /fields and /file.
-export function documentsRoutes(python: DocumentsClient): Router {
-  const router = Router();
-
-  router.post("/api/documents", async (req, res) => {
+// base (upload, list), base/jobs, base/:id (delete), and its /fields and /file. `python` gives the client for a request's owner.
+export function addDocumentRoutes(router: Router, base: string, python: (req: Request) => DocumentsClient): void {
+  router.post(base, async (req, res) => {
     const type = req.headers["content-type"] ?? "";
     if (!/^multipart\/form-data;\s*boundary=/i.test(type)) {
       badUpload(res);
@@ -92,7 +90,7 @@ export function documentsRoutes(python: DocumentsClient): Router {
     }
 
     try {
-      const taken = await python.upload(file.name, bytes);
+      const taken = await python(req).upload(file.name, bytes);
       res.status("job_id" in taken ? 202 : 200).json(taken);
     } catch (error) {
       if (error instanceof UploadRefused) {
@@ -105,23 +103,23 @@ export function documentsRoutes(python: DocumentsClient): Router {
     }
   });
 
-  router.get("/api/documents/jobs", async (_req, res) => {
+  router.get(`${base}/jobs`, async (req, res) => {
     try {
-      res.json({ jobs: await python.jobs() });
+      res.json({ jobs: await python(req).jobs() });
     } catch (error) {
       sendFailure(res, error, NOT_AVAILABLE);
     }
   });
 
-  router.get("/api/documents", async (_req, res) => {
+  router.get(base, async (req, res) => {
     try {
-      res.json({ documents: await python.list() });
+      res.json({ documents: await python(req).list() });
     } catch (error) {
       sendFailure(res, error, NOT_AVAILABLE);
     }
   });
 
-  router.put("/api/documents/:id/fields", async (req, res) => {
+  router.put(`${base}/:id/fields`, async (req, res) => {
     const id = Number(req.params.id);
     const parsed = DocumentFieldsRequest.safeParse(req.body);
     if (!Number.isInteger(id) || id < 1 || !parsed.success) {
@@ -129,7 +127,7 @@ export function documentsRoutes(python: DocumentsClient): Router {
       return;
     }
     try {
-      const document = await python.fixFields(id, parsed.data);
+      const document = await python(req).fixFields(id, parsed.data);
       if (document === null) {
         res.status(404).json({ error: "Document not found." });
         return;
@@ -144,16 +142,16 @@ export function documentsRoutes(python: DocumentsClient): Router {
     }
   });
 
-  router.delete("/api/documents/:id", deleteRoute("document", (id) => python.remove(id)));
+  router.delete(`${base}/:id`, (req, res) => deleteRoute("document", (id) => python(req).remove(id))(req, res));
 
-  router.get("/api/documents/:id/file", async (req, res) => {
+  router.get(`${base}/:id/file`, async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id < 1) {
       res.status(400).json({ error: "Invalid document id." });
       return;
     }
     try {
-      const file = await python.file(id);
+      const file = await python(req).file(id);
       if ("missing" in file) {
         res.status(404).json({
           error: file.missing === "file" ? "The file is missing. Upload it again." : "Document not found.",
@@ -173,5 +171,10 @@ export function documentsRoutes(python: DocumentsClient): Router {
     }
   });
 
+}
+
+export function documentsRoutes(python: DocumentsClient): Router {
+  const router = Router();
+  addDocumentRoutes(router, "/api/documents", () => python);
   return router;
 }

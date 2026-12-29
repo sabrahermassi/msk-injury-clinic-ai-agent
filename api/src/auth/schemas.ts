@@ -19,7 +19,7 @@ export type DeleteAccountRequest = z.infer<typeof DeleteAccountRequest>;
 // Python's answer to a log in and an accepted invite. The id goes into the cookie, never into a body or a log.
 export const SessionStarted = z.object({ session_id: z.string().regex(/^[\w-]{1,200}$/) });
 
-export const Me = z.object({ email: z.string().nullable() });
+export const Me = z.object({ email: z.string().nullable(), role: z.enum(["clinician", "staff", "admin"]).nullable() });
 export type Me = z.infer<typeof Me>;
 
 // Python's refusals the page shows, each with its status.

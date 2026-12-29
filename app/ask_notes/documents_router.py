@@ -117,17 +117,64 @@ async def read_one_file(request: Request) -> tuple[str | None, bytes]:
         await form.close()
 
 
-@router.post("/documents", response_model=UploadResult)
-async def upload_document(request: Request, user: CurrentUser) -> UploadResult | JSONResponse:
+# Each of these works for one owner of documents: the logged-in user here, a patient in app/clinic/router.py,
+# where `actor_id` is the staff member acting.
+
+
+async def take_upload(request: Request, owner_id: str, actor_id: str | None = None) -> UploadResult | JSONResponse:
     """200 with the document when this file is already saved; else 202 with the id of the job that will read it."""
     name, data = await read_one_file(request)
     embed_model = require_env("EMBED_MODEL")
+    take = partial(submit, data, name, embed_model, owner_id, limited=True, actor_id=actor_id)
     try:
         # it can wait for a child process and for the database: not on the event loop
-        taken = await anyio.to_thread.run_sync(partial(submit, data, name, embed_model, user.id, limited=True), limiter=PDF_READS)
+        taken = await anyio.to_thread.run_sync(take, limiter=PDF_READS)
     except PdfRefused as error:
         raise refusal(error.code) from error
     return JSONResponse(status_code=202, content={"job_id": taken}) if isinstance(taken, int) else taken
+
+
+def correct_fields(document_id: int, request: DocumentFieldsRequest, owner_id: str, actor_id: str | None = None) -> Document:
+    """Correct a document's 8 fields. Only these change. 404 if it isn't the owner's. A value longer than its limit is refused
+    unless it is the value already saved (an unrelated edit must still work); the answer is 422 with the code `too_long`."""
+    values = DocumentFieldValues(**request.model_dump())
+    stored = get_document(document_id, owner_id)
+    if stored is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    for name, limit in FIELD_LIMITS.items():
+        new = getattr(values, name)
+        if new is not None and len(new) > limit and new != getattr(stored, name):
+            raise HTTPException(status_code=422, detail={"code": "too_long", "message": f"The {name.replace('_', ' ')} is longer than {limit} characters. Shorten it."})
+    document = fix_document_fields(document_id, values, owner_id, actor_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    return document
+
+
+def remove_document(document_id: int, owner_id: str, actor_id: str | None = None) -> None:
+    """Delete a document for good. 404 if it isn't the owner's; 503 if its file can't be removed, and then nothing is deleted."""
+    try:
+        deleted = delete_document(document_id, owner_id, actor_id)
+    except FileNotDeleted as error:
+        raise HTTPException(status_code=503, detail="This PDF was not deleted, because its file could not be removed. Try again.") from error
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Document not found.")
+
+
+def send_file(document_id: int, owner_id: str, actor_id: str | None = None) -> FileResponse:
+    """The saved PDF, served only as application/pdf. The path comes from the row's hash, never from the request."""
+    found = document_file(document_id, owner_id, actor_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    if found == "missing":
+        raise HTTPException(status_code=404, detail="The file is missing. Upload it again.")
+    return FileResponse(found, media_type="application/pdf", filename=f"document-{document_id}.pdf",
+                        content_disposition_type="inline", headers={"X-Content-Type-Options": "nosniff"})
+
+
+@router.post("/documents", response_model=UploadResult)
+async def upload_document(request: Request, user: CurrentUser) -> UploadResult | JSONResponse:
+    return await take_upload(request, user.id)
 
 
 @router.get("/documents")
@@ -142,41 +189,15 @@ def list_jobs_endpoint(user: CurrentUser) -> JobList:
 
 @router.put("/documents/{document_id}/fields")
 def fix_fields_endpoint(document_id: DocumentId, request: DocumentFieldsRequest, user: CurrentUser) -> Document:
-    """Correct a document's 8 fields. Only these change. 404 if it isn't yours. A value longer than its limit is refused
-    unless it is the value already saved (an unrelated edit must still work); the answer is 422 with the code `too_long`."""
-    values = DocumentFieldValues(**request.model_dump())
-    stored = get_document(document_id, user.id)
-    if stored is None:
-        raise HTTPException(status_code=404, detail="Document not found.")
-    for name, limit in FIELD_LIMITS.items():
-        new = getattr(values, name)
-        if new is not None and len(new) > limit and new != getattr(stored, name):
-            raise HTTPException(status_code=422, detail={"code": "too_long", "message": f"The {name.replace('_', ' ')} is longer than {limit} characters. Shorten it."})
-    document = fix_document_fields(document_id, values, user.id)
-    if document is None:
-        raise HTTPException(status_code=404, detail="Document not found.")
-    return document
+    return correct_fields(document_id, request, user.id)
 
 
 @router.delete("/documents/{document_id}", status_code=204)
 def delete_document_endpoint(document_id: DocumentId, request: Request, user: CurrentUser) -> None:
-    """Delete a document for good. 404 if it isn't yours; 503 if its file can't be removed, and then nothing is deleted."""
-    try:
-        deleted = delete_document(document_id, user.id)
-    except FileNotDeleted as error:
-        raise HTTPException(status_code=503, detail="This PDF was not deleted, because its file could not be removed. Try again.") from error
-    if not deleted:
-        raise HTTPException(status_code=404, detail="Document not found.")
+    remove_document(document_id, user.id)
     request.app.state.forget_chats(user.id)
 
 
 @router.get("/documents/{document_id}/file")
 def file_endpoint(document_id: DocumentId, user: CurrentUser) -> FileResponse:
-    """The saved PDF, served only as application/pdf. The path comes from the row's hash, never from the request."""
-    found = document_file(document_id, user.id)
-    if found is None:
-        raise HTTPException(status_code=404, detail="Document not found.")
-    if found == "missing":
-        raise HTTPException(status_code=404, detail="The file is missing. Upload it again.")
-    return FileResponse(found, media_type="application/pdf", filename=f"document-{document_id}.pdf",
-                        content_disposition_type="inline", headers={"X-Content-Type-Options": "nosniff"})
+    return send_file(document_id, user.id)

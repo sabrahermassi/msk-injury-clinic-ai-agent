@@ -110,7 +110,7 @@ def test_a_wrong_password_and_an_unknown_email_look_the_same(email: str, client:
 @needs_db
 def test_logging_out_ends_the_session_on_the_server(email: str, client: TestClient) -> None:
     headers = {"X-Session-Id": make_account(email)}
-    assert client.get("/auth/me", headers=headers).json() == {"email": email}
+    assert client.get("/auth/me", headers=headers).json() == {"email": email, "role": None}
     assert client.post("/auth/logout", headers=headers).status_code == 204
     assert client.get("/auth/me", headers=headers).json()["detail"]["code"] == "no_session"
 

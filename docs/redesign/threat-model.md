@@ -199,15 +199,15 @@ What stays open after the defenses. Ordered by how likely and how bad.
 
 **Planned, not built.** It adds to the threats above for the [clinic design](../clinic/README.md). Made-up data only.
 
-Built so far: the access check, the owner commands and patient removal (`app/clinic/`, `tests/clinic/test_access.py`).
-No clinic route or chat exists yet.
+Built so far: the access check, the owner commands, patient removal and the clinic routes (`app/clinic/`,
+`tests/clinic/`). No clinic chat exists yet.
 
 | Threat | Defense | Issue | Test to add |
 | --- | --- | --- | --- |
-| A clinician reads a patient who is not theirs, by changing an id | One access check on every clinic route; `404` for unknown and unassigned alike | #339 | Both get the same `404` |
-| Other staff or an admin reads documents | The check asks for the clinician role and the assignment | #339 | Each role is refused |
+| A clinician reads a patient who is not theirs, by changing an id | One access check on every clinic route; `404` for unknown and unassigned alike | #339 | Built: `tests/clinic/test_router.py` |
+| Other staff or an admin reads documents | The check asks for the clinician role and the assignment | #339 | Built: `tests/clinic/test_router.py` |
 | A clinician who left, or was moved off a patient, still reads them | Owner commands remove the assignment or the role; the check reads both each time | #339 | Built: `tests/clinic/test_access.py` |
-| A new route forgets the check | A test lists the clinic routes and tries each without access | #339 | That test |
+| A new route forgets the check | A test lists the clinic routes and tries each without access | #339 | Built: `tests/clinic/test_router.py` |
 | The model is talked into another patient | Tools are made for one patient; no tool takes a patient id | #342 | No tool accepts a patient id |
 | A tool is given another patient's document id | Every read filters by the owner as well as the id | #342 | Another patient's id finds nothing |
 | Chat memory carries one patient into the next | Memory is keyed by staff member, patient and conversation | #342 | Changing patient starts empty |

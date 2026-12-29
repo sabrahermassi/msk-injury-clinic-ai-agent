@@ -149,9 +149,9 @@ describe("Choosing a new password, and who am I", () => {
     expect(response.headers["set-cookie"]).toBeUndefined();
   });
 
-  it("who am I answers the email only", async () => {
-    pythonAnswers(200, { email: "a@example.com", id: "secret" });
-    expect((await fromPage(app).get("/api/auth/me")).body).toEqual({ email: "a@example.com" });
+  it("who am I answers the email and the clinic role only", async () => {
+    pythonAnswers(200, { email: "a@example.com", role: null, id: "secret" });
+    expect((await fromPage(app).get("/api/auth/me")).body).toEqual({ email: "a@example.com", role: null });
   });
 });
 

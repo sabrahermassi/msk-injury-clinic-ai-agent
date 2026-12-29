@@ -33,6 +33,12 @@ class StrictRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+def same_path(pattern: str, path: str) -> bool:
+    """Whether a path is this route's, where a {name} part stands for any one segment."""
+    parts, found = pattern.split("/"), path.split("/")
+    return len(parts) == len(found) and all(part == value or (part.startswith("{") and value != "") for part, value in zip(parts, found))
+
+
 class BodySizeLimit:
     """ASGI middleware. Checks the Content-Length header first, then counts the bytes that really
     arrive, so a body sent in chunks without a Content-Length can't get past the limit either."""
@@ -46,7 +52,8 @@ class BodySizeLimit:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        max_bytes, detail = self.path_limits.get(scope["path"], (self.max_bytes, too_large(self.max_bytes)))
+        default = (self.max_bytes, too_large(self.max_bytes))
+        max_bytes, detail = next((limit for path, limit in self.path_limits.items() if same_path(path, scope["path"])), default)
         declared = dict(scope["headers"]).get(b"content-length")
         if declared is not None:
             try:
