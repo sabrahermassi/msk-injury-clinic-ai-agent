@@ -36,13 +36,14 @@ def answer(question: str, conversation_id: str, owner_id: str, actor_id: str, em
         return crisis
     level = emergency_level(question)
     with conversation.lock:
+        # taken before the turn: a delete or a correction from here on leaves this run writing to a dropped memory
+        memory = conversation.memory
         waiting, turn = conversation.next_turn()
         paused = still_waiting(waiting, question)
         if paused is not None:
             conversation.reply_started(paused, turn)
         conversation.memory.warned |= level == "medical"
         warned = conversation.memory.warned
-        memory = conversation.memory  # a delete or a correction during this run gives the conversation a new one
         history = [] if paused else memory.context()  # no saved facts: they are the staff member's own
     if paused is not None and paused.medical:
         level = "medical"
@@ -52,12 +53,20 @@ def answer(question: str, conversation_id: str, owner_id: str, actor_id: str, em
     def reads(items: list[dict[str, Any]]) -> None:
         emit({"type": "found", "items": items})
 
-    with cancel.stoppable(stopped), after_medical_warning(warned), reporting_reads(reads), collecting_citations() as found:
-        result = run_on_patient(question, owner_id, history=history, on_event=emit, resume=paused)
+    try:
+        with cancel.stoppable(stopped), after_medical_warning(warned), reporting_reads(reads), collecting_citations() as found:
+            result = run_on_patient(question, owner_id, history=history, on_event=emit, resume=paused)
+    except BaseException:  # RunStopped too
+        if paused is not None:  # the run failed, not the user: keep the question so a retry still answers it
+            conversation.keep_question(paused, turn)
+        raise
     result.citations = unique(found)
     result.emergency = level
     if level == "medical" and result.stop_reason == "answered" and undoes_warning(result.answer):
         result.answer, result.stop_reason, result.citations = FAILED_CHECK, "failed_check", []
+    timed_out = result.paused is None and result.stop_reason == "time_budget"
+    if paused is not None and (timed_out or (stopped is not None and stopped.is_set())):
+        conversation.keep_question(paused, turn)  # "Ask again" still answers it
     if stopped is not None and stopped.is_set():  # nobody saw this reply
         return result
     conversation.reply_finished(turn)

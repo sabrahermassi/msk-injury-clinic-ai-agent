@@ -1,6 +1,7 @@
 """The example questions about the made-up patients: was the right page cited, and which tools ran.
 
-Needs the made-up patients in an _eval database, their PDFs read by a worker on the same database:
+Needs the made-up patients in an _eval database, their PDFs read by a worker on the same database.
+The worker never ends: run it in its own terminal and start the last command when it has read every PDF.
 
     uv run --env-file .env.eval python -m app.clinic.load_fake
     uv run --env-file .env.eval python -m app.ask_notes.worker
@@ -17,7 +18,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, TypeAdapter
 
-from app.agent.tool_choice import load_cases, tools_used
+from app.agent.tool_choice import is_right, load_cases, tools_used
 from app.agent.tools import collecting_citations
 from app.ask_notes.answer import Citation
 from app.clinic import load_fake
@@ -63,7 +64,7 @@ def main(argv: list[str] | None = None) -> None:
             with collecting_citations() as found:
                 result = run_on_patient(item.question, ids[item.patient])
             seconds.append(time.monotonic() - started)
-            hit = cited(found, item.document, item.page)
+            hit = result.stop_reason == "answered" and cited(found, item.document, item.page)
             right += hit
             searched += "askDocuments" in tools_used(result)
             print(f"q{number} {'right page' if hit else 'MISS'} tools={sorted(tools_used(result))} {seconds[-1]:.0f}s")
@@ -72,9 +73,11 @@ def main(argv: list[str] | None = None) -> None:
     cases = load_cases(CASES)
     good = 0
     for case in cases:
-        used = tools_used(run_on_patient(case.question, ids["sara"]))
-        good += used == set(case.expected)
-        print(f"{case.id} {'ok' if used == set(case.expected) else 'MISS'} tools={sorted(used)}")
+        result = run_on_patient(case.question, ids["sara"])
+        used = tools_used(result)
+        ok = is_right(case, used, result.stop_reason)
+        good += ok
+        print(f"{case.id} {'ok' if ok else 'MISS'} tools={sorted(used)}")
     print(f"right tools: {good}/{len(cases)}")
 
 

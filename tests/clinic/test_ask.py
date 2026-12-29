@@ -1,5 +1,6 @@
 """A question about one patient: the current agent on their PDFs only, with fake models."""
 
+import contextlib
 import os
 from collections.abc import Iterator
 from datetime import date
@@ -10,7 +11,8 @@ import pytest
 from fastapi.testclient import TestClient
 from ollama import Message  # noqa: TID251 - only the type of a model reply
 
-from app.agent.agent import AgentResult
+from app.agent.agent import AgentResult, ToolStep
+from app.agent import facts
 from app.agent.tools import MAX_QUESTION_CHARS
 from app.api import app
 from app.ask_notes import jobs, worker
@@ -295,4 +297,118 @@ def test_a_part_refused_in_an_earlier_reply_or_over_the_limit_is_said(answers: l
     chat = Chat(says(tool="askDocuments", question="Is there nothing on the allergy for it?"),
                 says(tool="askDocuments", question="When is the follow-up for it?"))
     assert agent.run_on_patient(question, "pat_x", chat=chat).answer.endswith(agent.MISSED)
+
+
+def test_an_answer_that_came_after_the_timeout_is_not_shown(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked = tools.Asked([AskResult(answer="Late answer.", citations=[], refused=False)])
+    step = ToolStep("askDocuments", {"question": "q"}, "The askDocuments tool timed out.", "timed_out", 1.0)
+    rules = agent.rules_for("pat_x", asked)
+    assert rules.answer([step]) is None and rules.instead_of_text("q", [step]) is None
+
+
+def test_a_long_rewording_is_replaced_by_the_shortened_question() -> None:
+    question = "What did it show? " + "a" * MAX_QUESTION_CHARS
+    assert len(agent.asked_of_documents(question, [question], question)) == MAX_QUESTION_CHARS
+
+
+def test_a_sum_with_a_minus_number_shows_the_result(answers: list[str]) -> None:
+    chat = Chat(says(tool="calculator", op="+", a=-5, b=2), says("Done."))
+    assert agent.run_on_patient("What is -5 plus 2?", "pat_x", chat=chat).answer == "-5 + 2 = -3"
+    assert answers == []
+
+
+def test_a_delete_while_a_question_starts_keeps_the_answer_out_of_memory(monkeypatch: pytest.MonkeyPatch) -> None:
+    histories: list[list[Any]] = []
+
+    def fake(question: str, owner: str, *, history: Any, **kwargs: Any) -> AgentResult:
+        histories.append(list(history))
+        return AgentResult(answer="Old answer.", stop_reason="answered", model_calls=1)
+
+    monkeypatch.setattr(ask, "run_on_patient", fake)
+    conversation = ask.conversations.get("pat_race", "staff:c1")
+    real = conversation.next_turn
+    deleted: list[bool] = []
+
+    def next_turn() -> Any:
+        taken = real()
+        if not deleted:  # once: forget() itself takes a turn
+            deleted.append(True)
+            ask.forget("pat_race")
+        return taken
+
+    monkeypatch.setattr(conversation, "next_turn", next_turn)
+    for question in ("What did the MRI show?", "And the X-ray?"):
+        ask.answer(question, "c1", "pat_race", "staff", lambda event: None)
+    assert histories[-1] == []
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_a_reply_that_timed_out_or_failed_keeps_the_waiting_question(monkeypatch: pytest.MonkeyPatch, fails: bool) -> None:
+    paused: Any = SimpleNamespace(medical=False)
+
+    def fake(*args: Any, **kwargs: Any) -> AgentResult:
+        if fails:
+            raise RuntimeError("made up")
+        return AgentResult(answer="Ran out of time.", stop_reason="time_budget", model_calls=1)
+
+    monkeypatch.setattr(ask, "run_on_patient", fake)
+    monkeypatch.setattr(ask, "still_waiting", lambda waiting, question: waiting)
+    conversation = ask.conversations.get("pat_wait", f"staff:{fails}")
+    conversation.paused = paused
+    with contextlib.suppress(RuntimeError):
+        ask.answer("The left one.", str(fails), "pat_wait", "staff", lambda event: None)
+    kept: Any = conversation.paused
+    assert kept is paused
+
+
+def test_the_eval_counts_no_pass_for_a_run_that_did_not_finish(
+        monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    def unfinished(question: str, owner: str) -> AgentResult:
+        steps = [ToolStep("askDocuments", {}, "made up", "ran", 0.0), ToolStep("listDocuments", {}, "made up", "ran", 0.0)]
+        return AgentResult(answer="Gave up.", stop_reason="max_steps", model_calls=6, steps=steps)
+
+    monkeypatch.setattr(ask_eval, "require_eval_database", lambda: None)
+    monkeypatch.setattr(ask_eval, "patient_ids", lambda: {"sara": "pat_x"})
+    monkeypatch.setattr(ask_eval, "run_on_patient", unfinished)
+    monkeypatch.setattr(ask_eval, "cited", lambda *args: True)
+    ask_eval.main(["--cases-only"])
+    assert "right tools: 0/" in capsys.readouterr().out
+
+
+def test_each_staff_members_chat_about_a_patient_is_forgotten_and_takes_no_saved_fact(
+        patients: tuple[str, str], models: Models, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    one, _ = patients
+    monkeypatch.setattr(facts, "embed_documents", models.embed)
+    sessions = []
+    for _ in range(2):
+        user, email, session = account("clinician")
+        manage.assign(email, one)
+        facts.save_fact("I prefer made-up answers in one line.", MODEL, user)
+        sessions.append(session)
+    histories: list[list[Any]] = []
+
+    def fake(question: str, owner: str, *, history: Any, **kwargs: Any) -> AgentResult:
+        histories.append(list(history))
+        return AgentResult(answer="Checked answer.", stop_reason="answered", model_calls=1)
+
+    monkeypatch.setattr(ask, "run_on_patient", fake)
+    for session in sessions:
+        reply(session, one, "What did the MRI show?")
+    assert histories == [[], []]  # no saved fact, and nothing from the other staff member
+    ask.forget(one)
+    for session in sessions:
+        reply(session, one, "And the X-ray?")
+    assert histories[2:] == [[], []]
+
+
+def test_correcting_a_patients_pdf_clears_every_conversation_about_them(
+        loaded: tuple[str, str, int], monkeypatch: pytest.MonkeyPatch) -> None:
+    one, _, document = loaded
+    _, email, session = account("clinician")
+    manage.assign(email, one)
+    cleared: list[str] = []
+    monkeypatch.setattr(ask, "forget", cleared.append)
+    response = client.put(f"/clinic/patients/{one}/documents/{document}/fields", headers={"X-Session-Id": session}, json=dict.fromkeys(
+        ("doc_date", "doctor", "clinic", "diagnosis", "medications", "follow_ups", "body_part", "doc_type")))
+    assert response.status_code == 200 and cleared == [one]
 

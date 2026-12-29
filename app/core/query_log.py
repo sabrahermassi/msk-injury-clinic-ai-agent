@@ -127,9 +127,12 @@ def failure_outcome(error: BaseException) -> Outcome:
     return "error"
 
 
-def start(feature: Feature, user_id: str, question: str | None = None) -> QueryTrace:
+def start(feature: Feature, user_id: str, question: str | None = None,
+          request_id: uuid.UUID | None = None) -> QueryTrace:
     """Begin a trace and make it the current one. Used by the streaming endpoint; most code uses tracing()."""
     trace = QueryTrace(feature=feature, user_id=user_id)
+    if request_id is not None:
+        trace.request_id = request_id
     if question is not None:
         trace.fingerprint = fingerprint(user_id, question)
     _current.set(trace)

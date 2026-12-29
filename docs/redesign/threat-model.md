@@ -211,7 +211,7 @@ Built so far: the access check, the owner commands, patient removal and the clin
 | The model is talked into another patient | Tools are made for one patient; no tool takes a patient id | #342 | Built: `tests/clinic/test_ask.py` |
 | A tool is given another patient's document id | Every read filters by the owner as well as the id | #342 | Built: `tests/clinic/test_ask.py` |
 | Chat memory carries one patient into the next | Memory is keyed by staff member, patient and conversation | #342 | Built: `tests/clinic/test_ask.py` |
-| Instructions hidden in a PDF | PDF text is labelled as data; the chat has no write tools; the model's own text is never the reply | #342, #246 | Built for the label (`tests/clinic/test_ask.py`); a red team is #246 |
+| Instructions hidden in a PDF | PDF text is labelled as data; the chat has no write tools; the model's own text is never the answer; only a short question back is its wording, checked for links and advice | #342, #246 | Built for the label (`tests/clinic/test_ask.py`); a red team is #246 |
 | A leak goes unnoticed | The audit log records who asked about which patient | #342 | Built: `tests/clinic/test_ask.py` |
 | A deleted PDF's text stays in another staff member's chat | Deleting or correcting a PDF forgets every chat about that patient | #342 | Built: `tests/clinic/test_ask.py` |
 | Saved facts of the staff member enter a patient's answer | The clinic chat recalls no saved facts | #342 | Built: `tests/clinic/test_ask.py` |

@@ -21,7 +21,8 @@ from app.agent.agent import (
     run_agent,
 )
 from app.core.links import passed_on_links
-from app.agent.tools import CalculatorArgs, format_number, shown_sum
+from app.agent.tools import MAX_QUESTION_CHARS, CalculatorArgs, format_number, shown_sum
+from app.ask_notes.answer import AskResult
 from app.clinic.tools import Asked, document_list, registry
 
 PROMPT = (
@@ -37,7 +38,7 @@ PARTIAL = "This covers only the passages found, not every document."
 HELLO = "I answer questions about this patient's documents. Ask about a diagnosis, a test result, a treatment or a date."
 # Only a message that is nothing but a greeting: "hi, what did the MRI show?" is a question
 GREETING = re.compile(r"^\W*(?:hi|hello|hey|thanks|thank you|help|who are you|what can you do)\W*$", re.IGNORECASE)
-NUMBER = re.compile(r"\d{4}-\d{2}-\d{2}|\d+(?:\.\d+)?")
+NUMBER = re.compile(r"\d{4}-\d{2}-\d{2}|(?:(?<![\w.])-)?\d+(?:\.\d+)?")  # "-5" is signed, the 5 in "10-5" is not
 # Search gives the model 5 passages, so these may miss a document
 MAY_MISS = re.compile(r"\b(?:how many|how often|count|last|latest|most recent|first|history|so far)\b", re.IGNORECASE)
 # Only a question that asks which PDFs exist: "What did the MRI reports say?" is about what is in them
@@ -68,7 +69,7 @@ def asked_of_documents(said: str, rewordings: list[str], rewritten: str) -> str:
     Never one that lost a body part, a side, a number or a month, or added a link."""
     together = " ".join(rewordings)
     needed = len(rewordings) > 1 or bool(REFERS_BACK.search(THE_PATIENT.sub("the patient", said)))
-    if (not needed or not rewritten or lost(said, together, SIDE) or lost(said, together, DATED)
+    if (not needed or not rewritten or len(rewritten) > MAX_QUESTION_CHARS or lost(said, together, SIDE) or lost(said, together, DATED)
             or drops_a_body_part(said, together) or passed_on_links(together, said)):
         return for_ask_notes(said)
     return rewritten
@@ -88,8 +89,13 @@ def own_sum(question: str, steps: list[ToolStep]) -> str | None:
 
 
 def rules_for(owner_id: str, asked: Asked) -> OwnRules:
+    def accepted(steps: list[ToolStep]) -> list[AskResult]:
+        """Without the answers of calls that timed out: their threads finish later, and their quotes are not kept."""
+        given = {step.result for step in steps if step.tool == "askDocuments" and step.status == "ran"}
+        return [result for result in asked.results if result.answer in given]
+
     def answer(steps: list[ToolStep]) -> str | None:
-        answered = list(dict.fromkeys(r.answer for r in asked.results if not r.refused))
+        answered = list(dict.fromkeys(r.answer for r in accepted(steps) if not r.refused))
         if not answered:
             return None
         refusals = {r.answer for r in asked.results if r.refused}
@@ -100,8 +106,8 @@ def rules_for(owner_id: str, asked: Asked) -> OwnRules:
         return "\n\n".join([*answered, *([MISSED] if missed else [])])
 
     def instead_of_text(question: str, steps: list[ToolStep]) -> str | None:
-        if asked.results:  # the last refusal stands: the model's text is a guess
-            return answer(steps) or asked.results[-1].answer
+        if results := accepted(steps):  # the last refusal stands: the model's text is a guess
+            return answer(steps) or results[-1].answer
         if {step.tool for step in steps if step.status == "ran"} == {"listDocuments"} and LISTING.search(question):
             return document_list(owner_id)
         return own_sum(question, steps)

@@ -69,3 +69,38 @@ test("your journal chat stays while you ask about a patient, and a failed patien
   await page.getByRole("button", { name: "Ask your journal" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "patients" })).toBeVisible();
 });
+
+test("changing from one patient to another starts an empty chat with a new conversation", async ({ page }) => {
+  const JONAS = `pt_${"b".repeat(24)}`;
+  const conversations: string[] = [];
+  await answerToday(page);
+  await page.route("**/api/auth/me", (route) => route.fulfill({ json: { email: "name@example.com", role: "clinician" } }));
+  await page.route("**/api/clinic/patients", (route) =>
+    route.fulfill({
+      json: {
+        patients: [
+          { id: SARA, name: "Sara Example", born: "1988-02-03" },
+          { id: JONAS, name: "Jonas Example", born: null },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/clinic/patients/*/agent/stream", (route) => {
+    conversations.push(route.request().postDataJSON().conversation_id);
+    return route.fulfill({ contentType: "text/event-stream", body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") });
+  });
+  const ask = async () => {
+    await page.getByPlaceholder("Ask a question").fill("What did the MRI conclude?");
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    await expect(page.locator(".answer:visible").getByText(ANSWER)).toBeVisible();
+  };
+
+  await openAsk(page);
+  await page.getByLabel("Asking about").selectOption(SARA);
+  await ask();
+  await page.getByLabel("Asking about").selectOption(JONAS);
+  await expect(page.locator(".answer:visible")).toHaveCount(0);
+  await ask();
+  expect(new Set(conversations).size).toBe(2);
+});
+
