@@ -260,3 +260,39 @@ def test_the_list_holds_dated_and_undated_pdfs(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(tools, "list_documents", lambda owner: found)
     assert [line.split(":")[0] for line in tools.document_list("pat_x").splitlines()] == ["- document 2", "- document 1"]
 
+
+@pytest.mark.parametrize(("question", "rewritten", "used"), [
+    ("What did the MRI of March 2025 show?", "What did it show in March 2025?", False),
+    ("What is the allergy, and when is the follow-up?", "What is the allergy?", False),
+    ("And what did it show?", "What did the MRI show?", True),
+    ("And what did it show in March 2025?", "What did the MRI show?", False),
+    ("Does this patient have an allergy?", "Any allergy?", False),
+])
+def test_the_rewording_is_used_only_when_the_question_needs_the_chat(question: str, rewritten: str, used: bool) -> None:
+    assert agent.asked_of_documents(question, [rewritten], rewritten) == (rewritten if used else question)
+
+
+@pytest.mark.parametrize(("question", "parts"), [("What did the MRI of the left shoulder show?", ["shoulder"]),
+                                                 ("What is the patient allergic to?", [])])
+def test_the_body_parts_the_question_names_filter_the_passages(
+    monkeypatch: pytest.MonkeyPatch, question: str, parts: list[str],
+) -> None:
+    given: list[list[str]] = []
+
+    def fake(asked: str, *args: Any, **kwargs: Any) -> AskResult:
+        given.append(list(kwargs["body_parts"]))
+        return AskResult(answer="Checked answer.", citations=[CITED], refused=False)
+
+    monkeypatch.setattr(tools, "ask", fake)
+    monkeypatch.setattr(tools, "list_documents", lambda owner: [SimpleNamespace(body_part="knee")])
+    monkeypatch.setenv("EMBED_MODEL", MODEL)
+    tools.ask_documents(tools.AskArgs(question=question), "pat_x", tools.Asked())
+    assert given == [parts]
+
+
+def test_a_part_refused_in_an_earlier_reply_or_over_the_limit_is_said(answers: list[str]) -> None:
+    question = "Is there nothing on the allergy, and when is the follow-up for it?"
+    chat = Chat(says(tool="askDocuments", question="Is there nothing on the allergy for it?"),
+                says(tool="askDocuments", question="When is the follow-up for it?"))
+    assert agent.run_on_patient(question, "pat_x", chat=chat).answer.endswith(agent.MISSED)
+

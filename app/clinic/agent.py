@@ -9,6 +9,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from app.agent.agent import (
+    REFERS_BACK,
     AgentResult,
     ChatFn,
     EventFn,
@@ -50,13 +51,25 @@ LISTING = re.compile(
 )
 SIDE = re.compile(r"\b(?:left|right)\b", re.IGNORECASE)
 # fixed words: the model's wording of a missed part is checked by nothing, so it is never shown
+# numbers and months: a rewording without one of the user's can be answered from another date
+DATED = re.compile(
+    r"\d+|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b", re.IGNORECASE)
+THE_PATIENT = re.compile(r"\bthis patient(?:'s)?\b", re.IGNORECASE)  # not a word that leans on the chat
 MISSED = "Part of your question got no answer from this patient's documents. Ask it on its own."
 
 
-def asked_of_documents(said: str, rewritten: str) -> str:
-    """The model's rewording, or the typed question when it lost a body part or a side, or added a link."""
-    lost_side = {side.lower() for side in SIDE.findall(said)} - {side.lower() for side in SIDE.findall(rewritten)}
-    if not rewritten or lost_side or drops_a_body_part(said, rewritten) or passed_on_links(rewritten, said):
+def lost(said: str, rewritten: str, words: re.Pattern[str]) -> bool:
+    found = {word.lower() for word in words.findall(said)}
+    return not found <= {word.lower() for word in words.findall(rewritten)}
+
+
+def asked_of_documents(said: str, rewordings: list[str], rewritten: str) -> str:
+    """The typed question, or the model's rewording where one is needed: the question leans on the chat, or was split.
+    Never one that lost a body part, a side, a number or a month, or added a link."""
+    together = " ".join(rewordings)
+    needed = len(rewordings) > 1 or bool(REFERS_BACK.search(THE_PATIENT.sub("the patient", said)))
+    if (not needed or not rewritten or lost(said, together, SIDE) or lost(said, together, DATED)
+            or drops_a_body_part(said, together) or passed_on_links(together, said)):
         return for_ask_notes(said)
     return rewritten
 
@@ -75,18 +88,20 @@ def own_sum(question: str, steps: list[ToolStep]) -> str | None:
 
 
 def rules_for(owner_id: str, asked: Asked) -> OwnRules:
-    def answer(reply: list[ToolStep]) -> str | None:
+    def answer(steps: list[ToolStep]) -> str | None:
         answered = list(dict.fromkeys(r.answer for r in asked.results if not r.refused))
         if not answered:
             return None
         refusals = {r.answer for r in asked.results if r.refused}
-        missed = any(step.tool == "askDocuments" and step.status != "repeated"
-                     and (step.status != "ran" or step.result in refusals) for step in reply)
+        tries = [(step.arguments.get("question"), step.status == "ran" and step.result not in refusals)
+                 for step in steps if step.tool == "askDocuments" and step.status != "repeated"]
+        found = {question for question, ok in tries if ok}  # a failed try that was asked again and answered is not missed
+        missed = any(question not in found for question, _ in tries)
         return "\n\n".join([*answered, *([MISSED] if missed else [])])
 
     def instead_of_text(question: str, steps: list[ToolStep]) -> str | None:
         if asked.results:  # the last refusal stands: the model's text is a guess
-            return answer([]) or asked.results[-1].answer
+            return answer(steps) or asked.results[-1].answer
         if {step.tool for step in steps if step.status == "ran"} == {"listDocuments"} and LISTING.search(question):
             return document_list(owner_id)
         return own_sum(question, steps)

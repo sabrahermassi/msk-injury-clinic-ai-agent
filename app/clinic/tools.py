@@ -10,6 +10,7 @@ from functools import partial
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.agent.agent import parts_said
 from app.agent.tools import (
     CALCULATOR,
     MAX_QUESTION_CHARS,
@@ -21,6 +22,7 @@ from app.agent.tools import (
     calculator_call,
     keep_citations,
     never_run,
+    parts_named,
     report_found,
     shown_sum,
 )
@@ -109,8 +111,11 @@ def read_page(args: PageArgs, owner_id: str) -> str:
 
 def ask_documents(args: AskArgs, owner_id: str, asked: Asked) -> str:
     """The same ask() as the journal: search, answer, check every quote."""
+    # the parts the question names count also when no PDF is saved under them: a knee report must not answer for a shoulder
+    known = [document.body_part for document in list_documents(owner_id) if document.body_part]
+    body_parts = parts_named(args.question, [*known, *parts_said(args.question)])
     result = ask(args.question, require_env("EMBED_MODEL"), args.filters(), user_id=owner_id, on_found=report_found,
-                 hand_over=True)
+                 body_parts=body_parts, hand_over=True)
     if result.calc is not None:  # a sum the passages don't state: code works it out, so the model never writes the number
         call = calculator_call(result.calc)
         result = result.model_copy(update={"answer": shown_sum(call, calculate(CalculatorArgs.model_validate(call)))})

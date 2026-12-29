@@ -145,7 +145,8 @@ It is today's agent loop (`run_agent`), with the patient's tools, its own instru
 (`app/clinic/agent.py`). The model only chooses tools. The reply is the quote-checked answer of "Ask documents", the list of
 PDFs written by code, or one short question back, never the model's own text. The list is the reply only when the question
 asks which PDFs exist. A question in two parts gets both answers, and a fixed line says when a part got none. The typed question
-is asked when the model's rewording loses a body part or a side, adds a link, or the model did not ask. When the model writes text without asking the
+is asked, unless it leans on the chat ("it", "that one") or the model split it, and no rewording may lose a body part, a
+side, a number or a month, or add a link. Passages saved under another body part than the one asked about are left out. When the model writes text without asking the
 documents, code asks them. A sum is worked out by code, and a sum on its own
 shows the calculator's result. A greeting gets a fixed line. When nothing is found, the reply says "in this patient's documents".
 
