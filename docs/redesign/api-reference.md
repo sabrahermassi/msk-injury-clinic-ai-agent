@@ -470,6 +470,9 @@ One list for the whole app. The page shows the `error` text as it is.
 
 ## Planned for Project 4.2
 
+**Dropped:** the project became the [clinic demo](../clinic/README.md). Routes and codes for the privacy text, consent,
+download, wrong-answer reports, off switches, the demo button and the waiting line will not be built.
+
 **Planned. Some of this is already built.** The page calls the `/api/...` path; Python has the same path without `/api`.
 
 ### Who must be logged in
@@ -493,13 +496,13 @@ The routes of #220 are built: see [`/api/auth/...`](#accounts-apiauth). Log in, 
 
 | Route | Request | Success | Refused | Issue |
 | --- | --- | --- | --- | --- |
-| `GET /api/auth/me` | none | `200` `{email, demo, needs_consent}` | `401` | #239, #238 |
+| `GET /api/auth/me` | none | `200` `{email, demo, needs_consent}` | `401` | #239, #238, dropped |
 | `POST /api/auth/invite` | `{code, email, password, agreed, version}` | `204` and the cookie | `400` `bad_link`, `409` `email_in_use`, `422` `weak_password`, `429` | #239, #235 |
-| `POST /api/auth/consent` | `{version}` | `204` | `401`, `422` | #239 |
+| `POST /api/auth/consent` | `{version}` | `204` | `401`, `422` | #239, dropped |
 | `POST /api/account/delete` | `{password}` | as today | also `429` (built) | #235 |
-| `POST /api/account/export` | `{password}` | `200`, a zip as it is made | `403` `wrong_password`, `403` `demo`, `429` | #239 |
-| `GET /api/privacy` | none | `200` `{name, contact, version}` | | #239 |
-| `POST /api/demo` | none | `204` and the cookie | `429`, `503` `demo_off` | #238 |
+| `POST /api/account/export` | `{password}` | `200`, a zip as it is made | `403` `wrong_password`, `403` `demo`, `429` | #239, dropped |
+| `GET /api/privacy` | none | `200` `{name, contact, version}` | | #239, dropped |
+| `POST /api/demo` | none | `204` and the cookie | `429`, `503` `demo_off` | #238, dropped |
 
 **An invite for an email that has an account** answers `409`: "This email already has an account. Log in, or ask for a reset link." The invite stays unused. Only someone holding a valid invite can learn this, and each try counts against the limit for links (#235).
 
@@ -516,6 +519,8 @@ Uploading the same PDF then replaces the changed file, under its lock, and answe
 
 ### Report an answer (#245)
 
+**Dropped.**
+
 | Route | Request | Success | Refused |
 | --- | --- | --- | --- |
 | `POST /api/reports` | `{question?, answer?}`, at least one, each with a size limit | `204` | `400`, `401`, `429` |
@@ -523,6 +528,8 @@ Uploading the same PDF then replaces the changed file, under its lock, and answe
 It saves only the text sent, for the user of the session. No route reads a report.
 
 ### Off switches (#278)
+
+**Dropped.**
 
 A switched-off route answers `503` with a fixed code and a message the page shows.
 
@@ -537,7 +544,7 @@ A switched-off route answers `503` with a fixed code and a message the page show
 
 As today, with these additions:
 
-- `waiting`: sent while the question waits in line. After 30 seconds, an `error` event with code `busy`. Not built (#332).
+- `waiting`: sent while the question waits in line. After 30 seconds, an `error` event with code `busy`. Dropped (#332).
 - The `200` is sent only after Python accepted the question, so `401` and `429` arrive as statuses.
 - **Stop button or a lost connection:** the agent stops before its next step (#229). A confirmed save is never stopped half way.
 - **Quote check, unchanged:** text events are the answer as written, not yet checked. A failed check sends `reset`. Only the `done` event is the checked answer, with its citations.
@@ -545,4 +552,4 @@ As today, with these additions:
 ### Other changes
 
 - `POST /api/journal`: `limit` (50, at most 100) and `cursor`; answers `notes` and `next_cursor` (#241).
-- "Show treatments and effects" waits in the same line: `503` `busy` (#332).
+- "Show treatments and effects" waits in the same line: `503` `busy` (#332, dropped).

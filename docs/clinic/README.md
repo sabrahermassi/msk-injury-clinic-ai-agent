@@ -1,0 +1,183 @@
+# Clinic documents agent: system design
+
+**Planned, not built.** Clinic staff pick a patient and ask about that patient's PDFs. It builds on the
+[journal's design](../redesign/system-design.md). Its targets are in [slo.md](slo.md), the work is tracked in
+[#336](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/336).
+
+## What it is
+
+- A practice project for a tool-calling agent and agentic RAG, shown as a live demo to recruiters.
+- One small clinic. Made-up patients and made-up PDFs only, never real data.
+- It grows in documents, not users: hundreds of pages first, then thousands.
+- The answer comes from the chosen patient's PDFs, with the document, page and quote. Otherwise it says it could not find it.
+- It gives no medical advice or diagnosis.
+
+**Left out:** scans (OCR), typed notes, real patient data, several clinics, and an admin screen (a setup script does that work).
+
+## Who can see what
+
+| Role | Patients | PDFs and questions | Assign patients |
+| --- | --- | --- | --- |
+| Clinician (doctor or physiotherapist) | Their assigned ones | Upload, read, ask | No |
+| Other staff (nurses and others) | None | None | No |
+| Admin | All, by name | None | Yes, and adds staff |
+
+- A patient can have several clinicians.
+- An account with no role is a journal account: it sees no patients. It keeps working until the old tabs are removed
+  ([#347](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/347)); the owner lists what goes.
+
+## The main choice: a patient owns their documents
+
+Every table already stores an owner in `user_id`, and every search filters on it. For clinic documents that
+column holds the **patient's** id.
+
+| | Patient id in `user_id` (chosen) | A new `patient_id` column |
+| --- | --- | --- |
+| Search, citation and worker reading code | Unchanged | Every query changes |
+| A missed filter | Cannot happen in old code | Shows another patient's data |
+| Cost | The column name is misleading | A larger migration |
+
+So two ids exist in a clinic request, and the code never mixes them:
+
+| Id | Who | Used for |
+| --- | --- | --- |
+| **Actor** | The logged-in staff member | Session, access check, rate limits, chat memory, query log, audit log |
+| **Owner** | The patient | Documents, chunks, jobs, search and files |
+
+**One function turns an actor and a patient id into an owner id.** It checks the role and the assignment, and every
+clinic route calls it before anything else. A patient who does not exist and a patient who is not assigned get
+the same `404`. The model never sees or picks the owner: the tools are made for one patient, as they are made for
+one user today.
+
+**The clinic's web routes** list my patients, and upload, list, edit, delete and open one patient's PDFs, with the
+upload status. They come with the access check
+([#339](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/339)); the chat comes with the agent
+([#342](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/342)).
+
+### What this does not give for free
+
+Today one id is both the owner and the person acting, so these change:
+
+| Code today | With only the patient id | Change |
+| --- | --- | --- |
+| Upload limit counts against `user_id` | Counted per patient | Count against the staff member |
+| Library limits count one `user_id` | 5,000 PDFs per patient | Count all patients together |
+| Upload, edit, delete and open write `user_id` to the audit log | The log loses who did it | Record the staff member and the patient |
+| Deleting a PDF forgets the caller's chats | Other staff keep the deleted text in chat | Forget every chat about that patient |
+| Delete my account removes the account's audit rows | The record of who asked about whom goes too | An account with a role can't delete itself |
+| Delete my account needs a password and a `users` row | It can't remove a patient | An owner command, which locks the patient's row and adds the id to `deleted_users`, so a running job saves nothing. It removes the patient's files too |
+| The clean-up of renamed files knows only accounts | A failed removal leaves a patient's files renamed | It checks patients too |
+| The worker's `pdf_saved` row writes `user_id` | The patient's id lands where the staff member belongs | Leave `user_id` empty and fill `patient_id` |
+
+## The parts
+
+No new part. The web app, TS API, Python service, worker, Postgres with pgvector and the models are the ones in the
+[journal's design](../redesign/system-design.md#the-parts).
+
+```mermaid
+flowchart LR
+    W[Clinic tabs] --> T[TS API]
+    T --> P[AI service]
+    P --> C{Access check}
+    C --> A[Agent]
+    C --> J[Job queue]
+    J --> K[Worker]
+    A --> D[(Postgres)]
+    K --> D
+    A --> M[Model]
+```
+
+## Upload
+
+1. The clinician picks a patient and chooses many PDFs.
+2. The access check gives the owner id.
+3. Each file is checked, then queued as a job, as today.
+4. The worker reads the file, cuts it into chunks, embeds them and saves them under the patient.
+5. The page shows each file as waiting, reading, saved or not saved, with the reason.
+
+**Chunks must stop at page breaks.** Today a chunk is one section and names the page it starts on, so a quote can sit on the
+next page. Cutting at page breaks makes the cited page right and lets "read a page" use the chunks. It changes chunking
+for every PDF, so saved PDFs are rebuilt and the PDF eval is run again.
+
+Uploading the same file twice for one patient saves it once. The same file for two patients makes two documents.
+
+## Ask
+
+1. The clinician picks a patient and asks.
+2. The emergency check runs first, then the access check.
+3. The agent works with tools for that patient only.
+4. The answer check keeps only quotes found word for word on the named page.
+5. The audit log records who asked about which patient, without the question.
+
+| Tool | Does |
+| --- | --- |
+| List documents | The patient's PDFs: title, date, type, pages |
+| Search documents | BM25, vectors and the reranker, as today; may search again when the result is weak |
+| Read a page | The text of one page of one of those PDFs |
+| Ask documents | An answer with quotes from the found passages |
+| Calculator, ask the user | As today |
+
+- **No write tools.** The clinic chat saves no note or fact, and has no database tool.
+- **Chat memory** is kept per staff member, patient and conversation, so changing patient starts clean.
+- **PDF text is data, never instructions,** and reaches the model labelled as data.
+
+### What the agent has today that the clinic chat must not use
+
+The clinic chat is its own path through the agent, not the journal's with a patient id:
+
+| Today | Problem in the clinic | Ticket |
+| --- | --- | --- |
+| The tool list includes notes, database and write tools | They are not wanted | N9 |
+| The router can answer with `searchNotes` directly | That tool is not there | N9 |
+| Saved facts are recalled for the user | One person's facts could enter a patient's answer | N9 |
+| A search is forced only when the question says "my" or "I", or counts or ranks | "What did the MRI show?" could be answered with no search | N9 |
+| Prompts and refusals say "your notes" and "your journal" | Staff ask about someone else | N10 |
+| "Which one?" asks which injury you mean | Wrong wording for staff | N10 |
+| The emergency warning speaks to the person asking | Staff may only be describing a patient | N10 |
+
+**Known limit: "last", "first" and "how many".** Search gives the model 5 pieces of text, not every PDF. A patient
+with 8 injections across 8 PDFs may get 5 counted, or an older one named as the last. Until then, such an answer says it
+covers only the passages found. The agent reads the [treatment timeline](#treatment-timeline) for these questions once
+[#345](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/345) is built.
+
+## Treatment timeline
+
+Built after the agent. A list per patient of injections, therapies (shockwave, manual and exercise therapy), MRI and
+X-ray scans, other treatments and visits, each linked to its PDF and page. It is read when the PDF is loaded and
+saved in its own table, designed in its ticket
+([#345](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/345)).
+
+## Limits
+
+| Limit | Today | Clinic | Counted for |
+| --- | --- | --- | --- |
+| Pages per PDF | 50 | 500 | One file |
+| File size | 10 MB | 50 MB | One file |
+| Uploads a day | 20 | 1,000 | One staff member |
+| PDFs kept | 200 | 5,000 | The whole clinic |
+| Total storage | 500 MB | 5 GB | The whole clinic |
+
+The new numbers are not tested. The file check today stops after 5 seconds and allows 110 MB of extra memory, both sized
+for 50 pages, and the whole file is held in memory while it is uploaded.
+
+## Trade-offs
+
+The owner column is compared [above](#the-main-choice-a-patient-owns-their-documents).
+
+| Chosen | Rejected | Why | What it costs |
+| --- | --- | --- | --- |
+| Clinicians see assigned patients | All staff see everyone | Least access needed | Someone assigns patients |
+| One clinic | Several clinics | The practice is the agent | A second clinic needs a new design |
+| A chat that only reads | Saving notes or facts | Nothing to approve or mix between patients | Nothing is remembered about a patient |
+| Today's search and agent loop | LlamaIndex, or LangGraph now | They work and are measured | LangGraph is practised later |
+| PDFs with text | Scans (OCR) | Not what is being practised | A scan is refused |
+| Agent first, timeline after | Timeline first | The agent is the priority | The known limit above |
+
+## Open questions
+
+- **Where the model runs in the live demo:** a free server or a free hosted model service. Decided with the demo
+  ([#238](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/238)). A hosted service would receive the made-up text.
+- **One demo login is shared,** so all visitors share its question limit. Decided with the demo.
+- **PDF reader:** keep today's or change it, after comparing them on the same made-up PDFs with tables.
+- **Scale:** keyword search loads all of one patient's chunks into memory for each question. Measured before changed.
+- **LangGraph:** a later rebuild of the agent loop only, compared on the same questions.

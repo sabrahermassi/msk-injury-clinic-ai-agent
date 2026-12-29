@@ -320,7 +320,45 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 - The `refuse_deleted_user` trigger function is `SECURITY DEFINER` with a fixed `search_path`, so a save by this user is checked without a right on `users`.
 - **Tested:** `tests/ask_notes/test_worker_user.py` has it save a PDF, and be refused everything else.
 
+## Planned for the clinic
+
+**Planned, not built.** A numbered migration adds it ([#339](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/339)).
+The reasons are in the [clinic design](../clinic/README.md).
+
+```sql
+ALTER TABLE users ADD COLUMN role TEXT CHECK (role IN ('clinician', 'staff', 'admin'));  -- null: a journal account
+CREATE TABLE patients (
+    id         TEXT PRIMARY KEY,                      -- random, starts "pat_", so it is never a user's id
+    name       TEXT NOT NULL,                         -- made up
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE patient_access (
+    user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    patient_id TEXT NOT NULL REFERENCES patients (id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, patient_id)
+);
+ALTER TABLE audit_log ADD COLUMN patient_id TEXT;    -- whose data the action touched; null outside the clinic
+```
+
+- **A clinic document's `user_id` is the patient's id,** in `documents`, `jobs` and through them `chunks`. No column is added there.
+- **The other rows keep the staff member's id:** `sessions`, `query_log`, `rate_events` and `audit_log`.
+- **Who did what to whom** is an `audit_log` row: `user_id` is the staff member, `patient_id` the patient. The worker's
+  `pdf_saved` row has no staff member; the upload itself is recorded when the file arrives.
+- **An account with a role can't delete itself,** because that removes its audit rows. The owner removes it.
+- **Removing a patient** is an owner command. It also adds the id to `deleted_users`, so a running job saves nothing.
+- **Removal and a save lock the same row.** A patient has no `users` row, so the `refuse_deleted_user` trigger also locks
+  the `patients` row (`FOR KEY SHARE`). Removal first locks that row (`FOR UPDATE`), then adds the id and deletes, all in
+  one transaction. A save under way finishes first and is deleted with the rest; a later one is refused.
+- A test must run a removal and a worker's save at the same time, and find no document or chunk afterwards.
+- **Removal removes the files too.** The clean-up of renamed files (`settle`) looks in `patients` as well as `users`, so a
+  removal that fails puts a patient's files back.
+- `patient_access` has a `user_id`, so it gets the `refuse_deleted_user` trigger like the other such tables.
+- `patients` and `patient_access` are added to `WRITER_TABLES`.
+- A test must show that no clinic route reaches documents without the access check.
+
 ## Planned for Project 4.2
+
+**Dropped:** the project became the [clinic demo](../clinic/README.md), so these planned parts will not be built: leases (#227), alerts (#230), backups (#236), privacy text and download (#239), the runbook (#240), remote MCP (#243), reports of a wrong answer (#245), off switches (#278) and the waiting line (#332). Their parts below are marked "Dropped".
 
 **Planned, not built.** Each block is added by its issue, as a numbered migration (#218). The SQL is the design:
 the migration may differ in detail, and its pull request lists each difference.
@@ -339,9 +377,9 @@ the migration may differ in detail, and its pull request lists each difference.
 | `query_steps` | The steps of a question or job | `user_id` | #229 |
 | `worker_reports` | A worker is alive | none | #234, built |
 | `rate_events` | What counts against a limit | `user_id` or a hashed key | #235, built |
-| `answer_reports` | A question and answer the user chose to send | `user_id` | #245 |
-| `deletions`, `backup_runs` | What was deleted, and backups | none | #236 |
-| OAuth clients, codes, tokens | Remote MCP (optional) | `user_id` | #243 |
+| `answer_reports` | A question and answer the user chose to send | `user_id` | #245, dropped |
+| `deletions`, `backup_runs` | What was deleted, and backups | none | #236, dropped |
+| OAuth clients, codes, tokens | Remote MCP (optional) | `user_id` | #243, dropped |
 
 - Deleting an account removes every row with its `user_id`. A test finds every table with that column.
 - Notes, documents, facts and logs have **no foreign key** to `users`: tests and evals use made-up users.
@@ -431,7 +469,7 @@ ALTER TABLE documents ADD COLUMN active_generation INTEGER NOT NULL DEFAULT 1;
 | `running` | A worker holds it | Done, refused, failed, or the lease ends | Lease 2 min, renewed every 30 s. Each take adds 1 to `tries` and `token` |
 | `done` | Saved | Removed after 24 hours | |
 | `failed` | Refused for good | Removed after 24 hours | |
-| `dead` | 4 tries used, or a missing model | Owner restarts it (`app.ask_notes.dead_jobs`), a new upload, or 30 days | A restart sets `tries` to 0; from #227 it keeps `token` |
+| `dead` | 4 tries used, or a missing model | Owner restarts it (`app.ask_notes.dead_jobs`), a new upload, or 30 days | A restart sets `tries` to 0; from #227 (dropped) it keeps `token` |
 
 The database's clock decides every time.
 
@@ -457,7 +495,7 @@ CREATE INDEX ON rate_events (user_id, kind, at);
 CREATE INDEX ON rate_events (key_hmac, kind, at);
 ```
 
-The rest of this section is planned:
+**Dropped:** the rest of this section, backups and the deletion list, will not be built.
 
 ```sql
 CREATE TABLE deletions (id BIGSERIAL PRIMARY KEY, kind TEXT NOT NULL, thing_id TEXT NOT NULL,
@@ -476,6 +514,8 @@ arguments. The query log is deleted after 30 days, except eval rows; Phoenix kee
 
 ### Reports of a wrong answer
 
+**Dropped.** Will not be built.
+
 ```sql
 CREATE TABLE answer_reports (
     id         BIGSERIAL PRIMARY KEY,
@@ -493,6 +533,8 @@ The writer adds a row and deletes an account's rows, but cannot read the text. T
 days. Only the admin reads them. A backup holds them until it is deleted, after 30 days (#236).
 
 ### Database users
+
+**Dropped:** `injury_backup`, and the rights other users were to get for alerts, backups and reports.
 
 | User | Setting | May | Issue |
 | --- | --- | --- | --- |

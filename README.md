@@ -2,6 +2,8 @@
 
 Search and ask questions about your musculoskeletal and sports injury notes.
 
+A [clinic demo](docs/clinic/README.md), where staff ask about their patients' PDFs, is planned and not built.
+
 An AI agent that searches, answers and acts on personal injury records. It turns messy notes into structured data, answers questions with citations verified word for word, refuses when the notes don't hold the answer, and takes actions through tools with human approval for every change. Built in projects, each adding one capability on top of the last.
 
 ## The whole app

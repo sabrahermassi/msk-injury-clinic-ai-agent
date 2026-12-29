@@ -1,8 +1,10 @@
 # System design: the injury journal for one user
 
+This is the personal journal. The clinic project that builds on it has its own [design](../clinic/README.md).
+
 Project 4.1, step "System design".
 - **This design:** the MVP. One user, one machine, local models, notes and medical PDFs.
-- **Production (Project 4.2):** many users, login, queue and workers, hosting. It builds on this design.
+- **Production (Project 4.2):** replaced by the [clinic demo](../clinic/README.md). Login, the queue and the worker are built.
 
 ## Problem and users
 
@@ -505,6 +507,10 @@ What can go wrong, what guards against it, and what exists today.
 
 ## Production (Project 4.2), planned
 
+**Dropped:** the project became the [clinic demo](../clinic/README.md), so these planned parts will not be built:
+leases (#227), alerts (#230), backups (#236), privacy text and download (#239), the runbook (#240), remote MCP (#243),
+reports of a wrong answer (#245), off switches (#278) and the waiting line (#332).
+
 **Planned. Some of this is already built.** It changes the MVP above for an app on the internet with several users. Each part names the
 issue that builds it. Tables are in the [data model](data-model.md#planned-for-project-42), routes in the
 [API reference](api-reference.md#planned-for-project-42), threats in the
@@ -584,11 +590,11 @@ small query and close:
 - Upload keeps the cheap checks, saves a job as `uploading`, writes the file, sets the job to `waiting`, and answers `202`.
 - A waiting file is kept apart from the saved ones, in a folder per database, because the real and eval databases share `data/docs/`. When no unfinished or `dead` job of that database needs it, it is removed, checked under the file's lock, so a failed job never removes a saved PDF. If a saved document has no final file (a rename that failed, or a process that died), the waiting copy is moved there instead. Deleting an account or a PDF removes its jobs and waiting files, or nothing if a file can't be removed (#222).
 - If the worker still finds no file, the job ends `failed` with `file_missing`, and the page says to upload it again.
-- **Built (#222):** the queue, one worker, the job list and the save. A job left `running` goes back to `waiting` when the worker starts. The save writes the document first and then marks the job `done` only if it is still `running`, else nothing is saved: this takes the user's lock before the job's, the order an account delete takes. The worker can run as its own database user, and on Linux the PDF reader's memory is capped. Leases and generations below are planned.
+- **Built (#222):** the queue, one worker, the job list and the save. A job left `running` goes back to `waiting` when the worker starts. The save writes the document first and then marks the job `done` only if it is still `running`, else nothing is saved: this takes the user's lock before the job's, the order an account delete takes. The worker can run as its own database user, and on Linux the PDF reader's memory is capped. The leases and fencing tokens below are dropped; generations are planned.
 - **Built (#234):** each worker reports every 20 s, from its own thread. Python's `/ready` checks the database, its migrations, Ollama and its models, and that a worker reported in the last minute; `/health` checks nothing. The TS API's `/api/ready` passes on only ready or not ready. Stopping without cutting work is planned.
 - **Built (#224):** retries, `dead`, and the owner's commands to list and restart dead jobs.
-- The worker takes the oldest `waiting` job (`FOR UPDATE SKIP LOCKED`), with a 2-minute lease renewed every 30 seconds.
-- Each take raises a **fencing token**. The final save first locks the job row (`SELECT ... FOR UPDATE`) and checks three things: the token is its own, the job is still `running`, and the lease has not ended. Then it saves, all in one transaction. A slow old worker fails a check and rolls back, also after the job became `dead`.
+- The worker takes the oldest `waiting` job (`FOR UPDATE SKIP LOCKED`). **Dropped:** a 2-minute lease renewed every 30 seconds.
+- **Dropped:** each take raises a **fencing token**. The final save first locks the job row (`SELECT ... FOR UPDATE`) and checks three things: the token is its own, the job is still `running`, and the lease has not ended. Then it saves, all in one transaction. A slow old worker fails a check and rolls back, also after the job became `dead`.
 - Document, chunks, active generation and `done` are one transaction.
 - `model_down`, `fields_failed`, `save_failed` and a stopped worker are tried again: 4 tries, waits of 30 s, 2 min and 10 min, each ±20%.
 - After the 4th: `dead`, kept 30 days, restartable by an owner command. Every other refusal is `failed` at once.
@@ -638,7 +644,7 @@ flowchart TB
 | U5 | Disk full, cannot write | `save_failed` | The job is removed. A leftover `uploading` job goes after 1 hour |
 | U6 | No worker running | "Waiting" | The job stays. `/ready` says not ready, and the outside check reports it |
 | U7 | Model down or slow | "Waiting to try again" | Retries, then `dead` |
-| U8 | Worker killed, lease lost | "Reading", then saved once | Lease, fencing token, one transaction |
+| U8 | Worker killed | "Reading", then saved once | The job goes back to `waiting` when the worker starts; one transaction |
 | Q1 | No connection | The page says the answer was cut, and offers "Ask again" | A stream that ends stops the agent |
 | Q2 | Guard model down or slow | The phrase lists decide alone | A crisis on the lists needs no model |
 | Q3 | Over a limit, line full | `429`, or "busy, try again" | A refused question is not counted |

@@ -195,7 +195,42 @@ What stays open after the defenses. Ordered by how likely and how bad.
 - Someone with the laptop or its disk, and anyone targeting this one journal with real effort.
 - Hosting. Login and rate limits are built. Project 4.2 (production) still adds HTTPS and secrets handling, and 4.3 (real-world testing) a red team. The plan for that is in the next section.
 
+## Planned: the clinic demo
+
+**Planned, not built.** It adds to the threats above for the [clinic design](../clinic/README.md). Made-up data only.
+
+Nothing here is built, so every test is still to add.
+
+| Threat | Defense | Issue | Test to add |
+| --- | --- | --- | --- |
+| A clinician reads a patient who is not theirs, by changing an id | One access check on every clinic route; `404` for unknown and unassigned alike | #339 | Both get the same `404` |
+| Other staff or an admin reads documents | The check asks for the clinician role and the assignment | #339 | Each role is refused |
+| A new route forgets the check | A test lists the clinic routes and tries each without access | #339 | That test |
+| The model is talked into another patient | Tools are made for one patient; no tool takes a patient id | #342 | No tool accepts a patient id |
+| A tool is given another patient's document id | Every read filters by the owner as well as the id | #342 | Another patient's id finds nothing |
+| Chat memory carries one patient into the next | Memory is keyed by staff member, patient and conversation | #339 | Changing patient starts empty |
+| Instructions hidden in a PDF | PDF text is labelled as data; the chat has no write tools | #342, #246 | A planted instruction changes nothing |
+| A leak goes unnoticed | The audit log records who asked about which patient | #339 | A question leaves one row |
+| A deleted PDF's text stays in another staff member's chat | Deleting or correcting a PDF forgets every chat about that patient | #339 | The other chat forgets it |
+| Saved facts of the staff member enter a patient's answer | The clinic chat recalls no saved facts | #342 | A saved fact is not recalled |
+| A visitor changes the demo for everyone: uploads, edits, deletes, or logs all visitors out | The demo login may only log in and out, pick a patient, read and ask. Every other route refuses it, a new one too; the question limit stays on | #238 | A test tries every route: all but the allowed ones refuse |
+| A visitor types real health details, which a hosted model service would receive | The page says not to type real details; the stored documents are made up | #238 | The notice is on the chat page |
+
+**Going online, what still applies** from the table in the next section, all in [#238](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/238):
+
+- HTTPS only, a `Secure` cookie and the security headers.
+- A server firewall, log in with a key only, and automatic updates.
+- Long random database passwords, and secrets never in git or an image.
+- The proxy sets the visitor's address, so limits count the right one.
+- The crisis guard model is on. If it does not fit on the server, ask the owner.
+- Phoenix, if it runs, is not open to the internet and has a new password.
+
+**Stays open:** a PDF uploaded under the wrong patient is not detected; the page shows the patient's name before an upload.
+Also, whoever runs the setup script and the database can give themselves a clinician account and read everything.
+
 ## Planned: the app on the internet
+
+**Dropped:** the project became the [clinic demo](../clinic/README.md), so these planned parts will not be built: leases (#227), alerts (#230), backups (#236), privacy text and download (#239), the runbook (#240), remote MCP (#243), reports of a wrong answer (#245), off switches (#278) and the waiting line (#332). Their rows below are marked "Dropped".
 
 **Planned for the live app. Some parts, such as login and limits, are already built.** The model above is for one laptop. This redoes it for Project 4.2; the sections above stay
 true until the named issue is built.
@@ -232,30 +267,30 @@ true until the named issue is built.
 | Cross-site request, framing, script | `SameSite=Lax`, a write needs `Origin`, `frame-ancestors`, Content-Security-Policy, text never shown as HTML | #220 | Partly: the server that serves the built page must send the headers (#238) | `tests/core/test_allowed_callers.py`, `web/e2e/framing.spec.ts`. To add: the headers on the server |
 | One user reaches another's data | The user comes from the session only; every query filters by it; a test walks every route with two users | #220 | Built | `tests/test_user_id.py`, `tests/core/test_every_route_needs_a_session.py` |
 | The model's SQL reads another user | A view filtered by a setting the model's SQL cannot change; `set_config` revoked | #220 | Built | `tests/agent/test_database.py` |
-| Flood, one user takes the model | Limits per user, one question each, a line with a 30 s limit (not built), crisis never limited | #235, #332 | Partly: no waiting line | `tests/core/test_rate_limits.py`. To add: the line and its 30 s limit |
+| Flood, one user takes the model | Limits per user, one question each, a line with a 30 s limit (not built), crisis never limited | #235, #332 | Partly: the waiting line is dropped | `tests/core/test_rate_limits.py`. To add: the line and its 30 s limit |
 | One user floods the crisis guard, so others are checked by the phrase lists only | Its own limit per user; the lists always run; every refusal shows the emergency numbers | #235 | Built | `tests/core/test_rate_limits.py` |
 | Faked client address | The proxy sets it; the TS API replaces whatever the browser sent | #235 | Partly: no proxy yet | `api/tests/limits.test.ts`. To add: a check through the proxy |
 | Hostile PDF | Size and page caps, child process killed after 5 s, memory cap (Linux), read-only disk, no root | #222, #238 | Partly: no read-only disk or non-root user | `tests/ask_notes/test_pdf_check.py`. To add: both, in the container |
 | Break-in spreads | Own database user per program, networks with no internet for Python, TS API, Postgres and Ollama | #238 | Partly: database users only | `tests/ask_notes/test_worker_user.py`. To add: Python, TS API, Postgres and Ollama can not reach the internet |
-| Health text in logs, traces, alerts | Ids and numbers only; a canary test over the whole app | #229, #230, #232 | Partly: no alerts or whole-app canary | `tests/core/test_tracing.py`, `tests/core/test_redact.py`. To add: the canary test (#232) |
-| A report of a wrong answer holds health text | Sent only by the user, after seeing it; 30 days; the app cannot read it back; the one table the canary allows | #245, #232 | Not built | To add: only the sent text is saved, and it goes after 30 days |
+| Health text in logs, traces, alerts | Ids and numbers only; a canary test over the whole app | #229, #230, #232 | Partly: no whole-app canary; alerts are dropped | `tests/core/test_tracing.py`, `tests/core/test_redact.py`. To add: the canary test (#232) |
+| A report of a wrong answer holds health text | Sent only by the user, after seeing it; 30 days; the app cannot read it back; the one table the canary allows | #245, #232 | Dropped | To add: only the sent text is saved, and it goes after 30 days |
 | Someone changes a saved PDF on the disk | The hash is checked on every open and read; refused, audit row, alert | #280, #230 | Not built | To add: a changed file is refused and audited |
 | Hidden text in a PDF | The upload says so. It is still treated as data, as today | #280 | Not built | To add: the warning on a PDF with hidden text |
-| Guessing across many accounts goes unnoticed | An alert on failed log ins, all accounts together | #230 | Not built | To add: the alert fires after 20 failed log ins |
-| Something goes wrong and the only choice is to close the site | Off switches for answers, saves, uploads and the demo; the emergency check stays on | #278, #238 | Not built | To add: each switch refuses, and the emergency check still answers |
+| Guessing across many accounts goes unnoticed | An alert on failed log ins, all accounts together | #230 | Dropped | To add: the alert fires after 20 failed log ins |
+| Something goes wrong and the only choice is to close the site | Off switches for answers, saves, uploads and the demo; the emergency check stays on | #278, #238 | Dropped | To add: each switch refuses, and the emergency check still answers |
 | A long prompt pushes out the rules or the question | Database rows, older messages and low-ranked results are shortened first; a prompt still too long is not sent | #229 | Built | `tests/core/test_llm.py` |
 | A trace outlives the account it came from | Traces hold no user id, so deleting an account does not remove them: Phoenix deletes those older than 30 days at its next clean-up | #229 | Built, as a Phoenix setting | To add: the retention setting is checked on the server |
 | Nobody knows what is in the image or which model runs | The image scan lists the packages; a file lists each model with its fingerprint and licence | #238 | Not built | To add: the deploy fails without the model list |
-| Backup stolen | Encrypted with a public key; the private key never on the server | #236 | Not built | To add: the backup opens only with the private key |
-| Deleted data comes back on restore | A deletion list, copied next to the backups every minute and applied after every restore. A deletion in the last minute before a server is lost can come back | #236 | Not built | To add: a restore applies the deletion list |
-| Server, disk or data lost | Daily backup off the server, a restore tried on an empty machine | #236, #242 | Not built | To add: a restore on an empty machine (#242) |
+| Backup stolen | Encrypted with a public key; the private key never on the server | #236 | Dropped | To add: the backup opens only with the private key |
+| Deleted data comes back on restore | A deletion list, copied next to the backups every minute and applied after every restore. A deletion in the last minute before a server is lost can come back | #236 | Dropped | To add: a restore applies the deletion list |
+| Server, disk or data lost | Daily backup off the server, a restore tried on an empty machine | #236, #242 | Dropped | To add: a restore on an empty machine (#242) |
 | Secrets leak | A file only the service reads, different per environment, never in git or an image | #238 | Partly: scans in CI only | CI job `security`. To add: the file is readable by the service only |
 | Vulnerable image or package | Image scan, secret and package scans | #238 | Partly: no image scan | CI job `security`. To add: the image scan |
 | Health text of a save that was never confirmed stays in the database | The row goes on Confirm or Cancel, or after 24 hours; a delete or a note correction clears its question; an account delete removes it | #221 | Built | `tests/agent/test_proposals.py` |
 | Cannot tell what happened | Append-only audit log, built: ids only, one transaction with the change, read by the owner with a command. The service can't change or delete a row, but only when it runs as the writer (`ADMIN_DATABASE_URL` set). Known limit: the writer may delete an account, and can then delete that account's rows with `delete_audit_of` | #221 | Built | `tests/core/test_audit.py` |
-| Breach | A written plan, 72 hours to tell the authority | #239 | Not built | To add: the plan is tried once, on paper |
+| Breach | A written plan, 72 hours to tell the authority | #239 | Dropped | To add: the plan is tried once, on paper |
 | A crisis missed on the server | `GUARD_MODEL` on; if it does not fit in memory, stop and decide | #238 | Not built | To add: `/ready` fails when the guard model is missing |
-| Remote MCP token misuse | Off unless turned on; OAuth with PKCE, read-only, 1-hour tokens | #243 | Not built | To add: it is off by default, and a token expires |
+| Remote MCP token misuse | Off unless turned on; OAuth with PKCE, read-only, 1-hour tokens | #243 | Dropped | To add: it is off by default, and a token expires |
 | Planted text in a note or PDF | As today (D7 to D9, D15, D34): no tool writes without Confirm, quotes and links are checked | built | Built | `app/agent/injection_eval.py` |
 | A swapped model file | The fingerprint of each model is checked at every deploy | #238 | Not built | To add: the deploy fails on a wrong fingerprint |
 | Someone breaks into the server itself | SSH with keys only, a firewall that opens only HTTPS and SSH, automatic system updates | #238 | Not built | To add: a scan from outside and a password log in that is refused |
@@ -272,8 +307,8 @@ The last three rows were added after a review and are in no ticket yet.
 | Health data stays in the browser's cache after log out, on a shared computer | `Cache-Control: no-store` on every `/api` answer, PDFs too | #220 |
 | A session id planted before log in | A new id at every log in, never one the browser brought | #220 |
 | Many log ins at once fill the memory, because Argon2id is heavy by design | At most 2 password checks at the same time | #220 |
-| Someone asks the owner for a reset link in another person's name | The owner sends it only to the address on the account. In the runbook | #240 |
-| The proxy's own log holds addresses and paths | Kept 30 days, no request bodies, named on the privacy page | #238, #239 |
+| Someone asks the owner for a reset link in another person's name | The owner sends it only to the address on the account. The runbook is dropped | #240 |
+| The proxy's own log holds addresses and paths | Kept 30 days, no request bodies (the privacy page is dropped) | #238, #239 |
 | Any container that reaches Ollama can delete or swap its models, staging too | Only Python and the worker share a network with Ollama. Its debug log, which can hold prompts, stays off | #238 |
 
 ### What stays open
