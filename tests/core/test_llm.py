@@ -228,3 +228,13 @@ def test_every_chat_call_turns_thinking_off(monkeypatch: pytest.MonkeyPatch) -> 
     list(llm.chat_stream(MESSAGES))
 
     assert sent == [False] * 5
+
+
+def test_a_digit_counts_as_one_token_more() -> None:
+    assert llm.size("knee") == 4
+    assert llm.size("2026-04-06") == 10 + 8 * llm.CHARS_PER_TOKEN
+    rows = [{"role": "tool", "content": "12 | 2026-04-06 | 7\n" * 2_000}]  # fits by characters alone
+    assert len(rows[0]["content"]) < llm.MAX_PROMPT_CHARS < llm.prompt_chars(rows)
+    for text in ("7" * 1_000, "knee " * 200, "a1" * 500):
+        cut = llm.cut_to(text, 300)
+        assert text.startswith(cut) and 296 <= llm.size(cut) <= 300

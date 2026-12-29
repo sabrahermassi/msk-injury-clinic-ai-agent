@@ -18,7 +18,7 @@ import psycopg
 
 from app.ask_notes.ingest_document import ingest_document, queued_path, remove_unused
 from app.ask_notes.pdf_check import PdfRefused
-from app.core import step_log
+from app.core import step_log, tracing
 from app.core.db import connect
 from app.core.env import require_env
 from app.core.model_call import ModelMissingError
@@ -29,6 +29,8 @@ logger = logging.getLogger(__name__)
 IDLE_S = 2.0  # how often an idle worker looks for a job
 MAX_TRIES = 4  # a job started this often without finishing is `dead`
 WAITS_S = (30, 120, 600)  # before the 2nd, 3rd and 4th try
+LOG_DAYS = 30  # query log rows older than this are deleted; eval rows stay
+LOG_CLEAN_UP_S = 24 * 60 * 60
 JITTER = 0.2  # each wait is up to this much shorter or longer, so jobs don't all come back at once
 RETRIED = {"model_down", "fields_failed", "save_failed"}  # every other refusal gives the same answer each time
 
@@ -71,6 +73,20 @@ def clean_up() -> None:
         remove_unused(sha)
     if half_done := sum(row[0] == "uploading" for row in removed):
         logger.info("removed %s half-done uploads", half_done)
+
+
+def clean_query_log() -> None:
+    """Delete every user's old rows. A failure (setup_db not run again) is logged and must not stop the jobs."""
+    try:
+        with connect(with_vectors=False) as conn:
+            removed = conn.execute(
+                "DELETE FROM query_log WHERE run_id IS NULL AND feature <> 'eval' AND created_at < now() - make_interval(days => %s)", (LOG_DAYS,)
+            ).rowcount
+    except psycopg.Error as error:
+        logger.warning("old query log rows not deleted: %s", type(error).__name__)
+        return
+    if removed:
+        logger.info("deleted %s old query log rows", removed)
 
 
 def claim() -> Claimed | None:
@@ -138,9 +154,16 @@ def read_and_save(job: Claimed, embed_model: str) -> bool:
 
 def process(job: Claimed, embed_model: str) -> None:
     """One try of a job, and what becomes of it."""
+    with tracing.step("pdf_job") as traced:
+        traced.note(job_id=job.id)
+        try_job(job, embed_model, traced)
+
+
+def try_job(job: Claimed, embed_model: str, traced: tracing.Step) -> None:
     try:
         saved = read_and_save(job, embed_model)
     except PdfRefused as error:
+        traced.failed(error)
         if isinstance(error.__cause__, ModelMissingError):  # waiting can't install it
             fail(job, "model_missing", "dead")
         elif error.code in RETRIED:
@@ -150,6 +173,7 @@ def process(job: Claimed, embed_model: str) -> None:
     except JobGone:
         logger.info("job %s is gone: nothing saved", job.id)
     except Exception as error:  # noqa: BLE001 - counted as a failed save; only the type is logged
+        traced.failed(error)
         logger.error("job %s: %s", job.id, type(error).__name__)
         retry(job, "save_failed")
     else:
@@ -179,11 +203,16 @@ def main() -> None:
     use_own_database_user()
     install_log_redaction()
     step_log.setup()
+    tracing.setup()
     embed_model = require_env("EMBED_MODEL")
     stopped = True  # a job may be left `running`
     logger.info("worker started")
+    log_cleaned = float("-inf")
     while True:
         try:
+            if time.monotonic() - log_cleaned >= LOG_CLEAN_UP_S:
+                log_cleaned = time.monotonic()
+                clean_query_log()
             if stopped:
                 requeue_stopped()
                 clean_up()

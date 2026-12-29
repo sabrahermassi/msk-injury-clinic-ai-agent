@@ -1028,3 +1028,8 @@ button.secondary.pane-close {
     animation: none;
   }
 }
+
+.request-id {
+  font-size: var(--text-secondary);
+  color: var(--muted);
+}

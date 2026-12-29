@@ -131,6 +131,7 @@ export async function streamTrace(
   question: string,
   onEvent: (event: TraceEvent) => void,
   signal: AbortSignal,
+  onRequestId: (id: string) => void, // the server's id for this question, shown with an error so it can be reported
 ): Promise<void> {
   const response = await callApi("/api/agent/stream", {
     method: "POST",
@@ -139,6 +140,8 @@ export async function streamTrace(
     signal,
   });
   if (response.status === 400) throw new InvalidQuestionError("The question was rejected.");
+  const id = response.headers.get("X-Request-ID");
+  if (id) onRequestId(id);
   if (!response.ok || response.body === null) throw new Error(`Ask failed: ${response.status}`);
 
   const decoder = new TextDecoder();

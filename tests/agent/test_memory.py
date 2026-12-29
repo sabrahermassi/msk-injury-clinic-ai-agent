@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from ollama import Message  # noqa: TID251 - the type of a message
 
+from app.core import llm
 from app.agent import chat, facts
 from app.agent.agent import AgentResult, PausedRun, PendingWrite, StopReason
 from app.agent.memory import (
@@ -476,3 +477,16 @@ def test_a_model_answer_still_loses_its_ids(capsys: pytest.CaptureFixture[str]) 
     lines = iter(["how bad?", ""])
     chat.run("test-user", read=lambda prompt: next(lines), ask_fn=answer)
     assert "Agent: Severity 8 (2026-04-02)." in capsys.readouterr().out
+
+
+def test_a_too_long_prompt_keeps_the_chat_open(capsys: pytest.CaptureFixture[str]) -> None:
+    lines = iter(["How is my knee?", "hello", ""])
+
+    def too_long_once(question: str, memory: Memory) -> AgentResult:
+        if question != "hello":
+            raise llm.PromptTooLongError(llm.TOO_LONG)
+        return fake_ask(question, memory)
+
+    chat.run("test-user", read=lambda prompt: next(lines), ask_fn=too_long_once)
+    said = capsys.readouterr().out
+    assert llm.TOO_LONG in said and "Agent: answer to hello" in said

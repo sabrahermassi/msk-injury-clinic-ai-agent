@@ -93,6 +93,7 @@ from app.ask_notes.input_check import (
     undoes_warning,
 )
 from app.agent.memory import FACTS_HEADER, NOTES_UNSEARCHED, facts_only
+from app.agent.shorten import shorten
 from app.agent.tools import (
     GOING_BACK,
     MAX_QUESTION_CHARS,
@@ -111,7 +112,7 @@ from app.agent.tools import (
     reporting_reads,
     shown_sum,
 )
-from app.core import llm, query_log
+from app.core import llm, query_log, tracing
 from app.core.accounts import terminal_user
 from app.core.data_label import DATA_LABEL
 from app.core.links import passed_on_links
@@ -567,6 +568,7 @@ class PausedRun:
     notes_failed: bool = False  # a notes tool failed before the pause
     notes_ran: bool = False  # a notes tool succeeded before the pause
     notes_refused: bool = False  # our code refused a notes call before the pause
+    older: int = 0  # how many of the messages after the rules are earlier chat, cut first if a prompt is too long
 
 
 # The model copies ids such as "(note 7422, dated 2026-04-06)" into its answer, and the user never needs them.
@@ -1066,11 +1068,13 @@ def run_agent(
         said = f"{resume.question}\n{question}" if is_answer(question) else question
         asked = resume.asked
         remembered = resume.history
+        older = resume.older
         replies = f"{resume.replies}\n{question}"
     else:
         messages = [{"role": "system", "content": system_prompt()}, *[dict(m) for m in history],
                     {"role": "user", "content": question}]
         said, asked, replies = question, 0, ""
+        older = len(history)
         remembered = "\n".join(str(m.get("content") or "") for m in history)
     result = AgentResult(answer=GAVE_UP, stop_reason="max_steps", model_calls=0, messages=messages)
     notes_failed = notes_failed or (resume is not None and resume.notes_failed)
@@ -1155,7 +1159,7 @@ def run_agent(
         tried = [s for s in result.steps if s.tool in NOTES_TOOLS]
         return PausedRun(said, list(result.messages), asked + 1, by_code=by_code, ran=ran_so_far(), replies=replies, history=remembered,
                          medical=under_warning, notes_failed=broke(), notes_ran=notes_ran or any(s.status == "ran" for s in tried),
-                         notes_refused=notes_refused or any(s.refused for s in tried))
+                         notes_refused=notes_refused or any(s.refused for s in tried), older=older)
 
     def add_step(step: ToolStep) -> None:
         result.steps.append(step)
@@ -1180,7 +1184,7 @@ def run_agent(
         except ToolTimeoutError:
             return f"The {name} tool timed out after {tool_timeout:g} seconds. No result.", "timed_out"
         except Exception as error:  # the model gets the error as the result; the loop goes on
-            if is_database_down(error) or isinstance(error, ModelMissingError):
+            if is_database_down(error) or isinstance(error, (ModelMissingError, llm.PromptTooLongError)):
                 raise
             logger.warning("tool %s returned an error to the model: %s", name, error_summary(error))
             return error_result(name, error), "error"
@@ -1236,7 +1240,7 @@ def run_agent(
 
         call_started = clock()
         try:
-            reply = chat(result.messages, tools)
+            reply = chat(shorten(result.messages, tools, older), tools)
         except llm.StreamTooSlowError:
             clear_draft()  # the unfinished text is not the answer
             result.stop_reason = "time_budget"
@@ -1308,8 +1312,10 @@ def run_agent(
                           and not PERSONAL.search(plain) and not BODY_PART.search(plain))
             turned_away = (unread and ((same_text(draft, OUT_OF_SCOPE) and not other) or unprompted) and not ABOUT_THIS_CHAT.search(plain)
                            and not vague_follow_up(plain) and not ASKS_TO_WRITE.search(said) and not CHANGES_NOTES.search(said))
-            if reads_notes or turned_away or only_empty_searches():  # code runs askNotes itself, then the model answers
-                run_notes_by_code()
+            empty_searches = only_empty_searches()
+            if reads_notes or turned_away or empty_searches:  # code runs askNotes itself, then the model answers
+                with tracing.step("pdf_fallback_search" if empty_searches else None):
+                    run_notes_by_code()
                 off_topic = result.steps[-1].result == NOT_ANSWERED + OUT_OF_SCOPE
                 if turned_away and off_topic and not under_warning and not about_the_user(plain):
                     result.answer = OUT_OF_SCOPE  # both say off-topic: a draft now would be general knowledge
@@ -1357,6 +1363,7 @@ def run_agent(
                     and not REFERS_BACK.search(said)):
                 # In a long chat the 3B model counted from memory and made up the query; asked alone it ran the real one
                 result.messages[1:1 + len(history)] = facts_only(history)
+                older = len(facts_only(history))  # shorten() drops this many: a stale count would drop the question
                 result.messages.pop()  # the made-up draft
                 continue
             result.messages.append({"role": "user", "content": REPAIR.format(problems="\n".join(problems))})

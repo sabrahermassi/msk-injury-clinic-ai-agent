@@ -47,7 +47,7 @@ def worker_url(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
 
 
 def test_the_worker_saves_a_pdf_as_its_own_user(worker_url: str, monkeypatch: pytest.MonkeyPatch,
-                                                models: Models) -> None:  # noqa: F811
+                                                models: Models, caplog: pytest.LogCaptureFixture) -> None:  # noqa: F811
     upload()
     with monkeypatch.context() as patch:
         patch.setenv("DATABASE_URL", "unused")
@@ -56,6 +56,9 @@ def test_the_worker_saves_a_pdf_as_its_own_user(worker_url: str, monkeypatch: py
             assert conn.execute("SELECT current_user").fetchone() == (WORKER,)
         worker.requeue_stopped()
         assert worker.run_next(MODEL)
+        caplog.clear()
+        worker.clean_query_log()  # it may delete old rows: a missing right would be logged
+        assert "not deleted" not in caplog.text
     assert [job["state"] for job in listed()] == ["done"] and len(list_documents(TEST_USER)) == 1
 
 
