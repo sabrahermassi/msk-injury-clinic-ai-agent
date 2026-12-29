@@ -48,7 +48,7 @@ def test_the_list_holds_what_the_role_may_see(patients: tuple[str, str]) -> None
     one, _ = patients
     _, email, session = account("clinician")
     manage.assign(email, one)
-    assert call(session, "GET", "/clinic/patients").json() == {"patients": [{"id": one, "name": "Made Up One"}]}
+    assert call(session, "GET", "/clinic/patients").json() == {"patients": [{"id": one, "name": "Made Up One", "born": None}]}
     assert call(account()[2], "GET", "/clinic/patients").json() == {"patients": []}
     assert call(session, "GET", "/auth/me").json() == {"email": email, "role": "clinician"}
 

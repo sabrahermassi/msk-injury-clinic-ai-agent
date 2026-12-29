@@ -20,9 +20,9 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("The clinic routes", () => {
   it("lists the patients Python says this person may see", async () => {
-    pythonAnswers(200, { patients: [{ id: "pat_1a", name: "Made Up" }] });
+    pythonAnswers(200, { patients: [{ id: "pat_1a", name: "Made Up", born: "1979-05-27" }] });
     const response = await fromPage(app).get("/api/clinic/patients");
-    expect([response.status, response.body]).toEqual([200, { patients: [{ id: "pat_1a", name: "Made Up" }] }]);
+    expect([response.status, response.body]).toEqual([200, { patients: [{ id: "pat_1a", name: "Made Up", born: "1979-05-27" }] }]);
     expect(asked).toEqual(["GET /clinic/patients"]);
   });
 
@@ -49,7 +49,7 @@ describe("The clinic routes", () => {
   ] as const)("%s %s is a 404 for a patient that is not this person's", async (method, path) => {
     pythonAnswers(404, { detail: { code: "no_patient", message: "Patient not found." } });
     const response = await fromPage(app)[method](path);
-    expect([response.status, response.body]).toEqual([404, { error: "Patient not found." }]);
+    expect([response.status, response.body]).toEqual([404, { error: "Patient not found.", code: "no_patient" }]);
   });
 
   const pdfOver = (bytes: number) => Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(bytes)]);

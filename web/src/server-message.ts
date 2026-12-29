@@ -1,7 +1,7 @@
 // Over a limit (429), the database or a model down (503), or a call out of time (504):
 // the TS API says what to do, and pages show it. Any other failure keeps the page's own text.
 
-class Unavailable extends Error {}
+export class Unavailable extends Error {}
 
 // For an api.ts: the error to throw for a failed answer.
 export async function failure(response: Response, fallback: string): Promise<Error> {

@@ -1,14 +1,19 @@
 import { callApi } from "./call-api";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Fold from "./Fold";
-import { failure, messageFor } from "./server-message";
+import { failure, messageFor, Unavailable } from "./server-message";
 
 type What = "PDF" | "note" | "fact";
 
 async function deleteAt(url: string): Promise<void> {
   const response = await callApi(url, { method: "DELETE" });
-  // 404: already gone, for example when the answer to the first try was lost.
-  if (!response.ok && response.status !== 404) throw await failure(response, "Deleting failed");
+  if (response.status === 404) {
+    // no_patient: access was removed and the PDF is still saved. Any other 404 is already gone (a first answer was lost).
+    const body: { code?: unknown } | null = await response.json().catch(() => null);
+    if (body?.code === "no_patient") throw new Unavailable("This patient is no longer assigned to you, so nothing was deleted.");
+    return;
+  }
+  if (!response.ok) throw await failure(response, "Deleting failed");
 }
 
 // The second click, to confirm. `onBusy` tells the row that a delete is on its way.

@@ -58,7 +58,7 @@ The addresses (Python has the same paths without `/api`):
 
 | Route | Does |
 | --- | --- |
-| `GET /api/clinic/patients` | A clinician's assigned patients; all names for an admin; none for anyone else |
+| `GET /api/clinic/patients` | A clinician's assigned patients, each with their date of birth; all for an admin; none for anyone else |
 | `GET /api/clinic/patients/{patient}/documents` | That patient's PDFs |
 | `POST /api/clinic/patients/{patient}/documents` | Upload one PDF |
 | `GET /api/clinic/patients/{patient}/documents/jobs` | Upload status |

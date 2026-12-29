@@ -322,7 +322,7 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 
 ## Planned for the clinic
 
-**Built** (migration `015_clinic.sql`, `app/clinic/`): the tables, the access check, the owner commands, patient removal
+**Built** (migrations `015_clinic.sql` and `016_patient_born.sql`, `app/clinic/`): the tables, the access check, the owner commands, patient removal
 and the web routes.
 The reasons are in the [clinic design](../clinic/README.md).
 
@@ -341,6 +341,7 @@ CREATE TABLE patient_access (
 ALTER TABLE audit_log ADD COLUMN patient_id TEXT;    -- whose data the action touched; null outside the clinic
 ```
 
+- **`patients.born`** (`DATE`, null when not known) is shown beside the name, because two patients can share one.
 - **A clinic document's `user_id` is the patient's id,** in `documents`, `jobs` and through them `chunks`. No column is added there.
 - **The other rows keep the staff member's id:** `sessions`, `query_log`, `rate_events` and `audit_log`.
 - **Who did what to whom** is an `audit_log` row: `user_id` is the staff member, `patient_id` the patient. The worker's

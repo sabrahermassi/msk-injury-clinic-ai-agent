@@ -4,7 +4,7 @@ import SavedDocuments from "../documents/SavedDocuments";
 import { useUploads } from "../documents/useUploads";
 import Failed from "../journal/Failed";
 import { messageFor } from "../server-message";
-import { fetchPatients, patientDocuments, type Patient } from "./api";
+import { fetchPatients, patientDocuments, patientLabel, type Patient } from "./api";
 import "../journal/JournalPage.css";
 import "./PatientsPage.css";
 
@@ -68,7 +68,7 @@ export default function PatientsPage({ visit }: { visit: number }) {
                 </option>
                 {patients.map((patient) => (
                   <option key={patient.id} value={patient.id}>
-                    {patient.name}
+                    {patientLabel(patient)}
                   </option>
                 ))}
               </select>
@@ -95,8 +95,8 @@ function PatientFiles({ patient, reload }: { patient: Patient; reload: number })
   const uploads = useUploads(true, base);
   return (
     <>
-      <PdfUpload {...uploads} hint={`For ${patient.name} · up to 50 MB and 500 pages each`} />
-      <SavedDocuments base={base} title={`${patient.name}'s documents`} uploaded={uploads.finished + reload} />
+      <PdfUpload {...uploads} hint={`For ${patientLabel(patient)} · up to 50 MB and 500 pages each`} />
+      <SavedDocuments base={base} title={`Documents for ${patientLabel(patient)}`} uploaded={uploads.finished + reload} />
     </>
   );
 }
