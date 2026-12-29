@@ -243,7 +243,7 @@ true until the named issue is built.
 | Guessing across many accounts goes unnoticed | An alert on failed log ins, all accounts together | #230 |
 | Something goes wrong and the only choice is to close the site | Off switches for answers, saves, uploads and the demo; the emergency check stays on | #278, #238 |
 | A long prompt pushes out the rules or the question | Database rows, older messages and low-ranked results are shortened first; a prompt still too long is not sent | #229 |
-| A trace outlives the account it came from | Traces hold no user id, so deleting an account does not remove them: they expire after 30 days | #229 |
+| A trace outlives the account it came from | Traces hold no user id, so deleting an account does not remove them: Phoenix deletes those older than 30 days at its next clean-up | #229 |
 | Nobody knows what is in the image or which model runs | The image scan lists the packages; a file lists each model with its fingerprint and licence | #238 |
 | Backup stolen | Encrypted with a public key; the private key never on the server | #236 |
 | Deleted data comes back on restore | A deletion list, copied next to the backups every minute and applied after every restore. A deletion in the last minute before a server is lost can come back | #236 |
