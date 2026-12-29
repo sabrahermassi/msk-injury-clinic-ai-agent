@@ -9,10 +9,16 @@ const LABELS: Record<Status, string> = {
   saved: "Saved",
   already: "Already saved",
   refused: "Not saved",
-  unsure: "Check your documents", // the result is not known: the PDF may be saved
+  unsure: "Check saved documents", // the result is not known: the PDF may be saved
 };
 
-export default function PdfUpload({ uploads, busy, unreachable, uploadAll }: ReturnType<typeof useUploads>) {
+export default function PdfUpload({
+  uploads,
+  busy,
+  unreachable,
+  uploadAll,
+  hint = "Up to 10 MB and 50 pages each",
+}: ReturnType<typeof useUploads> & { hint?: string }) {
   return (
     <section className="upload-card">
       <label className={busy ? "file-pick busy" : "file-pick"}>
@@ -29,7 +35,7 @@ export default function PdfUpload({ uploads, busy, unreachable, uploadAll }: Ret
           }}
         />
         <span className="file-pick-button">{busy ? "Uploading…" : "Choose PDFs"}</span>
-        <span className="file-pick-hint">Up to 10 MB and 50 pages each</span>
+        <span className="file-pick-hint">{hint}</span>
       </label>
 
       {unreachable && (

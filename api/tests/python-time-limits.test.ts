@@ -57,7 +57,7 @@ const TOO_SLOW = "The AI service took too long to answer. Try again. If it happe
 const SAVE = "Saving this note took too long. It may still finish. You can try again: the same note is not saved twice.";
 const CONFIRM = "This may still have been saved. Check your journal before you try again.";
 const HIGHLIGHTS = "The highlights could not be made right now. Try again.";
-const UPLOAD = "Uploading this PDF took too long. It may still be read: check your documents, then try again.";
+const UPLOAD = "Uploading this PDF took too long. It may still be read: check the saved documents, then try again.";
 const FIELDS = { doc_date: null, doctor: null, clinic: null, diagnosis: null, medications: null, follow_ups: null, body_part: null, doc_type: null };
 const KEYS = { conversation_id: "11111111-1111-4111-8111-111111111111", key: "22222222-2222-4222-8222-222222222222" };
 
