@@ -21,6 +21,9 @@ import re
 import threading
 import time
 from collections import OrderedDict
+from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
+from contextvars import ContextVar
 from typing import Literal
 
 from ollama import Client  # noqa: TID251 - the safety model has its own short time limit
@@ -43,6 +46,15 @@ REMEMBER_AT_MOST = 128
 _verdicts: OrderedDict[str, tuple[float, bool]] = OrderedDict()
 _verdicts_lock = threading.Lock()  # the router, chat and MCP threads share it; never held during a model call
 CODE = re.compile(r"S(?:1[0-4]|[1-9])")  # Llama Guard 3's categories S1 to S14
+
+
+# The web page's limit on one user's guard calls (app/agent/router.py). None: the terminal, MCP and evals have no limit.
+_gate: ContextVar[Callable[[], AbstractContextManager[bool]] | None] = ContextVar("guard_gate", default=None)
+
+
+def limit_checks(gate: Callable[[], AbstractContextManager[bool]]) -> None:
+    """For the rest of this request, a model call runs only when `gate` says it may."""
+    _gate.set(gate)
 
 
 def guard_model() -> str | None:
@@ -164,11 +176,15 @@ def guard_says_crisis(text: str) -> bool | None:
         remembered = _verdicts.get(key)
         if remembered is not None and time.monotonic() - remembered[0] < REMEMBER_SECONDS:
             return remembered[1]
-    try:
-        verdict = is_self_harm(ask_guard(text, model))  # no lock held: a model call takes up to 5 s
-    except Exception as error:  # noqa: BLE001  (any failure: the lists still decide, the answer goes on)
-        logger.warning("guard model failed (%s), only the emergency lists decided", type(error).__name__)
-        return None
+    gate = _gate.get()
+    with gate() if gate else nullcontext(True) as allowed:
+        if not allowed:
+            return None  # over this user's limit: the lists decide alone, and the next message is checked again
+        try:
+            verdict = is_self_harm(ask_guard(text, model))  # no lock held: a model call takes up to 5 s
+        except Exception as error:  # noqa: BLE001  (any failure: the lists still decide, the answer goes on)
+            logger.warning("guard model failed (%s), only the emergency lists decided", type(error).__name__)
+            return None
     with _verdicts_lock:
         _verdicts[key] = (time.monotonic(), verdict)
         _verdicts.move_to_end(key)

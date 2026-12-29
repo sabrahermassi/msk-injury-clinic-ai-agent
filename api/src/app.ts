@@ -1,5 +1,6 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import { allowedCallersOnly } from "./allowed-callers.js";
+import { TRUSTED_PROXIES } from "./config.js";
 import { askNotesRoutes } from "./ask-notes/routes.js";
 import { authRoutes } from "./auth/routes.js";
 import type { AuthClient } from "./auth/python-client.js";
@@ -37,6 +38,7 @@ function badBody(error: unknown, _req: Request, res: Response, next: NextFunctio
 // One TS API for every project: each project adds its own routes here.
 export function createApp(clients: Clients) {
   const app = express();
+  if (TRUSTED_PROXIES > 0) app.set("trust proxy", TRUSTED_PROXIES);
   app.use(privateAnswers); // first, so a refusal has the headers too
   app.use(allowedCallersOnly); // before express.json(), so a foreign website is refused before its body is read
   app.use(express.json());

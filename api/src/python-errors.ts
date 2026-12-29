@@ -1,6 +1,6 @@
 import type { Response as ExpressResponse } from "express";
 import { z } from "zod";
-import { refusedNoSession } from "./python.js";
+import { refusedByPython } from "./python.js";
 
 // How a failed call to Python reaches the page, for every project's client and routes.
 
@@ -46,10 +46,10 @@ export function ranOutOfTime(error: unknown): boolean {
 
 export const TOO_SLOW = "The AI service took too long to answer. Try again. If it happens again, restart the AI service.";
 
-// For a route: 401 when not logged in, 503 with Python's message, 504 on a time-out,
+// For a route: 401 when not logged in, 429 over a limit, 503 with Python's message, 504 on a time-out,
 // or 502 with the route's own text for any other failure.
 export function sendFailure(res: ExpressResponse, error: unknown, fallback: string, tooSlow = TOO_SLOW): void {
-  if (refusedNoSession(res, error)) return;
+  if (refusedByPython(res, error)) return;
   console.error(error);
   if (error instanceof PythonUnavailable) res.status(503).json({ error: error.message });
   else if (ranOutOfTime(error)) res.status(504).json({ error: tooSlow });

@@ -21,7 +21,7 @@ from cryptography.exceptions import InvalidKey
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 from psycopg import sql
 
-from app.core import audit
+from app.core import audit, rate_limits
 from app.core.allowed_callers import DEFAULT_ORIGINS, from_setting
 from app.core.db import DATABASE_DOWN, connect, is_database_down
 
@@ -217,6 +217,9 @@ def reset_password(code: str, password: str) -> None:
         conn.execute("UPDATE login_links SET used_at = now() WHERE user_id = %s AND used_at IS NULL", (user_id,))
         conn.execute("UPDATE users SET password_hash = %s WHERE id = %s", (password_hash, user_id))
         conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+        email = conn.execute("SELECT email FROM users WHERE id = %s", (user_id,)).fetchone()
+        if email is not None and email[0] is not None:  # wrong passwords before the reset no longer block the log in
+            rate_limits.clear(conn, rate_limits.PASSWORDS_BY_EMAIL, email[0])
         audit.record(conn, "password_reset", user_id)
 
 

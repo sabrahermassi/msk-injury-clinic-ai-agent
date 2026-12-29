@@ -74,6 +74,8 @@ def fill(user_id: str, hashes: tuple[str, ...]) -> None:
     with connect(with_vectors=False) as conn:
         conn.execute("INSERT INTO jobs (user_id, file_hash, original_name, state) VALUES (%s, %s, 'made-up.pdf', 'waiting')",
                      (user_id, hashes[0]))
+    with connect(with_vectors=False) as conn:
+        conn.execute("INSERT INTO rate_events (user_id, kind) VALUES (%s, 'notes')", (user_id,))
     proposals.save(user_id, str(uuid.uuid4()), str(uuid.uuid4()), "addNote", {"text": "made up"}, "made up")
     accounts.make_reset(user_id)
 

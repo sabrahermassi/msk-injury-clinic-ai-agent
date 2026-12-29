@@ -76,6 +76,7 @@ export const JobList = z.object({ jobs: z.array(Job) });
 export const REFUSALS = {
   not_pdf: 415,
   too_large: 413,
+  library_full: 409,
   too_many_pages: 422,
   no_text: 422,
   empty: 422,

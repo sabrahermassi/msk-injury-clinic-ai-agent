@@ -585,7 +585,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
         error:
           error instanceof InvalidQuestionError
             ? "The question was rejected. Check it isn't empty or longer than 2000 characters."
-            : "Connection lost.",
+            : messageFor(error, "Connection lost."),
       });
       dropAutoRead(index);
     } finally {

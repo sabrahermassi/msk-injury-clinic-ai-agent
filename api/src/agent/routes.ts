@@ -1,7 +1,7 @@
 import { Router, type Response } from "express";
 import { AgentEvent, AgentRequest, ConfirmRequest, ConfirmResult } from "./schemas.js";
 import { deleteRoute } from "../delete-route.js";
-import { refusedNoSession } from "../python.js";
+import { refusedByPython } from "../python.js";
 import { PythonError, ranOutOfTime, sendFailure, streamFailure, TOO_SLOW } from "../python-errors.js";
 import type { AgentClient } from "./python-client.js";
 
@@ -44,7 +44,7 @@ export function agentRoutes(python: AgentClient): Router {
       }
     } catch (error) {
       if (!controller.signal.aborted) {
-        if (refusedNoSession(res, error)) return;
+        if (refusedByPython(res, error)) return;
         console.error(error);
         const message = streamFailure(error, "Connection to the AI service was lost.");
         // lost: events were already sent and Python said nothing about the run, so the page keeps the words it has
@@ -77,7 +77,7 @@ export function agentRoutes(python: AgentClient): Router {
       }
       res.status(502).json({ error: "The AI service sent something unexpected." });
     } catch (error) {
-      if (refusedNoSession(res, error)) return;
+      if (refusedByPython(res, error)) return;
       console.error(error);
       if (ranOutOfTime(error)) {
         // Python may still finish the save, and then it forgets the key: Confirm again would get a 404 for a note that was saved.

@@ -13,6 +13,7 @@ from app.ask_notes.ingest import (
     get_note,
     ingest_note,
 )
+from app.core import rate_limits
 from app.core.auth_router import CurrentUser
 from app.core.env import require_env
 from app.core.request_limits import StrictRequest
@@ -61,7 +62,11 @@ class NoteFieldsRequest(StrictRequest):
 @router.post("/notes")
 def save_note_endpoint(request: NoteRequest, user: CurrentUser) -> IngestResult:
     """Save a note: extract its fields, chunk it, embed the chunks. Saving it again changes nothing."""
-    return ingest_note(request.text, require_env("EMBED_MODEL"), user.id)
+    with rate_limits.reserved(rate_limits.of_user(rate_limits.NOTES, user.id)) as counted:
+        result = ingest_note(request.text, require_env("EMBED_MODEL"), user.id)
+    if not result.created:  # saved before: not a new note
+        rate_limits.give_back(counted)
+    return result
 
 
 @router.get("/notes/{note_id}")

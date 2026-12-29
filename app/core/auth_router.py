@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field, field_validator
 
-from app.core import accounts
+from app.core import accounts, rate_limits
 from app.core.request_limits import StrictRequest
 
 
@@ -84,6 +84,20 @@ def session_id(x_session_id: str | None = Header(default=None)) -> str:
     return x_session_id
 
 
+def client_address(x_client_address: str | None = Header(default=None)) -> str:
+    """The browser's network address, as the TS API saw it: it replaces whatever the browser sent in this header."""
+    return x_client_address or "unknown"
+
+
+ClientAddress = Annotated[str, Depends(client_address)]
+
+
+def password_tries(email: str, address: str) -> list[rate_limits.Counted]:
+    """What a password check counts against, before the password is looked at."""
+    return [rate_limits.of_key(rate_limits.PASSWORDS_BY_EMAIL, accounts.clean_email(email) or email.strip().lower()),
+            rate_limits.of_key(rate_limits.PASSWORDS_BY_ADDRESS, address)]
+
+
 def current_user(sid: str = Depends(session_id)) -> accounts.User:
     user = accounts.signed_in(sid)
     if user is None:
@@ -100,10 +114,12 @@ WEAK_PASSWORD = (422, "weak_password",
 
 
 @router.post("/login")
-def log_in_endpoint(request: LogInRequest) -> SessionStarted:
+def log_in_endpoint(request: LogInRequest, address: ClientAddress) -> SessionStarted:
+    counted = rate_limits.count(*password_tries(request.email, address))  # over the limit, the right password too
     sid = accounts.log_in(request.email, request.password)
     if sid is None:
         raise refusal(401, "bad_login", "The email or the password is wrong. Try again, or ask for a reset link.")
+    rate_limits.give_back(counted)  # it was right
     return SessionStarted(session_id=sid)
 
 
@@ -123,7 +139,8 @@ def me_endpoint(user: CurrentUser) -> Me:
 
 
 @router.post("/invite")
-def accept_invite_endpoint(request: InviteRequest) -> SessionStarted:
+def accept_invite_endpoint(request: InviteRequest, address: ClientAddress) -> SessionStarted:
+    rate_limits.count(rate_limits.of_key(rate_limits.LINKS, address))  # every try counts
     try:
         return SessionStarted(session_id=accounts.accept_invite(request.code, request.email, request.password))
     except accounts.BadLink as error:
@@ -136,7 +153,8 @@ def accept_invite_endpoint(request: InviteRequest) -> SessionStarted:
 
 
 @router.post("/reset", status_code=204)
-def reset_endpoint(request: ResetRequest) -> None:
+def reset_endpoint(request: ResetRequest, address: ClientAddress) -> None:
+    rate_limits.count(rate_limits.of_key(rate_limits.LINKS, address))
     try:
         accounts.reset_password(request.code, request.password)
     except accounts.BadLink as error:

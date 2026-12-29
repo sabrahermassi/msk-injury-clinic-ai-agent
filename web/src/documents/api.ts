@@ -54,7 +54,7 @@ async function uploadFailure(response: Response): Promise<UploadFailed> {
   if (typeof body === "object" && body !== null) {
     const { detail, error } = body as { detail?: { code?: unknown; message?: unknown }; error?: unknown };
     if (typeof detail?.message === "string") return new UploadFailed(detail.message, typeof detail.code !== "string");
-    if (typeof error === "string") return new UploadFailed(error, true);
+    if (typeof error === "string") return new UploadFailed(error, response.status !== 429); // over a limit: not saved
   }
   return new UploadFailed(UPLOAD_FALLBACK, true);
 }

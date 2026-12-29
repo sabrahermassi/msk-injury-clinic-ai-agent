@@ -16,6 +16,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import Field, field_validator, model_validator
 
 from app.ask_notes.router import reject_nul
+from app.core import rate_limits
 from app.core.auth_router import CurrentUser
 from app.core.env import require_env
 from app.core.request_limits import StrictRequest
@@ -99,5 +100,6 @@ def summary_endpoint(user: CurrentUser, date_from: date | None = None, date_to: 
 
 @router.post("/journal/summary/highlights")
 def highlights_endpoint(request: HighlightsRequest, user: CurrentUser) -> Highlights:
+    rate_limits.count(rate_limits.of_user(rate_limits.SUMMARIES, user.id))
     return highlights(user.id, body_part=request.body_part, date_from=request.date_from, date_to=request.date_to,
                       skip=request.skip)

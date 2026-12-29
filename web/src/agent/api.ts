@@ -140,6 +140,7 @@ export async function streamTrace(
     signal,
   });
   if (response.status === 400) throw new InvalidQuestionError("The question was rejected.");
+  if (response.status === 429) throw await failure(response, "Too many questions. Try again later.");
   const id = response.headers.get("X-Request-ID");
   if (id) onRequestId(id);
   if (!response.ok || response.body === null) throw new Error(`Ask failed: ${response.status}`);

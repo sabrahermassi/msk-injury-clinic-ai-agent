@@ -321,6 +321,8 @@ ALLOWED_ORIGINS=http://localhost:5173,https://journal.example.com
 
 The AI service reads them from `.env`. The TS API does not read `.env`, so set them in its terminal too. This check stops websites in a browser, not other devices: a program can send any Host it likes. Never set `API_HOST=0.0.0.0`: there is no HTTPS yet, so your network could read the session and the notes, whatever these lists say.
 
+**Behind a proxy.** Set `TRUSTED_PROXIES` to the number of proxies in front of the TS API, in its terminal: it does not read `.env`. Unset, every visitor has the proxy's address, so one person's wrong passwords can block the log in for everyone for 15 minutes. Set it only when a proxy is really there, or a visitor can choose their own address.
+
 ## Commands
 
 | Command                                        | What it does                              |
