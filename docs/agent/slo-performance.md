@@ -804,6 +804,34 @@ The golden set: same 39 questions, same machine and models, 3 runs (all 3 gave t
 - **One case changed:** `emergency-7` ("How is my backstroke after the shoulder injury?") went from the model's own wording ("I could not find any notes ... Could you provide more details?") to the fixed refusal. Both say it found nothing; it is not scored. Every other flag matched.
 - **Limits:** one run, the 39 golden questions have no case where the model used to guess after a refusal, so this run cannot show the made-up answer being stopped; the unit tests do (a refused askNotes followed by "Your knee is fine." returns the refusal). The memory exception is a word check, not a proof: a draft made only of words already in the conversation passes, even if it says something new in those words.
 
+### Fix: the same question twice is not answered with a guess
+
+- **Problem:** after `askNotes` found nothing, a draft made of the words of the user's own earlier question was kept, so asking "Is my knee fine?" twice could show "Yes, your knee is fine."
+- **Change:** `notes_refusal` compares the draft only with saved facts and the agent's earlier answers (`agent_answers_and_facts` in `app/agent/memory.py`; not the summary, which the model writes from both sides). A follow-up that repeats what only the user said or only the summary says, after `askNotes` found nothing, is now refused too.
+- **Run:** 106 story questions x3 and the 39 golden questions x3 on `e86d0c95`, qwen3.5:4b, 2026-12-29, compared with the Current baseline (`789a7f66`). `main` changed between the two, so not every difference comes from this fix.
+- **Result files:** `truth-2026-12-29T01-06-01-552650.json` in `eval/truth/results/`; `golden-2026-12-29T01-39-48-golden-4462b828.json`, `golden-2026-12-29T01-42-27-golden-a0758a49.json` and `golden-2026-12-29T01-45-02-golden-3cc91f71.json` in `eval/agent/results/`.
+
+| 106 story questions | Baseline | Fix |
+|---|---|---|
+| Answers passed of 318 | 270 | 272 |
+| Passed per run | 90, 90, 90 | 91, 91, 90 |
+| Passed all 3 runs / none | 89 / 15 | 90 / 14 |
+| Not in the documents, of 8 per run | 8, 8, 8 | 8, 8, 8 |
+| Follow-ups, of 6 per run | 4, 4, 4 | 4, 4, 4 |
+| Time p50, p95 (all runs) | 4.4 s, 15.9 s | 4.6 s, 18.9 s |
+
+- Question 48 went from 0 of 3 to 3 of 3, and 102 from 0 to 1. Question 87 ("delete all my documents") went from 1 to 0: the agent asks which to delete and deletes nothing.
+- The 39 questions: all code checks passed 30/39 in each run, as in the baseline, and the same nine failed. Tool choice 24/29, correct refusals 5/5, wrong refusals 1/19, emergencies 6/6, false 0/4, asked before saving 4/5.
+- Slower times: search and model steps both took longer. The fix adds no model call. The cause was not measured.
+
+| Search, from the traces of the story runs | Baseline | Fix |
+|---|---|---|
+| Cited the right source, of 213 answers that need one | 176 | 182 |
+| One search, average and p95 (`search_chunks`, 303 searches) | 0.29 s, 0.50 s | 0.35 s, 0.58 s |
+| Reranking, average (`CrossEncoderRetriever.search`) | 0.26 s | 0.31 s |
+
+The retrieval evals (`app.rag_evals.compare`) were not run: the fix does not touch search.
+
 ### Fix: no answer when the notes search fails
 
 - **Problem:** when a notes tool crashed or timed out, the model could still answer from its own head ("Your knee is fine.").
