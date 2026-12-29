@@ -17,11 +17,11 @@ def midnight(day: date) -> datetime:
     return datetime.combine(day, time.min).astimezone()
 
 
-def read_rows(user_id: str | None, first: date | None, last: date | None, page: int) -> list[tuple[datetime, str | None, str, str | None, str, str]]:
+def read_rows(user_id: str | None, first: date | None, last: date | None, page: int) -> list[tuple[datetime, str | None, str, str | None, str, str, str | None]]:
     """One page. No user: every row, also those with no user (failed log ins, deleted accounts)."""
     with connect(with_vectors=False, read_limits=True) as conn:
         rows = conn.execute(
-            "SELECT at, user_id, action, thing_id, result, request_id::text FROM audit_log"
+            "SELECT at, user_id, action, thing_id, result, request_id::text, patient_id FROM audit_log"
             " WHERE (%(user)s::text IS NULL OR user_id = %(user)s)"
             " AND (%(start)s::timestamptz IS NULL OR at >= %(start)s)"
             " AND (%(end)s::timestamptz IS NULL OR at < %(end)s)"
@@ -29,7 +29,7 @@ def read_rows(user_id: str | None, first: date | None, last: date | None, page: 
             {"user": user_id, "start": midnight(first) if first else None, "end": midnight(last + timedelta(days=1)) if last else None,
              "limit": PAGE, "offset": (page - 1) * PAGE},
         ).fetchall()
-    return [(row[0], row[1], row[2], row[3], row[4], row[5]) for row in rows]
+    return [(row[0], row[1], row[2], row[3], row[4], row[5], row[6]) for row in rows]
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -43,8 +43,8 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("--page starts at 1")
     user_id = terminal_user(args.user, "--user") if args.user else None
     rows = read_rows(user_id, args.first, args.last, args.page)
-    for at, user, action, thing, result, request_id in rows:
-        print(f"{at.astimezone():%Y-%m-%d %H:%M:%S}  {user or '-'}  {action}  {thing or '-'}  {result}  {request_id}")
+    for at, user, action, thing, result, request_id, patient in rows:
+        print(f"{at.astimezone():%Y-%m-%d %H:%M:%S}  {user or '-'}  {action}  {thing or '-'}  {result}  {request_id}  {patient or '-'}")
     if not rows:
         print("No rows.")
     elif len(rows) == PAGE:

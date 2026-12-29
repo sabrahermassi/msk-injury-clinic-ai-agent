@@ -13,7 +13,7 @@ from app.ask_notes import dead_jobs, jobs, worker
 from app.ask_notes.pdf_check import PdfRefused
 from app.clinic import manage
 from app.clinic.router import router
-from app.core import rate_limits
+from app.core import audit_report, rate_limits
 from app.core.db import connect
 from app.core.request_limits import same_path
 from tests.ask_notes.test_ingest_document import MODEL, Models, models, pdf  # noqa: F401
@@ -107,7 +107,8 @@ def test_an_upload_whose_file_is_not_written_leaves_no_row(
     assert [row for row in audit_rows(one) if row[1] == "pdf_uploaded"] == []
 
 
-def test_restarting_a_patients_dead_job_names_no_staff_member(patients: tuple[str, str], models: Models) -> None:  # noqa: F811
+def test_restarting_a_patients_dead_job_names_no_staff_member(
+        patients: tuple[str, str], models: Models, capsys: pytest.CaptureFixture[str]) -> None:  # noqa: F811
     one, _ = patients
     job = jobs.submit(pdf(), "made-up.pdf", MODEL, one, actor_id=account("clinician")[0])
     assert isinstance(job, int)
@@ -115,6 +116,9 @@ def test_restarting_a_patients_dead_job_names_no_staff_member(patients: tuple[st
         conn.execute("UPDATE jobs SET state = 'dead', code = 'model_down', finished_at = now() WHERE id = %s", (job,))
     assert dead_jobs.start(job) == "started"
     assert (None, "owner_restart_job") in audit_rows(one)
+    capsys.readouterr()
+    audit_report.main([])
+    assert any("owner_restart_job" in line and line.endswith(one) for line in capsys.readouterr().out.splitlines())
 
 
 @pytest.mark.parametrize(("path", "found"), [

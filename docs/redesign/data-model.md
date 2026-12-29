@@ -430,7 +430,7 @@ the writer may run them: `delete_audit_of` (a deleted account's rows; it refuses
 - `account_deleted` and a failed log in with an unknown email have no user. Reads of single notes and lists are not recorded.
 - `move-data` does not move audit rows: they say who did it at the time.
 - `request_id` is the query log's id where there is one, else one random id for each request.
-- The owner reads it with `app.core.audit_report`, 50 rows at a time. Its dates and times are in the computer's timezone.
+- The owner reads it with `app.core.audit_report`, 50 rows at a time; each line ends with the patient's id, or `-`. Its dates and times are in the computer's timezone.
 
 ### Jobs and generations
 
