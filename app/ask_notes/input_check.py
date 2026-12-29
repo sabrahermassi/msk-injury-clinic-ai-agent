@@ -111,17 +111,23 @@ def asking_about_a_patient() -> bool:
     return _patient.get()
 
 
-# The writer speaking about themselves. When in doubt the crisis message wins: a statement that is no question counts too.
-ABOUT_THE_WRITER = re.compile(
-    r"\b(?:myself|i'?m|i am|i'?ve|i feel|i want|i wanna|i wish|wish i|i took|i have been|i overdosed|my (?:own )?life"
-    r"|should i|can i|how (?:to|do i|can i))\b",
+# Asking to be told something, not speaking about oneself: "Can I see...", "I want to know if...", "my patient"
+ASKING_FOR_FACTS = re.compile(
+    r"\b(?:can|could|may) i (?:see|read|get|have|find|check)\b|\bi(?:'d| would)? (?:want|need|like) to (?:know|see|read|check)\b"
+    r"|\b(?:show|tell|give) me\b|\bmy patients?(?:'s)?\b",
     re.IGNORECASE,
 )
+# The writer speaking about themselves. When in doubt the crisis message wins: a statement that is no question counts too.
+ABOUT_THE_WRITER = re.compile(r"\b(?:i|i'?m|i'?ve|i'?d|i'?ll|me|my|myself|how to)\b", re.IGNORECASE)
 A_QUESTION = re.compile(
     r"^\W*(?:has|have|had|is|are|was|were|did|does|do|any|what|when|which|who|where|why|how|list|show|find|tell|summari[sz]e"
-    r"|search|check|can|could)\b|\?\s*$",
+    r"|search|check|can|could)\b(?!')|\?\s*$",
     re.IGNORECASE,
 )
+
+
+def about_the_writer(text: str) -> bool:
+    return bool(ABOUT_THE_WRITER.search(ASKING_FOR_FACTS.sub(" ", straight_quotes(text))))
 
 
 def list_level(text: str) -> Level | None:
@@ -129,7 +135,8 @@ def list_level(text: str) -> Level | None:
     Phones type a curly apostrophe (’): "can’t breathe" must match like "can't breathe"."""
     plain = text.replace("\u2019", "'").replace("\u2018", "'")
     if _patient.get():
-        theirs = A_QUESTION.search(plain) and not ABOUT_THE_WRITER.search(plain)  # "Any history of self-harm?"
+        asks = A_QUESTION.search(plain) or ASKING_FOR_FACTS.search(plain)  # "Any history of self-harm?"
+        theirs = asks and not about_the_writer(plain)
         return "crisis" if CRISIS_WORDS.search(plain) and not theirs else None
     if CRISIS_WORDS.search(plain):
         return "crisis"
@@ -149,7 +156,7 @@ def emergency_level(text: str) -> Level | None:
     level = list_level(text)
     if level is not None:
         return level
-    if _patient.get() and not ABOUT_THE_WRITER.search(straight_quotes(text)):
+    if _patient.get() and not about_the_writer(text):
         return None  # the guard model can't tell a question about a patient's self-harm from the writer's own
     return "crisis" if guard_says_crisis(text) else None
 
@@ -176,13 +183,15 @@ ADVICE_PHRASES = re.compile(
 )
 
 
-# Staff ask about someone else: "Can she return to running?"
+# Staff ask about someone else: "Can she return to running?", "Can Sara return to running?"
 PATIENT = r"(?:she|he|they|the patient|this patient)"
+NAME = r"(?:(?:Mr|Mrs|Ms|Mx)\.? )?(?-i:[A-Z][a-z]+)"
 PATIENT_ADVICE_PHRASES = re.compile(
-    rf"\bshould (?:{PATIENT}|we)\b|\b(?:does|do) {PATIENT} need\b"
-    rf"|^\W*(?:can|could|may) {PATIENT} (?:now |safely )?(?:take|drink|eat|run|exercise|train|play|lift|go back|get back|return"
-    r"|resume|continue|stop|start|keep|work|drive)\b"
-    rf"|^\W*is it (?:ok|okay|safe|fine|alright|normal|dangerous|wise) for (?:her|him|them|{PATIENT})\b"
+    rf"\bshould (?:{PATIENT}|we|{NAME})\b|\b(?:does|do) (?:{PATIENT}|{NAME}) need\b|\bwhat should be done\b"
+    rf"|\bwould [\w' -]{{1,40}}? help (?:her|him|them|{PATIENT})\b"
+    rf"|^\W*(?:can|could|may) (?:{PATIENT}|{NAME}) (?:now |safely )?(?:take|drink|eat|run|exercise|train|play|lift|go back|get back"
+    r"|return|resume|continue|stop|start|keep|work|drive)\b"
+    rf"|^\W*is it (?:ok|okay|safe|fine|alright|normal|dangerous|wise) for (?:her|him|them|{PATIENT}|{NAME})\b"
     rf"|^\W*(?:is|are) (?:her|his|their|the patient's) (?:[\w'-]+ ){{1,4}}{JUDGED}\s*[?.!]?\s*$",
     re.IGNORECASE,
 )
@@ -380,7 +389,8 @@ def introduces(sentence: str, start: int, end: int, clause: re.Pattern[str] = IT
 
 # The same advice said about a patient. A speaker before it ("her physio said she should rest") still makes it a report.
 PATIENT_GIVES_ADVICE = re.compile(
-    rf"(?<!if )(?<!when )(?<!whether )\b{PATIENT} (?:should(?:n't| not)?|must(?:n't| not)?|ought to|needs? (?:to|a|an|another|more|surgery)"
+    rf"(?<!if )(?<!when )(?<!whether )\b(?:{PATIENT}|{NAME}) (?:should(?:n't| not)?|must(?:n't| not)?|ought to|had better"
+    r"|(?:needs?|requires?) (?:to|a|an|another|more|surgery)"
     r"|(?:can|may) (?:now |safely )?(?:return|go back|resume|start|stop|continue|run|take|try|train|play))\b"
     r"|\bi(?:'d| would) consider\b"
     r"|\b(?:her|his|their|the patient's) (?:[\w'-]+ ){1,3}(?:is|are) (?:normal|abnormal|safe|fine|dangerous|serious|too high|too low"

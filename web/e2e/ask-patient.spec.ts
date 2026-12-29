@@ -46,7 +46,7 @@ test("a clinician asks about a patient, and changing back starts empty", async (
   );
   await page.getByRole("button", { name: "Patient files" }).click();
   await expect(page.getByRole("heading", { name: "Sara Example's documents" })).toBeVisible(); // the same pick
-  await page.getByRole("button", { name: "Ask your journal" }).click();
+  await page.getByRole("button", { name: "Ask AI agent" }).click();
 
   await page.getByLabel("Patient", { exact: true }).selectOption("");
   await expect(page.getByRole("heading", { name: "Ask your journal" })).toBeVisible();

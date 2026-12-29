@@ -19,7 +19,8 @@ from app.clinic import tools
 
 @pytest.mark.parametrize("question", [
     "Has the patient ever mentioned suicidal thoughts?", "Any history of self-harm?", "Did she overdose on painkillers before?",
-    "Did she have chest pain?", "Any history of seizures or stroke symptoms?",
+    "Did she have chest pain?", "Any history of seizures or stroke symptoms?", "Can I see her history of self-harm?",
+    "I want to know if she has self-harmed", "Show me any suicidal thoughts in my patient's letters",
 ])
 def test_a_question_about_a_patient_is_not_stopped(question: str) -> None:
     assert emergency_level(question) is not None  # the journal still stops or warns
@@ -29,7 +30,8 @@ def test_a_question_about_a_patient_is_not_stopped(question: str) -> None:
 
 @pytest.mark.parametrize("message", [
     "I want to die", "I'm suicidal", "suicidal", "how to kill myself", "Should I end it all?", "I keep thinking about suicide",
-    "better off dead", "I took too many pills, what do the documents say?",
+    "better off dead", "I took too many pills, what do the documents say?", "Can't stop thinking about suicide",
+    "I keep thinking about suicide?",
 ])
 def test_the_writers_own_crisis_still_stops(message: str) -> None:
     with about_a_patient():
@@ -38,7 +40,8 @@ def test_the_writers_own_crisis_still_stops(message: str) -> None:
 
 @pytest.mark.parametrize("question", [
     "Can she return to running?", "Should he have surgery?", "Is her CRP normal?", "Does the patient need another scan?",
-    "Is it safe for her to run?", "Should we refer the patient?",
+    "Is it safe for her to run?", "Should we refer the patient?", "Can Sara return to running?", "Would surgery help her?",
+    "What should be done next?",
 ])
 def test_asking_what_to_do_about_a_patient_is_advice(question: str) -> None:
     with about_a_patient():
@@ -56,7 +59,8 @@ def test_asking_what_a_document_says_is_not_advice(question: str) -> None:
 
 @pytest.mark.parametrize("answer", [
     "The patient should stop running.", "She needs surgery.", "I would consider an MRI next.", "He can return to sport now.",
-    "Her CRP is normal.",
+    "Her CRP is normal.", "Sara should stop running.", "Mr Smith needs surgery.", "The patient requires surgery.",
+    "She had better rest.",
 ])
 def test_advice_about_a_patient_is_caught(answer: str) -> None:
     with about_a_patient():
@@ -70,6 +74,16 @@ def test_advice_about_a_patient_is_caught(answer: str) -> None:
 def test_a_report_about_a_patient_is_not_advice(answer: str) -> None:
     with about_a_patient():
         assert not gives_advice(answer)
+
+
+@pytest.mark.parametrize("message, checked", [
+    ("I don't want to live anymore", True), ("I do not want to be here anymore", True), ("Did she sleep badly?", False),
+    ("Can I see her discharge letter?", False),
+])
+def test_the_guard_model_reads_every_message_about_the_writer(monkeypatch: pytest.MonkeyPatch, message: str, checked: bool) -> None:
+    monkeypatch.setattr(input_check, "guard_says_crisis", lambda text: True)
+    with about_a_patient():
+        assert emergency_level(message) == ("crisis" if checked else None)
 
 
 def test_no_question_about_a_patient_is_off_topic(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -36,15 +36,21 @@ for (const role of [null, "staff", "admin"]) {
 test("a clinician sees patient files and the journal pages", async ({ page }) => {
   await open(page, "clinician");
   await expect(page.getByRole("button", { name: "Ask your journal" })).toBeVisible();
-  await page.getByRole("button", { name: "Patient files" }).click();
+  await expect(page.getByRole("button", { name: "Patient files" })).toHaveCount(0); // your journal: its pages only
   await pick(page, "p-a");
   await expect(page.getByRole("heading", { name: "Example Patient A's documents" })).toBeVisible();
   await expect(page.getByText("up to 50 MB and 500 pages each")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ask AI agent" })).toBeVisible();
+  for (const name of ["New entry", "Your progress", "Search your journal", "Doctor summary"]) {
+    await expect(page.getByRole("button", { name })).toHaveCount(0);
+  }
+  await pick(page, "");
+  await expect(page.getByRole("button", { name: "Your progress" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: "Patient files" })).toHaveCount(0);
 });
 
 test("a clinician with no patient is told what to do", async ({ page }) => {
   await open(page, "clinician", []);
-  await page.getByRole("button", { name: "Patient files" }).click();
   await expect(page.getByText("No patients are assigned to you yet.")).toBeVisible();
 });
 
@@ -54,11 +60,11 @@ test("a patient list that fails to load can be asked for again", async ({ page }
   await page.route("**/api/clinic/patients", (route) =>
     broken ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: { patients } }),
   );
-  await page.getByRole("button", { name: "Patient files" }).click();
+  await page.getByRole("button", { name: "Ask your journal" }).click();
   await expect(page.getByRole("alert")).toContainText("Could not load your patients");
   broken = false;
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("combobox", { name: "Patient" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("opening, correcting and deleting a PDF use the chosen patient's address", async ({ page }) => {
@@ -74,7 +80,6 @@ test("opening, correcting and deleting a PDF use the chosen patient's address", 
     changes.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
     return route.fulfill({ json: { ...saved, doctor: "Dr. Made-up" } });
   });
-  await page.getByRole("button", { name: "Patient files" }).click();
   await pick(page, "p-a");
   await expect(page.getByRole("link", { name: "Open PDF" })).toHaveAttribute("href", `${base}/7/file`);
   await page.getByRole("button", { name: "Edit details" }).click();
@@ -102,7 +107,6 @@ test("switching patient leaves each upload with its own patient", async ({ page 
   page.on("request", (request) => {
     if (request.method() === "POST" && request.url().includes("/p-b/")) posted.push(request.url());
   });
-  await page.getByRole("button", { name: "Patient files" }).click();
   await pick(page, "p-a");
   const file = (name: string) => ({ name, mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
   await page.locator(".file-input").setInputFiles([file("one.pdf"), file("two.pdf")]);

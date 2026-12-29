@@ -52,7 +52,8 @@ one user today.
 
 **The clinic's web routes** list my patients, and upload, list, edit, delete and open one patient's PDFs, with the
 upload status, and ask about a patient. A clinician picks the patient once, under "Patient" in the menu, for both
-Patient files and the Ask page; each patient starts an empty chat.
+Patient files and the Ask page; each patient starts an empty chat. With a patient picked the menu shows only those two
+pages; with "My journal" it shows the journal's pages.
 
 The addresses (Python has the same paths without `/api`):
 
