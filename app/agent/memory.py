@@ -92,6 +92,24 @@ def facts_only(history: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
     end = min((at for part in AFTER_FACTS if (at := body.find(part)) >= 0), default=len(body))
     return [{"role": "user", "content": f"{body[:end]}\n\n{MEMORY_END}"}]
 
+def agent_answers_and_facts(history: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
+    """Memory.context() with only saved facts and the agent's earlier answers: a question the user asked proves nothing.
+    The summary goes too: the model writes it from both sides of the chat."""
+    kept: list[dict[str, str]] = []
+    for message in history:
+        content = str(message.get("content") or "")
+        if content.startswith(MEMORY_START):
+            for header in (f"\n\n{EARLIER_SAID}\n", f"\n\n{EARLIER_SUMMARY} "):
+                before, found, after = content.partition(header)
+                if found:
+                    ends = [at for part in AFTER_FACTS if (at := after.find(part)) >= 0]
+                    content = before + after[min(ends, default=len(after)):]
+        elif message.get("role") == "user":
+            continue
+        kept.append({"role": str(message.get("role")), "content": content})
+    return kept
+
+
 class Memory:
     def __init__(self, summarize: SummarizeFn | None = None, window: int = RECENT_MESSAGES) -> None:
         self.summarize = summarize or summarize_with_model

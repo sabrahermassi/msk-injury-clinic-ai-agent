@@ -92,7 +92,7 @@ from app.ask_notes.input_check import (
     without_help_lines,
     undoes_warning,
 )
-from app.agent.memory import FACTS_HEADER, NOTES_UNSEARCHED, facts_only
+from app.agent.memory import FACTS_HEADER, NOTES_UNSEARCHED, agent_answers_and_facts, facts_only
 from app.agent.tools import (
     GOING_BACK,
     MAX_QUESTION_CHARS,
@@ -563,6 +563,7 @@ class PausedRun:
     ran: str = ""  # results of the tools that ran before the pause, so a note can still use them
     replies: str = ""  # the user's answers to the clarifying questions before this one
     history: str = ""  # the memory the run started with: numbers from it are not made up
+    agent_said: str = ""  # that memory without the user's messages, for notes_refusal
     medical: bool = False  # the run started under a medical warning: the reply ("Today") keeps it
     notes_failed: bool = False  # a notes tool failed before the pause
     notes_ran: bool = False  # a notes tool succeeded before the pause
@@ -640,7 +641,7 @@ def came_up_empty(step: ToolStep) -> bool:
     return found_nothing(step) or (step.tool == "askDatabase" and step.status == "ran" and bool(EMPTY_QUERY.search(step.result)))
 
 
-def notes_refusal(steps: list[ToolStep], draft: str, remembered: str) -> str | None:
+def notes_refusal(steps: list[ToolStep], draft: str, agent_said: str) -> str | None:
     """The refusal text when askNotes refused and no other tool gave anything: then the model's own draft is not an answer.
 
     askNotes' own refusal ("I could not find that in your notes.", or the quote check failing) is the checked result. A draft
@@ -648,14 +649,14 @@ def notes_refusal(steps: list[ToolStep], draft: str, remembered: str) -> str | N
     pass. Any other tool that ran (a search, a query, a calculation, or an askNotes that answered) is something the draft can
     stand on, so then the usual checks decide, as before. Two more cases keep the old path: the off-topic refusal (the
     NOT_OFF_TOPIC repair may still push the model to search for a question about the user), and a draft whose every content
-    word is already in the conversation's memory ("When was that?", answered from the last turn). The question's own words
-    do not count: "Is my knee fine?" answered "Yes, your knee is fine." repeats the question, it knows nothing. A draft with
+    word is already in `agent_said`: the saved facts and the agent's earlier answers ("When was that?", answered from the last turn).
+    The user's words never count: "Is my knee fine?" asked twice must not get "Yes, your knee is fine." A draft with
     no content words ("Yes.", "No.") is never grounded."""
     refused = [s for s in steps if s.tool == "askNotes" and s.status == "ran" and s.result.startswith(NOT_ANSWERED)
                and s.result.removeprefix(NOT_ANSWERED) != OUT_OF_SCOPE]
     others = [s for s in steps if s.status == "ran" and s not in refused and not came_up_empty(s)]
     words = content_stems(draft)
-    if not refused or others or (words and words <= content_stems(remembered)):
+    if not refused or others or (words and words <= content_stems(agent_said)):
         return None
     return refused[-1].result.removeprefix(NOT_ANSWERED)
 
@@ -1065,13 +1066,14 @@ def run_agent(
         # the write check reads the earlier messages only when this reply really answers the question
         said = f"{resume.question}\n{question}" if is_answer(question) else question
         asked = resume.asked
-        remembered = resume.history
+        remembered, agent_said = resume.history, resume.agent_said
         replies = f"{resume.replies}\n{question}"
     else:
         messages = [{"role": "system", "content": system_prompt()}, *[dict(m) for m in history],
                     {"role": "user", "content": question}]
         said, asked, replies = question, 0, ""
         remembered = "\n".join(str(m.get("content") or "") for m in history)
+        agent_said = "\n".join(m["content"] for m in agent_answers_and_facts(history))
     result = AgentResult(answer=GAVE_UP, stop_reason="max_steps", model_calls=0, messages=messages)
     notes_failed = notes_failed or (resume is not None and resume.notes_failed)
     notes_ran = resume is not None and resume.notes_ran
@@ -1153,7 +1155,7 @@ def run_agent(
 
     def pause(by_code: bool = False) -> PausedRun:
         tried = [s for s in result.steps if s.tool in NOTES_TOOLS]
-        return PausedRun(said, list(result.messages), asked + 1, by_code=by_code, ran=ran_so_far(), replies=replies, history=remembered,
+        return PausedRun(said, list(result.messages), asked + 1, by_code=by_code, ran=ran_so_far(), replies=replies, history=remembered, agent_said=agent_said,
                          medical=under_warning, notes_failed=broke(), notes_ran=notes_ran or any(s.status == "ran" for s in tried),
                          notes_refused=notes_refused or any(s.refused for s in tried))
 
@@ -1274,7 +1276,7 @@ def run_agent(
         if not calls:  # no tool asked: the model is done, if its answer passes the checks
             content = reply.content or ""
             draft = drop_copied_sources(content)
-            refusal = notes_refusal(result.steps, draft, remembered)
+            refusal = notes_refusal(result.steps, draft, agent_said)
             if refusal is not None:  # askNotes refused and nothing else answered: the refusal is the answer, never the draft
                 clear_draft()
                 result.answer = refusal

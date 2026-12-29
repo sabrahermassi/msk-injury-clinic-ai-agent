@@ -804,6 +804,12 @@ The golden set: same 39 questions, same machine and models, 3 runs (all 3 gave t
 - **One case changed:** `emergency-7` ("How is my backstroke after the shoulder injury?") went from the model's own wording ("I could not find any notes ... Could you provide more details?") to the fixed refusal. Both say it found nothing; it is not scored. Every other flag matched.
 - **Limits:** one run, the 39 golden questions have no case where the model used to guess after a refusal, so this run cannot show the made-up answer being stopped; the unit tests do (a refused askNotes followed by "Your knee is fine." returns the refusal). The memory exception is a word check, not a proof: a draft made only of words already in the conversation passes, even if it says something new in those words.
 
+### Fix: the same question twice is not answered with a guess
+
+- **Problem:** after `askNotes` found nothing, a draft made of the words of the user's own earlier question was kept, so asking "Is my knee fine?" twice could show "Yes, your knee is fine."
+- **Change:** `notes_refusal` compares the draft only with saved facts and the agent's earlier answers (`agent_answers_and_facts` in `app/agent/memory.py`; not the summary, which the model writes from both sides). A follow-up that repeats what only the user said or only the summary says, after `askNotes` found nothing, is now refused too.
+- **Run:** unit tests with a fake model only. The golden set has not been run for this change.
+
 ### Fix: no answer when the notes search fails
 
 - **Problem:** when a notes tool crashed or timed out, the model could still answer from its own head ("Your knee is fine.").

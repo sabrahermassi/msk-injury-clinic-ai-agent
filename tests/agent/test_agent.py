@@ -1602,6 +1602,30 @@ def test_a_follow_up_draft_with_new_facts_is_still_refused() -> None:
     assert result.answer == "I could not find that in your notes."
 
 
+@pytest.mark.parametrize("between", [[], [
+    {"role": "user", "content": "And the other one?"}, {"role": "assistant", "content": "Which one do you mean?"}]])
+@pytest.mark.parametrize("window", [6, 0])  # 0: the first question has moved to "the user said earlier"
+def test_the_same_question_twice_is_not_answered_from_the_users_own_words(between: list[dict[str, str]], window: int) -> None:
+    memory = Memory(summarize=lambda summary, old: "You asked if your knee is fine.", window=window)
+    memory.add("Is my knee fine?", "I could not find that in your notes.")
+    for question, answer in zip(between[::2], between[1::2]):
+        memory.add(question["content"], answer["content"])
+    model = FakeModel(tool_call("askNotes", question="Is my knee fine?"), text("Yes, your knee is fine."))
+    result = run_agent("Is my knee fine?", refusing_notes_registry([]), chat=model, history=memory.context())
+    assert result.answer == "I could not find that in your notes."
+
+
+def test_a_follow_up_after_a_clarifying_question_still_uses_the_earlier_answer() -> None:
+    model = FakeModel(tool_call("askUser", question="Which pain?"),
+                      tool_call("askNotes", question="When was the knee pain?"), text("That was on March 9."))
+    registry = refusing_notes_registry([])
+    registry.register(TOOLS.get("askUser"))
+    paused = run_agent("When was that?", registry, chat=model, history=FOLLOW_UP_HISTORY).paused
+    assert paused is not None
+    result = run_agent("the knee pain", registry, chat=model, resume=paused)
+    assert result.answer == "That was on March 9."
+
+
 def test_the_off_topic_refusal_keeps_the_old_path_so_the_off_topic_repair_can_run() -> None:
     from app.agent.agent import NOT_OFF_TOPIC
 
