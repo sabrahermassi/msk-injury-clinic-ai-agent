@@ -1,0 +1,10 @@
+[
+  {"id": "list-1", "question": "Which documents are there for this patient?", "expected": ["listDocuments"]},
+  {"id": "list-2", "question": "List the PDFs.", "expected": ["listDocuments"]},
+  {"id": "ask-1", "question": "What is the patient allergic to?", "expected": ["askDocuments"]},
+  {"id": "ask-2", "question": "What did the MRI of the lower back show?", "expected": ["askDocuments"]},
+  {"id": "ask-3", "question": "How did the pain come back?", "expected": ["askDocuments"]},
+  {"id": "page-1", "question": "What does page 2 of the Northbay clinic history say?", "expected": ["listDocuments", "readPage", "askDocuments"]},
+  {"id": "find-1", "question": "Which document mentions penicillin, and what does it say?", "expected": ["searchDocuments", "askDocuments"]},
+  {"id": "calc-1", "question": "What is 12 times 6?", "expected": ["calculator"]}
+]

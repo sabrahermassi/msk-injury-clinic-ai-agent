@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import AgentPage from "./agent/AgentPage";
+import AskPage from "./agent/AskPage";
 import type { Note } from "./ask-notes/api";
 import JournalPage from "./journal/JournalPage";
 import NewEntryPage, { type EntryKind } from "./journal/NewEntryPage";
@@ -20,7 +20,12 @@ const PAGES: { id: Page; label: string; tag?: string; icon: React.ReactNode }[] 
   { id: "summary", label: "Doctor summary", icon: <ClipboardIcon /> },
 ];
 
-function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: () => void; onDeleted: () => void }) {
+function App({ email, clinician, onLogOut, onDeleted }: {
+  email: string | null;
+  clinician: boolean;
+  onLogOut: () => void;
+  onDeleted: () => void;
+}) {
   const [page, setPage] = useState<Page>("today");
   const [menuOpen, setMenuOpen] = useState(false); // phone only: the sidebar slides in
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -157,7 +162,8 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
           </div>
         )}
         <div className="page" hidden={page !== "agent"}>
-          <AgentPage
+          <AskPage
+            clinician={clinician}
             visible={page === "agent"}
             askFor={askFor}
             onSearch={(text) => {

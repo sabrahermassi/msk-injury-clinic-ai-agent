@@ -1,4 +1,4 @@
-"""The clinic's web routes: the patients a person may see, and one patient's PDFs.
+"""The clinic's web routes: the patients a person may see, one patient's PDFs, and a question about one patient.
 
 Every route with {patient} takes PatientAccess, which checks the assignment before anything is read
 (tests/clinic/test_router.py tries each one without access). The bodies and refusals are the document routes'.
@@ -8,7 +8,8 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel
 
 from app.ask_notes.documents_router import (
@@ -23,8 +24,11 @@ from app.ask_notes.documents_router import (
 )
 from app.ask_notes.ingest_document import Document, UploadResult, list_documents
 from app.ask_notes.jobs import list_jobs
-from app.clinic import access
+from app.agent.router import AgentRequest, EmergencyFirst, stream_reply
+from app.clinic import access, ask
+from app.core import audit
 from app.core.auth_router import CurrentUser
+from app.core.db import connect
 
 router = APIRouter(prefix="/clinic", tags=["clinic"])
 
@@ -76,14 +80,32 @@ def jobs_endpoint(access_to: PatientAccess) -> JobList:
 
 @router.put("/patients/{patient}/documents/{document_id}/fields")
 def fields_endpoint(document_id: DocumentId, request: DocumentFieldsRequest, access_to: PatientAccess) -> Document:
-    return correct_fields(document_id, request, access_to.owner_id, access_to.actor_id)
+    fixed = correct_fields(document_id, request, access_to.owner_id, access_to.actor_id)
+    ask.forget(access_to.owner_id)  # or an earlier answer's value could be repeated
+    return fixed
 
 
 @router.delete("/patients/{patient}/documents/{document_id}", status_code=204)
 def delete_endpoint(document_id: DocumentId, access_to: PatientAccess) -> None:
     remove_document(document_id, access_to.owner_id, access_to.actor_id)
+    ask.forget(access_to.owner_id)  # every staff member's conversation about this patient, not only the caller's
 
 
 @router.get("/patients/{patient}/documents/{document_id}/file")
 def file_endpoint(document_id: DocumentId, access_to: PatientAccess) -> FileResponse:
     return send_file(document_id, access_to.owner_id, access_to.actor_id)
+
+
+def record_question(access_to: Access) -> None:
+    """Who asked about which patient. No question text."""
+    with connect(with_vectors=False) as conn:
+        audit.record(conn, "patient_asked", access_to.actor_id, patient_id=access_to.owner_id)
+
+
+async def ask_endpoint(request: AgentRequest, access_to: PatientAccess) -> Response:
+    await run_in_threadpool(record_question, access_to)
+    return await stream_reply(request.question, access_to.actor_id,
+                              ask.runner(request.question, str(request.conversation_id), access_to.owner_id, access_to.actor_id))
+
+
+router.add_api_route("/patients/{patient}/agent/stream", ask_endpoint, methods=["POST"], route_class_override=EmergencyFirst)

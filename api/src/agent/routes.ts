@@ -1,4 +1,4 @@
-import { Router, type Response } from "express";
+import { Router, type Request, type Response } from "express";
 import { AgentEvent, AgentRequest, ConfirmRequest, ConfirmResult } from "./schemas.js";
 import { deleteRoute } from "../delete-route.js";
 import { refusedByPython } from "../python.js";
@@ -19,11 +19,9 @@ function send(res: Response, event: AgentEvent): void {
   res.write(`data: ${JSON.stringify(event)}\n\n`);
 }
 
-// /api/agent/stream (the live trace), /api/agent/confirm, and /api/facts (list and delete what the agent remembers).
-export function agentRoutes(python: AgentClient): Router {
-  const router = Router();
-
-  router.post("/api/agent/stream", async (req, res) => {
+// One question, answered as a stream of events. The journal's and the clinic's addresses differ only in where it goes in Python.
+export function streamQuestion(stream: (req: Request, ...sent: Parameters<AgentClient["stream"]>) => AsyncIterable<unknown>) {
+  return async (req: Request, res: Response): Promise<void> => {
     const parsed = AgentRequest.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: "Invalid question.", issues: parsed.error.issues });
@@ -34,7 +32,7 @@ export function agentRoutes(python: AgentClient): Router {
 
     try {
       const named = (id: string) => void (res.headersSent || res.setHeader("X-Request-ID", id));
-      for await (const raw of python.stream(parsed.data, controller.signal, named)) {
+      for await (const raw of stream(req, parsed.data, controller.signal, named)) {
         const event = AgentEvent.safeParse(raw); // check every event from Python
         if (!event.success) {
           send(res, { type: "error", message: "The AI service sent something unexpected." });
@@ -53,7 +51,14 @@ export function agentRoutes(python: AgentClient): Router {
     }
     startStream(res);
     res.end();
-  });
+  };
+}
+
+// /api/agent/stream (the live trace), /api/agent/confirm, and /api/facts (list and delete what the agent remembers).
+export function agentRoutes(python: AgentClient): Router {
+  const router = Router();
+
+  router.post("/api/agent/stream", streamQuestion((_req, ...sent) => python.stream(...sent)));
 
   router.post("/api/agent/confirm", async (req, res) => {
     const parsed = ConfirmRequest.safeParse(req.body);

@@ -10,6 +10,7 @@ import {
   InvalidQuestionError,
   MAX_QUESTION_LENGTH,
   NOT_FOUND,
+  NOT_IN_DOCUMENTS,
   streamTrace,
   UnsureDecision,
   type CheckEvent,
@@ -26,6 +27,7 @@ import {
   type Found,
   type FoundEvent,
   type TraceEvent,
+  type Patient,
 } from "./api";
 import Facts from "./Facts";
 import Icon from "../Icon";
@@ -87,6 +89,10 @@ const TOO_SLOW: Record<string, { decision: string; outcome: Outcome }> = {
 // What the page says while the agent works. A finished tool means the model is thinking again.
 const WORKING: Record<string, string> = {
   askNotes: "Reading your notes and PDFs",
+  askDocuments: "Reading the documents",
+  searchDocuments: "Searching the documents",
+  listDocuments: "Listing the documents",
+  readPage: "Reading a page",
   searchNotes: "Searching your notes",
   askDatabase: "Looking through your journal",
   calculator: "Calculating",
@@ -97,6 +103,10 @@ const WORKING: Record<string, string> = {
 // The agent's first choice, as a finished row.
 const CHOSE: Record<string, string> = {
   askNotes: "Chose to read your notes",
+  askDocuments: "Chose to read the documents",
+  searchDocuments: "Chose to search the documents",
+  listDocuments: "Chose to list the documents",
+  readPage: "Chose to read a page",
   searchNotes: "Chose to search your notes",
   askDatabase: "Chose to look through your journal",
   calculator: "Chose to calculate",
@@ -126,7 +136,7 @@ const citedKeys = (turn: Turn) => [...new Set((turn.done?.citations ?? []).map(c
 
 // Under a medical warning, "I could not find that in your notes." reads as an answer to the warning
 function onlyTheWarning(turn: Turn): boolean {
-  return turn.done?.emergency?.level === "medical" && turn.done.answer === NOT_FOUND;
+  return turn.done?.emergency?.level === "medical" && (turn.done.answer === NOT_FOUND || turn.done.answer === NOT_IN_DOCUMENTS);
 }
 
 // Only for an answer that also passed the agent's checks.
@@ -178,6 +188,10 @@ function announcement(turn: Turn | undefined): string {
 // A step once it has finished, as the open list says it.
 const FINISHED: Record<string, string> = {
   askNotes: "Read your notes and PDFs",
+  askDocuments: "Read the documents",
+  searchDocuments: "Searched the documents",
+  listDocuments: "Listed the documents",
+  readPage: "Read a page",
   searchNotes: "Searched your notes",
   calculator: "Calculated",
   addNote: "Prepared the note",
@@ -201,6 +215,10 @@ type Row = {
 // Under the first choice: what that tool does.
 const CHOSE_DETAIL: Record<string, string> = {
   askNotes: "It picked the tool that reads your notes and PDFs.",
+  askDocuments: "It picked the tool that answers from the patient's PDFs.",
+  searchDocuments: "It picked the tool that searches the patient's PDFs.",
+  listDocuments: "It picked the tool that lists the patient's PDFs.",
+  readPage: "It picked the tool that reads one page.",
   searchNotes: "It picked the tool that lists notes about a topic.",
   askDatabase: "It picked the tool that counts and compares your notes.",
   calculator: "It picked the calculator.",
@@ -258,7 +276,7 @@ const queryRow = (args: Record<string, unknown>): Row => ({
 });
 
 // The open list of steps: only what the agent reported, then what it is doing or waiting for.
-function stepRows(turn: Turn): Row[] {
+function stepRows(turn: Turn, patient: boolean): Row[] {
   if (turn.steps.length === 0 && !turn.done && turn.error) return [];
   // The emergency check is plain code that runs before the agent, on every question (router.answer).
   const emergency = turn.done?.emergency ?? turn.emergency;
@@ -273,7 +291,7 @@ function stepRows(turn: Turn): Row[] {
       rows.push({ label: CHOSE[step.tools[0]], state: "done", time: `${step.seconds.toFixed(1)} s`, detail: CHOSE_DETAIL[step.tools[0]] });
     }
     if (step.type === "found") {
-      search = { label: "Searched your journal", state: "done" };
+      search = { label: patient ? "Searched the documents" : "Searched your journal", state: "done" };
       const found: Row = { label: `Found ${counted(step.items.map(foundKey))}`, state: "done" };
       if (!settled(turn)) found.found = step.items;
       rows.push(search, found);
@@ -288,7 +306,7 @@ function stepRows(turn: Turn): Row[] {
         rows.push(ranRow(step.result, time));
       } else {
         const words = lookedFor(step.arguments);
-        const readFound = !!search && step.tool === "askNotes";
+        const readFound = !!search && step.tool === (patient ? "askDocuments" : "askNotes");
         if (search) search.detail = words;
         rows.push({ label: readFound ? "Read them together and wrote the answer" : (FINISHED[step.tool] ?? "Used a tool"), state: "done", time, detail: search ? undefined : words });
         search = undefined;
@@ -349,10 +367,12 @@ const STARTERS = [
 ];
 
 // Before the first question: a centred ask box. After it: each question with its steps and answer, its sources beside them.
-export default function AgentPage({ visible, askFor, onSearch }: {
+export default function AgentPage({ visible, askFor, onSearch, patient, picker }: {
   visible: boolean;
   askFor: { text: string } | null; // words from Search, put in the box but not sent
   onSearch: (text: string) => void;
+  patient: Patient | null; // null: your own journal
+  picker: React.ReactNode;
 }) {
   const [conversationId] = useState(() => crypto.randomUUID()); // memory lives on the server, per id
   const [question, setQuestion] = useState("");
@@ -573,7 +593,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
           handleEvent(index, event);
         },
         current.signal,
-        (id) => update(index, { requestId: id.slice(0, 8) }),
+        (id) => update(index, { requestId: id.slice(0, 8) }), patient?.id,
       );
       if (!finished) {
         update(index, { error: "Connection lost." });
@@ -688,14 +708,14 @@ export default function AgentPage({ visible, askFor, onSearch }: {
               <p>
                 <mark>{quote.quote}</mark>
               </p>
-              <a href={documentFileUrl(quote.document_id, quote.page)} target="_blank" rel="noopener noreferrer">Open PDF</a>
+              <a href={documentFileUrl(quote.document_id, quote.page, patient?.id)} target="_blank" rel="noopener noreferrer">Open PDF</a>
             </article>
           ) : shown.file?.kind === "pdf" ? (
             <article className="paper">
               <h3>{shown.file.title}</h3>
               <p className="meta">PDF · page {shown.file.page}</p>
               <p>Found by the search. Open it to read the page.</p>
-              <a href={documentFileUrl(shown.file.document_id, shown.file.page)} target="_blank" rel="noopener noreferrer">Open PDF</a>
+              <a href={documentFileUrl(shown.file.document_id, shown.file.page, patient?.id)} target="_blank" rel="noopener noreferrer">Open PDF</a>
             </article>
           ) : reading ? (
             <article className="paper note">
@@ -741,7 +761,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
           {turns.map((turn, index) => {
             if (turn.done?.emergency?.level === "crisis") return null;
             const open = index === shownIndex && !folded;
-            const rows = stepRows(turn);
+            const rows = stepRows(turn, !!patient);
             const time = turn.done ? `${turn.done.seconds.toFixed(1)} s` : turn.error ? "stopped" : "working…";
             return (
               <div className="visit" key={index}>
@@ -781,10 +801,11 @@ export default function AgentPage({ visible, askFor, onSearch }: {
           <div className={empty ? "chat-start" : "card pane"}>
             <header className={empty ? "page-head start-head" : "pane-head"}>
               <h1>
-                Ask your journal <span className="badge">AI agent</span>
+                {patient ? `Ask about ${patient.name}` : "Ask your journal"} <span className="badge">AI agent</span>
               </h1>
-              {empty && <p>Ask about your notes and PDFs, or tell it to save a note.</p>}
+              {empty && <p>{patient ? "Ask about this patient's PDFs." : "Ask about your notes and PDFs, or tell it to save a note."}</p>}
             </header>
+            {picker}
 
             <div className="thread" ref={thread}>
               {turns.map((turn, index) => {
@@ -829,7 +850,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
                           <p className="stopped">
                             {/* A failed check is already said in the answer above. */}
                             {turn.done.stop_reason !== "failed_check" && STOP_LABELS[turn.done.stop_reason]}
-                            {turn.done.stop_reason === "failed_check" && (
+                            {turn.done.stop_reason === "failed_check" && !patient && (
                               <button type="button" className="secondary retry" onClick={() => onSearch(turn.question)}>
                                 Search your journal for this
                               </button>
@@ -841,7 +862,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
                             )}
                           </p>
                         )}
-                        {turn.done.answer === NOT_FOUND && !onlyTheWarning(turn) && (
+                        {turn.done.answer === NOT_FOUND && !patient && !onlyTheWarning(turn) && (
                           <button type="button" className="secondary" onClick={() => onSearch(turn.question)}>
                             Search your journal for this
                           </button>
@@ -877,7 +898,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
               <input
                 ref={input}
                 type="search"
-                placeholder="Ask about your injuries…"
+                placeholder={patient ? "Ask a question…" : "Ask about your injuries…"}
                 value={question}
                 maxLength={MAX_QUESTION_LENGTH}
                 onChange={(event) => setQuestion(event.target.value)}
@@ -885,7 +906,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
               <SendButton label="Ask" disabled={!question.trim() || unfinished} onStop={running ? stop : undefined} />
             </form>
 
-            {empty && (
+            {empty && !patient && (
               <>
                 <ul className="starters">
                   {STARTERS.map((starter) => (
@@ -913,7 +934,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
               </>
             )}
 
-            <Facts visible={visible} version={factsSaved} />
+            {!patient && <Facts visible={visible} version={factsSaved} />}
           </div>
         </div>
 

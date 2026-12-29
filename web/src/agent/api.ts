@@ -109,6 +109,15 @@ export type ConfirmResult = {
   details?: string | null; // a query you ran: the SQL and the rows, folded under the message
 };
 
+export type Patient = { id: string; name: string };
+
+// A clinician's assigned patients.
+export async function fetchPatients(): Promise<Patient[]> {
+  const response = await callApi("/api/clinic/patients");
+  if (!response.ok) throw await failure(response, "Could not load your patients");
+  return (await response.json()).patients;
+}
+
 // A fact the user asked the agent to remember.
 export type Fact = { id: number; text: string };
 
@@ -120,6 +129,7 @@ export async function fetchFacts(): Promise<Fact[]> {
 
 // The service's own refusal, word for word: under it the page offers a search.
 export const NOT_FOUND = "I could not find that in your notes.";
+export const NOT_IN_DOCUMENTS = "I could not find that in this patient's documents.";
 
 export const MAX_QUESTION_LENGTH = 2000; // the API rejects longer questions
 
@@ -132,8 +142,9 @@ export async function streamTrace(
   onEvent: (event: TraceEvent) => void,
   signal: AbortSignal,
   onRequestId: (id: string) => void, // the server's id for this question, shown with an error so it can be reported
+  patient?: string, // ask about this patient's PDFs, not your journal
 ): Promise<void> {
-  const response = await callApi("/api/agent/stream", {
+  const response = await callApi(patient ? `/api/clinic/patients/${patient}/agent/stream` : "/api/agent/stream", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ conversation_id: conversationId, question }),

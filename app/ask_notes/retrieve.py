@@ -20,6 +20,7 @@ class DocumentFilters(SearchFilters):
     doctor: str | None = Field(default=None, max_length=100)
     doc_date_from: date | None = None
     doc_date_to: date | None = None
+    document_id: int | None = None  # one PDF only: notes are left out
 
 
 class RetrievedChunk(BaseModel):
@@ -94,6 +95,7 @@ WITH eligible AS MATERIALIZED (
       AND (%(min_severity)s::int IS NULL OR n.severity >= %(min_severity)s)
       AND (%(date_from)s::date IS NULL OR n.note_date >= %(date_from)s)
       AND (%(date_to)s::date IS NULL OR n.note_date <= %(date_to)s)
+      AND %(document_id)s::bigint IS NULL
     UNION ALL
     SELECT c.id, NULL::bigint, c.document_id, c.position, NULL::int, NULL::int, c.text, c.embedding,
            d.body_part, NULL::int, d.doc_date, c.page, c.section_title, d.original_name, d.doctor
@@ -109,6 +111,7 @@ WITH eligible AS MATERIALIZED (
       AND (%(doctor)s::text IS NULL OR d.doctor ~* %(doctor)s)
       AND (%(doc_date_from)s::date IS NULL OR d.doc_date >= %(doc_date_from)s)
       AND (%(doc_date_to)s::date IS NULL OR d.doc_date <= %(doc_date_to)s)
+      AND (%(document_id)s::bigint IS NULL OR d.id = %(document_id)s)
 )
 SELECT id, note_id, document_id, position, start_offset, end_offset, text,
        1 - (embedding <=> %(question)s::vector) AS score,
@@ -134,6 +137,7 @@ def filter_params(filters: SearchFilters | None, user_id: str, embed_model: str,
         "doctor": doctor_pattern(exact.doctor) if exact.doctor else None,
         "doc_date_from": exact.doc_date_from,
         "doc_date_to": exact.doc_date_to,
+        "document_id": exact.document_id,
     }
 
 

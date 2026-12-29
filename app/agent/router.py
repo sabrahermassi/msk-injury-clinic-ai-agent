@@ -446,7 +446,8 @@ class EmergencyFirst(APIRoute):
             try:
                 return await handler(request)
             except (HTTPException, psycopg.OperationalError) as error:
-                if not (error.status_code == 401 if isinstance(error, HTTPException) else is_database_down(error)):
+                # 404: a patient this person may not see. The emergency message still comes before that refusal
+                if not (error.status_code in (401, 404) if isinstance(error, HTTPException) else is_database_down(error)):
                     raise
                 emergency = await emergency_without_a_user(request, error)
                 if emergency is None:
@@ -485,16 +486,23 @@ def give_back_safely(counted: list[int]) -> None:
 
 
 async def agent_stream(request: AgentRequest, user: CurrentUser) -> Response:
+    def run_agent_here(emit: Any, stopped: threading.Event) -> AgentResult:
+        conversation = conversations.get(user.id, str(request.conversation_id))
+        return answer(request.question, conversation, emit, user.id, str(request.conversation_id), stopped)
+
+    return await stream_reply(request.question, user.id, run_agent_here)
+
+
+async def stream_reply(question: str, user_id: str, reply: Callable[[Any, threading.Event], AgentResult]) -> Response:
     """The agent runs in a worker thread; each step it reports is sent to the page right away.
 
     If the user leaves, the run stops before its next step (app/core/cancel.py). A model call that is not
     streamed, or has not sent its first piece, finishes first.
     """
-    guard.limit_checks(partial(rate_limits.guard_place, user.id))  # the worker threads below see this too
-    place = await run_in_threadpool(take_place, user.id, request.question)
+    guard.limit_checks(partial(rate_limits.guard_place, user_id))  # the worker threads below see this too
+    place = await run_in_threadpool(take_place, user_id, question)
     if isinstance(place, Response):
         return place
-    conversation = conversations.get(user.id, str(request.conversation_id))
     events: asyncio.Queue[Event] = asyncio.Queue()
     loop = asyncio.get_running_loop()
 
@@ -504,7 +512,7 @@ async def agent_stream(request: AgentRequest, user: CurrentUser) -> Response:
         loop.call_soon_threadsafe(events.put_nowait, for_trace(event))
 
     stopped = threading.Event()  # Stop or a lost connection
-    trace = query_log.start("agent", user.id, request.question)  # the task and the worker threads below see this trace
+    trace = query_log.start("agent", user_id, question)  # the task and the worker threads below see this trace
     first_word: list[float] = []  # when the answer's first piece was sent
 
     async def work() -> None:
@@ -514,8 +522,7 @@ async def agent_stream(request: AgentRequest, user: CurrentUser) -> Response:
     async def run(traced: tracing.Step) -> None:
         started = time.monotonic()
         try:
-            result = await run_in_threadpool(answer, request.question, conversation, emit, user.id,
-                                             str(request.conversation_id), stopped)
+            result = await run_in_threadpool(reply, emit, stopped)
             log_outcome(trace, result)
             if stopped.is_set():  # the last step finished after the page left: nobody saw the reply
                 trace.outcome = "stopped"
@@ -537,11 +544,11 @@ async def agent_stream(request: AgentRequest, user: CurrentUser) -> Response:
             last = {"type": "error", "message": DATABASE_DOWN if is_database_down(error) else FAILED}
         finally:
             if place is not None:  # before the last event: the page may send the next question at once
-                rate_limits.end_question(user.id)
+                rate_limits.end_question(user_id)
         # an answer that arrived whole has its first word at its end
         answered = bool(first_word) or last["type"] != "error"  # a failure with no word has no time to the first one
         ttft_ms = round(((first_word or [time.monotonic()])[0] - started) * 1000) if answered else None
-        traced.note(question_chars=len(request.question), ttft_ms=ttft_ms, outcome=trace.outcome)
+        traced.note(question_chars=len(question), ttft_ms=ttft_ms, outcome=trace.outcome)
         # Saved before the last event, so the row exists once the page has its answer. A database write:
         # kept off the event loop. Never raises.
         await run_in_threadpool(query_log.finish, trace)

@@ -81,7 +81,7 @@ export default function Gate() {
     case "checking":
       return null;
     case "app":
-      return <App email={state.me.email} onLogOut={() => leaveApp(null)} onDeleted={() => leaveApp("Your account is deleted.")} />;
+      return <App email={state.me.email} clinician={state.me.role === "clinician"} onLogOut={() => leaveApp(null)} onDeleted={() => leaveApp("Your account is deleted.")} />;
     case "login":
       return <LogInPage notice={state.notice} onDone={loggedIn} />;
     case "invite":

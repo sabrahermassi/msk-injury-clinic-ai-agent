@@ -52,6 +52,19 @@ describe("The clinic routes", () => {
     expect([response.status, response.body]).toEqual([404, { error: "Patient not found." }]);
   });
 
+  it("sends a question about a patient to that patient's address and streams the events back", async () => {
+    asked = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      asked.push(`${init.method} ${new URL(url).pathname}`);
+      return new Response('data: {"type":"text","text":"made up"}\n\n', { status: 200 });
+    });
+    const response = await fromPage(app)
+      .post("/api/clinic/patients/pat_1a/agent/stream")
+      .send({ conversation_id: "00000000-0000-4000-8000-000000000000", question: "What did the MRI show?" });
+    expect(response.text).toBe('data: {"type":"text","text":"made up"}\n\n');
+    expect(asked).toEqual(["POST /clinic/patients/pat_1a/agent/stream"]);
+  });
+
   const pdfOver = (bytes: number) => Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(bytes)]);
 
   it("passes on a patient's PDF that is over the journal's 10 MB", async () => {

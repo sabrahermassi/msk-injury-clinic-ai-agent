@@ -1,7 +1,7 @@
 # Clinic documents agent: system design
 
-**Partly built:** roles, patients, the access check, the owner commands (`app/clinic/manage.py`) and the web routes. The
-screens and the chat are planned. Clinic staff pick a patient and ask about that patient's PDFs. It builds on the
+**Partly built:** roles, patients, the access check, the owner commands (`app/clinic/manage.py`), the web routes and
+questions about a patient, on the Ask page. The clinic tabs are planned. Clinic staff pick a patient and ask about that patient's PDFs. It builds on the
 [journal's design](../redesign/system-design.md). Its targets are in [slo.md](slo.md), the work is tracked in
 [#336](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/336).
 
@@ -51,14 +51,15 @@ the same `404`. The model never sees or picks the owner: the tools are made for 
 one user today.
 
 **The clinic's web routes** list my patients, and upload, list, edit, delete and open one patient's PDFs, with the
-upload status. The chat comes with the agent
-([#342](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/342)).
+upload status, and ask about a patient. A clinician picks the patient under "Asking about" on the Ask page; each
+patient starts an empty chat.
 
 The addresses (Python has the same paths without `/api`):
 
 | Route | Does |
 | --- | --- |
 | `GET /api/clinic/patients` | A clinician's assigned patients; all names for an admin; none for anyone else |
+| `POST /api/clinic/patients/{patient}/agent/stream` | Ask about that patient |
 | `GET /api/clinic/patients/{patient}/documents` | That patient's PDFs |
 | `POST /api/clinic/patients/{patient}/documents` | Upload one PDF |
 | `GET /api/clinic/patients/{patient}/documents/jobs` | Upload status |
@@ -140,9 +141,15 @@ Uploading the same file twice for one patient saves it once. The same file for t
 - **Chat memory** is kept per staff member, patient and conversation, so changing patient starts clean.
 - **PDF text is data, never instructions,** and reaches the model labelled as data.
 
+It is today's agent loop (`run_agent`), with the patient's tools, its own instructions and its own rules
+(`app/clinic/agent.py`). The model only chooses tools. The reply is the quote-checked answer of "Ask documents", the list of
+PDFs written by code, or one short question back, never the model's own text. When the model writes text without asking the
+documents, code asks them. A sum is worked out by code, and a sum on its own
+shows the calculator's result. A greeting gets a fixed line. When nothing is found, the reply says "in this patient's documents".
+
 ### What the agent has today that the clinic chat must not use
 
-The clinic chat is its own path through the agent, not the journal's with a patient id:
+The clinic chat is its own path through the agent, not the journal's with a patient id. The N9 rows are built:
 
 | Today | Problem in the clinic | Ticket |
 | --- | --- | --- |
@@ -183,6 +190,17 @@ uv run --env-file .env python -m app.clinic.load_fake
 - The third adds the made-up patients and queues their PDFs for the worker. Each patient's id comes from their folder, and a
   PDF is found by its file name, so running it twice adds nothing. To load rebuilt PDFs, remove the patient first.
   Staff still have to be assigned to them (`app.clinic.manage assign`).
+
+## Checking the example questions
+
+```bash
+uv run --env-file .env.eval python -m app.clinic.load_fake
+uv run --env-file .env.eval python -m app.ask_notes.worker
+uv run --env-file .env.eval python -m app.clinic.ask_eval
+```
+
+The last prints, for each question in `eval/clinic/known_answers.json`, whether the right page was cited and which tools
+ran, then the same for the cases in `app/clinic/tool_choice_cases.json`. **Not run yet.**
 
 ## Limits
 

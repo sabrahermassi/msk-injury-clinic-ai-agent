@@ -26,7 +26,7 @@ export const deleteAccount = (password: string) => send("/api/account/delete", {
 export const logOut = () => send("/api/auth/logout");
 export const logOutAll = () => send("/api/auth/logout-all");
 
-export type Me = { email: string | null };
+export type Me = { email: string | null; role: "clinician" | "staff" | "admin" | null };
 
 // null: not logged in.
 export async function fetchMe(): Promise<Me | null> {

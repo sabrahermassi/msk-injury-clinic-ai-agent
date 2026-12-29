@@ -101,8 +101,9 @@ export async function fixDocumentFields(id: number, fields: DocumentFields): Pro
 }
 
 // The saved PDF, for the browser's own viewer. `#page=N` opens it at that page.
-export function documentFileUrl(id: number, page?: number): string {
-  return `/api/documents/${id}/file${page ? `#page=${page}` : ""}`;
+export function documentFileUrl(id: number, page?: number, patient?: string): string {
+  const owner = patient ? `/api/clinic/patients/${patient}` : "/api";
+  return `${owner}/documents/${id}/file${page ? `#page=${page}` : ""}`;
 }
 
 // "2026-04-02" → "Apr 2, 2026" in the browser's language. Read as a local date, so it never shifts a day.
