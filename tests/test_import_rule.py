@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).parents[1]
-ORDER = ["core", "semantic_search", "ask_notes", "rag_evals", "agent", "redesign", "journal"]
+ORDER = ["core", "semantic_search", "ask_notes", "rag_evals", "agent", "redesign", "journal", "clinic"]
 # A file, or a folder ending in "/", and the later projects it may import. Same list as in CLAUDE.md.
 EXCEPTIONS = {
     "app/ask_notes/best_search.py": {"rag_evals"},

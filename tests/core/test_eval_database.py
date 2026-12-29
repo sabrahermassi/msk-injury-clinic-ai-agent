@@ -57,7 +57,8 @@ def test_a_missing_url_is_refused() -> None:
 APP = Path(__file__).parents[2] / "app"
 # Not evals: the app's own commands, for the real database. (agent.tools only prints the list of tools.)
 APP_SCRIPTS = {"app.agent.agent", "app.agent.chat", "app.agent.mcp_server", "app.agent.tools", "app.ask_notes.setup_db",
-               "app.ask_notes.worker", "app.ask_notes.dead_jobs", "app.core.query_log_report", "app.core.audit_report", "app.core.accounts"}
+               "app.ask_notes.worker", "app.ask_notes.dead_jobs", "app.core.query_log_report", "app.core.audit_report", "app.core.accounts",
+               "app.clinic.manage"}
 FAKE_READERS = {"app.agent.injection_eval"}  # its note tools are fakes: see the test below
 EXCEPTIONS = {"app.redesign.measure_data"}  # measures the owner's real notes on purpose; only the owner runs it
 Node = tuple[str, str]  # module, name

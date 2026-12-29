@@ -23,7 +23,7 @@ export const Me = z.object({ email: z.string().nullable() });
 export type Me = z.infer<typeof Me>;
 
 // Python's refusals the page shows, each with its status.
-export const REFUSALS = { bad_login: 401, bad_link: 400, email_in_use: 409, weak_password: 422, wrong_password: 403, file_not_deleted: 503 } as const;
+export const REFUSALS = { bad_login: 401, bad_link: 400, email_in_use: 409, weak_password: 422, wrong_password: 403, staff_account: 403, file_not_deleted: 503 } as const;
 export type RefusalCode = keyof typeof REFUSALS;
 
 export const PythonRefusal = z.object({

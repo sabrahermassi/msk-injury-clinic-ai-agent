@@ -322,7 +322,8 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 
 ## Planned for the clinic
 
-**Planned, not built.** A numbered migration adds it ([#339](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/339)).
+**The tables, the access check, the owner commands and patient removal are built** (migration `015_clinic.sql`,
+`app/clinic/`). The web routes are planned ([#339](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/339)).
 The reasons are in the [clinic design](../clinic/README.md).
 
 ```sql
@@ -422,7 +423,7 @@ the writer may run them: `delete_audit_of` (a deleted account's rows; it refuses
 `delete_old_audit` (rows older than 1 year, when the service starts).
 
 - **Append-only holds only when the service runs as the writer** (`ADMIN_DATABASE_URL` set). Without it the service is the owner and could change any row.
-- **Actions:** `login`, `login_failed`, `logout`, `password_reset`, `invite_used`, `note_saved`, `pdf_saved`, `fields_corrected`, `note_deleted`, `pdf_deleted`, `fact_saved`, `fact_deleted`, `proposal_confirmed`, `proposal_cancelled`, `pdf_opened` (also a download), `account_deleted`, `owner_invite`, `owner_reset`, `owner_end_sessions`, `owner_move_data`, `owner_restart_job` (a dead PDF job started again).
+- **Actions:** `login`, `login_failed`, `logout`, `password_reset`, `invite_used`, `note_saved`, `pdf_saved`, `fields_corrected`, `note_deleted`, `pdf_deleted`, `fact_saved`, `fact_deleted`, `proposal_confirmed`, `proposal_cancelled`, `pdf_opened` (also a download), `account_deleted`, `owner_invite`, `owner_reset`, `owner_end_sessions`, `owner_move_data`, `owner_restart_job` (a dead PDF job started again), `owner_add_patient`, `owner_set_role`, `owner_assign`, `owner_unassign`, `owner_remove_patient`. A clinic row also holds `patient_id`.
 - A change and its row are one transaction (`app/core/audit.py`): no row, no change. A PDF whose opening can't be recorded is not opened.
 - A Cancel pressed while a Confirm is saving removes the card first, so that Confirm records its row on its own, after the save.
 - A change to a saved row locks the user's `users` row first, as an account delete does, so the two can't deadlock.

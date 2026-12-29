@@ -245,7 +245,7 @@ def terminal_user(email: str | None, setting: str) -> str:
 
 
 # How someone logs in, not what they saved: moving a session would log the old user's browser in as the new one.
-LOGIN_TABLES = ("sessions", "login_links")
+LOGIN_TABLES = ("sessions", "login_links", "patient_access")  # about logging in and access, never moved
 AUDIT_TABLE = "audit_log"  # append-only: no delete or move touches its rows, but delete_audit_of()
 
 

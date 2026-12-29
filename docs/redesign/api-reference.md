@@ -68,7 +68,7 @@ No session is needed, so a server, a deploy and an uptime check can ask. The Hos
 | `POST /api/auth/reset` | `{code, password}` | `204`, no cookie: log in with the new password | `400` `bad_link`, `422` `weak_password` |
 | `POST /api/auth/logout`, `/api/auth/logout-all` | none | `204`, and the cookie is cleared | `401` `no_session` |
 | `GET /api/auth/me` | none | `200` `{email}` | `401` `no_session` |
-| `POST /api/account/delete` | `{password}` | `204`, the cookie is cleared, and the account and everything it saved are gone | `403` `wrong_password`, `503` `file_not_deleted` (nothing was deleted), `401` `no_session` |
+| `POST /api/account/delete` | `{password}` | `204`, the cookie is cleared, and the account and everything it saved are gone | `403` `wrong_password`, `403` `staff_account` (a clinic account), `503` `file_not_deleted` (nothing was deleted), `401` `no_session` |
 
 - **A refusal** is `{"error": <text for the user>, "code": ...}`. A body that fails the schema is a `400` that never repeats what was sent.
 - **The cookie** is `session`: `HttpOnly`, `SameSite=Lax`, `Path=/`, 30 days, and `Secure`. Only a page on `http://localhost` or `http://127.0.0.1` gets it without `Secure`, because Safari would not keep it. So an `ALLOWED_ORIGINS` with another `http://` address can't log in: use HTTPS there.
@@ -345,7 +345,7 @@ FastAPI answers on `:8000`. The page never calls it directly. FastAPI's own page
 | `POST /account/delete` | `{password}` | `204`: the account and everything it saved are gone. A PDF already renamed for removal can stay on disk if the cleanup fails; the next start tries again | TS API |
 
 **The account routes** refuse with `detail` as `{"code", "message"}`:
-`401` `bad_login` (a wrong password and an unknown email alike), `401` `no_session`, `400` `bad_link` (unknown, used or ended), `409` `email_in_use`, `422` `weak_password` (12 to 1,024 characters). `POST /account/delete` also refuses with `403` `wrong_password` and `503` `file_not_deleted` (nothing was deleted). A body that fails the Pydantic model (a missing field, an email that can't be one, a field over 2,000 characters) gets the usual `422` list, without the `input` FastAPI adds: it would repeat the password or the code.
+`401` `bad_login` (a wrong password and an unknown email alike), `401` `no_session`, `400` `bad_link` (unknown, used or ended), `409` `email_in_use`, `422` `weak_password` (12 to 1,024 characters). `POST /account/delete` also refuses with `403` `wrong_password`, `403` `staff_account` (an account with a clinic role or clinic records) and `503` `file_not_deleted` (nothing was deleted). A body that fails the Pydantic model (a missing field, an email that can't be one, a field over 2,000 characters) gets the usual `422` list, without the `input` FastAPI adds: it would repeat the password or the code.
 
 **How Python answers errors.** The body is `{"detail": ...}`, with one exception: an unhandled exception (`500`) gets Starlette's default plain-text answer, `Internal Server Error`, not JSON. A client must not assume every error body parses as JSON.
 

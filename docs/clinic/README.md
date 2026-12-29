@@ -1,6 +1,7 @@
 # Clinic documents agent: system design
 
-**Planned, not built.** Clinic staff pick a patient and ask about that patient's PDFs. It builds on the
+**Partly built:** roles, patients, the access check and the owner commands (`app/clinic/manage.py`). The web routes, the
+screens and the chat are planned. Clinic staff pick a patient and ask about that patient's PDFs. It builds on the
 [journal's design](../redesign/system-design.md). Its targets are in [slo.md](slo.md), the work is tracked in
 [#336](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/336).
 

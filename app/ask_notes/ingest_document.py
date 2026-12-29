@@ -289,7 +289,9 @@ def ingest_document(data: bytes, original_name: str | None, embed_model: str, us
             assert found is not None
             document_id = int(found[0])
             if created:
-                audit.record(conn, "pdf_saved", user_id, document_id)
+                patient = user_id if user_id.startswith(audit.PATIENT_PREFIX) else None
+                # A patient's row names no staff member: the worker does not know who uploaded.
+                audit.record(conn, "pdf_saved", None if patient else user_id, document_id, patient_id=patient)
             with conn.cursor() as cur:
                 cur.executemany(
                     "INSERT INTO chunks (document_id, position, text, embedding, embed_model, page, section_title)"
