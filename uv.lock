@@ -1094,7 +1094,7 @@ wheels = [
 ]
 
 [[package]]
-name = "injury-journal-ai-agent"
+name = "mskquery"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

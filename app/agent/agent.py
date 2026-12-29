@@ -360,7 +360,7 @@ NOT_A_STATEMENT = re.compile(
 )
 # For "zzqx" the model proposed two made-up facts, in 6 s, so code replies to letters with no vowel at once.
 # Only one plain ASCII word of 4+ letters, with no digits, so "hmm", "MCL", "10k" and other alphabets still reach the model.
-NOT_UNDERSTOOD = ('I didn\'t understand that. Ask about your injury notes, or start with "Add a note:" to save one.')
+NOT_UNDERSTOOD = ('I didn\'t understand that. Ask about your notes, or start with "Add a note:" to save one.')
 
 
 def is_gibberish(text: str) -> bool:
@@ -377,7 +377,7 @@ PAIN_NOW = re.compile(
     r"(?=.*(?:\b(?:today|tonight|this (?:morning|afternoon|evening)|right now)\b|\b(?:10|[0-9])\s*(?:/|out of)\s*10\b))",
     re.IGNORECASE,
 )
-OFFER_TO_SAVE = ('Do you want me to save that? Say "Add a note:" and what it should say for your journal, or '
+OFFER_TO_SAVE = ('Do you want me to save that? Say "Add a note:" and what it should say in your notes, or '
                  '"Remember:" for a fact about you. Nothing is saved until you confirm.')
 # UI retest: given the list above, the model answered "What is my most painful injury?" again with no tool.
 # A counting or ranking question gets the one tool that can answer it.

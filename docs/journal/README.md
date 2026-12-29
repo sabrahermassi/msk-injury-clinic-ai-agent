@@ -1,7 +1,7 @@
-# Journal (Project 4.1)
+# Your own notes (Project 4.1)
 
-The web app has five pages: Your progress, Ask your journal, New entry, Search your journal and Doctor summary. This doc covers four of them,
-**Your progress**, **New entry**, **Search your journal** and **Doctor summary**, all reading your saved data from Postgres. The app opens on Your progress: the
+The web app has five pages: Your progress, Ask, New entry, Search and Doctor summary. This doc covers four of them,
+**Your progress**, **New entry**, **Search** and **Doctor summary**, all reading your saved data from Postgres. The app opens on Your progress: the
 pain chart and the five latest notes. New entry is where you write a note and
 check its fields, or upload a PDF; Search (called Journal in the code) searches your notes with filters in plain SQL; the
 Doctor summary turns the pain areas you choose into one sheet with its sources, to show at a visit. New entry and Search replace

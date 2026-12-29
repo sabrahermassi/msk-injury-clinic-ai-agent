@@ -1,7 +1,7 @@
 [project]
-name = "injury-journal-ai-agent"
+name = "mskquery"
 version = "0.1.0"
-description = "Search injury notes by meaning: LLM extraction, embeddings and semantic search."
+description = "An AI agent for clinicians: ask about a patient's medical PDFs and get an answer with the document, page and quote."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

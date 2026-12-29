@@ -1,10 +1,10 @@
-# MSK Injury Journal AI Agent
+# MSKQuery AI
 
-Search and ask questions about your musculoskeletal and sports injury notes.
+MSKQuery AI: an AI agent for clinicians. Pick a patient, ask about their medical PDFs, and get an answer with the document, page and quote. It also keeps your own notes.
 
-A [clinic demo](docs/clinic/README.md), where staff ask about their patients' PDFs, is partly built: roles, patients, the routes for their PDFs, the Patient files page and asking about a patient on the Ask page.
+The [clinic demo](docs/clinic/README.md) is partly built: roles, patients, the routes for their PDFs, the Patient files page and asking about a patient on the Ask page.
 
-An AI agent that searches, answers and acts on personal injury records. It turns messy notes into structured data, answers questions with citations verified word for word, refuses when the notes don't hold the answer, and takes actions through tools with human approval for every change. Built in projects, each adding one capability on top of the last.
+The agent answers with citations verified word for word, refuses when the records don't hold the answer, and takes actions through tools with human approval for every change. On your own notes it also turns messy text into structured data. It was built in projects, each adding one capability on top of the last.
 
 ## The whole app
 
@@ -19,7 +19,7 @@ flowchart TB
         P4U["Urgent check"] --> P4R["Router"] --> P4L["Tool loop"] --> P4C["Answer check"]
     end
 
-    subgraph J["Journal pages"]
+    subgraph J["Notes pages"]
         direction LR
         JO["Your progress"]
         JN["New entry"]
@@ -71,12 +71,12 @@ flowchart TB
 
 Click a name for that part's README.
 
-- **Web app → TS API**: five pages (Your progress, Ask your journal, New entry, Search your journal, Doctor summary). The TS API is the only public entry and checks every request with Zod.
+- **Web app → TS API**: five pages (Your progress, Ask, New entry, Search, Doctor summary). The TS API is the only public entry and checks every request with Zod.
 - **[P4 Agent](docs/agent/README.md)**: what you talk to. **Urgent check**: a crisis gets only a crisis message; a medical emergency gets a warning on top of the answer. **Router**: clear search questions go straight to a tool. **Tool loop**: the model picks tools (search, ask, read-only SQL, calculator, saves after Confirm), with memory. **Answer check**: plain code checks the answer before you see it.
 - **[P2 Ask Notes](docs/ask-notes/README.md)**: **Chunk notes**: each note saved as small pieces with vectors. **Cited answer**: the model answers from the best 5 chunks. **Quote check**: every quote must appear word for word in the notes.
 - **[P3 RAG Evals](docs/rag-evals/README.md)**: **Fuse 70/30**: BM25 (exact words) and vector (meaning) merged. **MiniLM rerank**: a small model keeps the best 5. This is the search askNotes uses. **Golden evals**: 80 test questions, scored and judged. **Query log**: one row per question, ids and numbers only.
 - **[P1 Fields](docs/semantic-search/README.md)**: **Extract fields**: the model reads body part, severity, cause and date from each note. **Filters**: they narrow every search.
-- **[Journal pages](docs/journal/README.md)**: the pages for your notes and PDFs, without the agent. **Your progress** (the first page): the pain chart and the five latest notes. **New entry**: write a note and fix the fields the model read, or upload a medical PDF. **Search your journal**: your notes filtered in plain SQL (body part, minimum severity, dates), newest first, or, if you type text, the matching notes from P3's chosen search (BM25 + vector, then MiniLM), unrelated ones hidden. It calls no chat model. **Timeline**: a pain chart per body part. **PDFs** (on New entry): upload them, see what was saved, open one at its page. **Doctor summary**: one sheet for the pain areas you choose, to show at a visit, with the source of every line; code writes the facts, and the model only picks your sentences, which are checked word for word against the notes.
+- **[Notes pages](docs/journal/README.md)**: the pages for your notes and PDFs, without the agent. **Your progress** (the first page): the pain chart and the five latest notes. **New entry**: write a note and fix the fields the model read, or upload a medical PDF. **Search**: your notes filtered in plain SQL (body part, minimum severity, dates), newest first, or, if you type text, the matching notes from P3's chosen search (BM25 + vector, then MiniLM), unrelated ones hidden. It calls no chat model. **Timeline**: a pain chart per body part. **PDFs** (on New entry): upload them, see what was saved, open one at its page. **Doctor summary**: one sheet for the pain areas you choose, to show at a visit, with the source of every line; code writes the facts, and the model only picks your sentences, which are checked word for word against the notes.
 - **[Claude Desktop](docs/agent/mcp-server.md)**: uses the three read tools over MCP; it can't save anything.
 - **Ollama** runs the models locally: `qwen3.5:4b` (answers, tools, fields, the eval judge), `nomic-embed-text` (vectors) and, when `GUARD_MODEL` is set, `llama-guard3:8b` (the emergency wording the phrase lists miss).
 - **[Postgres + pgvector](docs/ask-notes/postgres-pgvector.md)**: notes, documents, chunks, vectors, the query log, facts and confirmed writes.
@@ -85,11 +85,11 @@ Click a name for that part's README.
 
 | Project            | What it adds                                                                     | Status                                                                                            | Docs                                                   |
 | ------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| 1. Semantic search | Extract fields from messy notes, search by meaning with filters                  | ✅ done ([tag](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/tree/p1-semantic-search)) | [docs/semantic-search](docs/semantic-search/README.md) |
-| 2. Ask my notes    | Chunk long notes in Postgres + pgvector, answer questions with checked citations | ✅ done ([tag](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/tree/p2-ask-notes))       | [docs/ask-notes](docs/ask-notes/README.md)             |
-| 3. RAG evals       | Keyword + vector search, fusion, reranking, measured with hit rate and MRR       | ✅ done ([tag](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/tree/p3-rag-evals))       | [docs/rag-evals](docs/rag-evals/README.md)             |
-| 4. Agent       | Tool loop with memory, confirmed writes, read-only text-to-SQL, answer checks, injection defenses, MCP server, hybrid router | ✅ done ([tag](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/tree/p4-agent)) | [docs/agent](docs/agent/README.md)             |
-| 4.1 Re-architecture | Measure RAG against CAG, SQL and summaries on one person's journal, move the agent to the winner, new UI (Agent, New entry, Journal), then system design and SLOs | ✅ done ([tag](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/tree/p4.1-redesign)): RAG with P3's search won and is connected; new UI built | [docs/redesign](docs/redesign/benchmark.md), [docs/journal](docs/journal/README.md), [SLOs and results](docs/agent/slo-performance.md), [data model](docs/redesign/data-model.md), [API reference](docs/redesign/api-reference.md), [PDF ingestion spec](docs/redesign/pdf-ingestion-spec.md), [threat model](docs/redesign/threat-model.md) |
+| 1. Semantic search | Extract fields from messy notes, search by meaning with filters                  | ✅ done ([tag](https://github.com/sabrahermassi/mskquery-ai/tree/p1-semantic-search)) | [docs/semantic-search](docs/semantic-search/README.md) |
+| 2. Ask my notes    | Chunk long notes in Postgres + pgvector, answer questions with checked citations | ✅ done ([tag](https://github.com/sabrahermassi/mskquery-ai/tree/p2-ask-notes))       | [docs/ask-notes](docs/ask-notes/README.md)             |
+| 3. RAG evals       | Keyword + vector search, fusion, reranking, measured with hit rate and MRR       | ✅ done ([tag](https://github.com/sabrahermassi/mskquery-ai/tree/p3-rag-evals))       | [docs/rag-evals](docs/rag-evals/README.md)             |
+| 4. Agent       | Tool loop with memory, confirmed writes, read-only text-to-SQL, answer checks, injection defenses, MCP server, hybrid router | ✅ done ([tag](https://github.com/sabrahermassi/mskquery-ai/tree/p4-agent)) | [docs/agent](docs/agent/README.md)             |
+| 4.1 Re-architecture | Measure RAG against CAG, SQL and summaries on one person's notes, move the agent to the winner, new UI (Agent, New entry, Journal), then system design and SLOs | ✅ done ([tag](https://github.com/sabrahermassi/mskquery-ai/tree/p4.1-redesign)): RAG with P3's search won and is connected; new UI built | [docs/redesign](docs/redesign/benchmark.md), [docs/journal](docs/journal/README.md), [SLOs and results](docs/agent/slo-performance.md), [data model](docs/redesign/data-model.md), [API reference](docs/redesign/api-reference.md), [PDF ingestion spec](docs/redesign/pdf-ingestion-spec.md), [threat model](docs/redesign/threat-model.md) |
 | 4.2 Production RAG | Add medical PDFs, then make the app production-ready and live | 🚧 in progress: PDF upload check, layout read, section-aware chunking, field extraction, the search header and the search over notes and PDFs built, the rerank cutoff (-10.0) and the fixed passage format built, neighbour chunks tried and removed, advice questions refused before the search and advice in answers stopped (phrase lists; a model label failed), the answer's citations and quote check tested for PDFs; saving a document, the upload page, Documents in the Journal and PDF citations in Ask are built; the Doctor summary page is built (facts by code, highlights checked word for word); the 40-question PDF golden set is scored and used to fix the quote placement, the prompt and the search cutoff (hit@5 91%, 27 of 32 answerable questions cited the right document and page, 8 of 8 unanswerable refused, 3 of 32 answerable wrongly refused), four PDF cases are in the injection eval (the final answer of each passed), and log lines are redacted; log in and accounts, per-user data, account deletion and an audit log are built; uploaded PDFs are read by a separate worker from a job queue, with retries and a list of dead jobs; per-user limits, health checks and traces are built; still to do: production hardening and going live, then the leftover quality gaps | [PDF ingestion spec](docs/redesign/pdf-ingestion-spec.md) |
 | 4.3 Real-world testing | Load test, simulated users, red team and chaos tests on the live app | planned |  |
 
@@ -97,7 +97,7 @@ Each project's README explains how it works, its files, and its own commands.
 
 ## Project 3 results
 
-**Live demo:** https://ai-injury-journal-rag-evals.streamlit.app. It compares search configurations question by question, using test notes only ([how it's deployed](docs/rag-evals/deploy.md)).
+A comparison page shows search configurations question by question, using test notes only ([how to put it online](docs/rag-evals/deploy.md)).
 
 ![Results chart: hit rate, MRR, faithfulness and answer relevance for each search mode](docs/rag-evals/results.png)
 
@@ -163,8 +163,8 @@ Requires Python 3.12+, [uv](https://docs.astral.sh/uv/), Node.js 22+, [Docker De
 **Set up once**
 
 ```bash
-git clone https://github.com/sabrahermassi/msk-injury-journal-ai-agent.git
-cd msk-injury-journal-ai-agent
+git clone https://github.com/sabrahermassi/mskquery-ai.git
+cd mskquery-ai
 uv sync
 (cd api && npm install)
 (cd web && npm install)
@@ -238,7 +238,7 @@ uv run --env-file .env python -m app.ask_notes.dead_jobs start --code model_down
 
 1. Start it: `docker compose up -d --wait phoenix`.
 2. In `.env`, set `PHOENIX_ENDPOINT=http://127.0.0.1:6007/v1/traces`, then restart the AI service and the PDF worker.
-3. Open http://127.0.0.1:6007 and pick the project `injury-journal`.
+3. Open http://127.0.0.1:6007 and pick the project `mskquery`. Traces sent before the rename are under `injury-journal`.
 4. In Settings, under data retention, change the default policy's schedule to `0 * * * *` (every hour). Phoenix's own schedule is Sundays at midnight UTC, and a run missed while the computer is off is not made up.
 5. To find one question, take the request id the page shows with an error, and filter the spans with `'3f2a9c1e' in attributes['request_id']`.
 
@@ -317,8 +317,8 @@ The first address in `ALLOWED_ORIGINS` is the one in the invite and reset links.
 A setting replaces its default list, so repeat the defaults you still need. An empty setting means the default. For example, to add your own domain:
 
 ```
-ALLOWED_HOSTS=localhost,127.0.0.1,journal.example.com
-ALLOWED_ORIGINS=http://localhost:5173,https://journal.example.com
+ALLOWED_HOSTS=localhost,127.0.0.1,mskquery.example.com
+ALLOWED_ORIGINS=http://localhost:5173,https://mskquery.example.com
 ```
 
 The AI service reads them from `.env`. The TS API does not read `.env`, so set them in its terminal too. This check stops websites in a browser, not other devices: a program can send any Host it likes. Never set `API_HOST=0.0.0.0`: there is no HTTPS yet, so your network could read the session and the notes, whatever these lists say.
@@ -336,7 +336,7 @@ The AI service reads them from `.env`. The TS API does not read `.env`, so set t
 | Wrong passwords | 5 in 15 minutes per email, 20 per network address |
 | Invite and reset links | 20 tries in 15 minutes per network address |
 
-A crisis message is never limited, and a medical warning is always shown. The terminal chat, the MCP server, owner commands and Journal search have no limits. To change one, set `RATE_LIMIT_<KIND>` in `.env` (the kinds are in `app/core/rate_limits.py`); a wrongly written one stops the app at startup.
+A crisis message is never limited, and a medical warning is always shown. The terminal chat, the MCP server, owner commands and the Search page have no limits. To change one, set `RATE_LIMIT_<KIND>` in `.env` (the kinds are in `app/core/rate_limits.py`); a wrongly written one stops the app at startup.
 
 Emails and addresses are counted only as an HMAC with `RATE_LIMIT_KEY`, a long random text of your own, and counts are deleted after 24 hours. Updating an older copy: add the key to `.env`, back up, then run `setup_db`.
 

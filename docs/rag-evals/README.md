@@ -2,8 +2,6 @@
 
 Measure how well the app finds the right passages in your notes, with numbers, then improve retrieval one technique at a time and keep only what the numbers support.
 
-**Live demo:** https://ai-injury-journal-rag-evals.streamlit.app (see [deploy.md](deploy.md))
-
 ![Results chart: hit rate, MRR, faithfulness and answer relevance for each search mode](results.png)
 
 The numbers behind the chart, and every step's numbers, are in [results.md](results.md).

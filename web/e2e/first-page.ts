@@ -12,5 +12,5 @@ export async function answerToday(page: Page) {
 
 export async function openAsk(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Ask your journal" }).click();
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: /^Ask/ }).click();
 }

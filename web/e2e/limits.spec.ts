@@ -14,7 +14,7 @@ async function refuse(page: Page, path: string) {
 test("a question over the limit shows the message", async ({ page }) => {
   await refuse(page, "**/api/agent/stream");
   await openAsk(page);
-  await page.getByPlaceholder("Ask about your injuries").fill("How is my knee?");
+  await page.getByPlaceholder("Ask a question").filter({ visible: true }).fill("How is my knee?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(MESSAGE);
 });

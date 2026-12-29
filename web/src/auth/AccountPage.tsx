@@ -14,9 +14,9 @@ const linkCode = () => window.location.hash.slice(1);
 
 // What the app does, beside the form on a wide screen.
 const POINTS = [
-  { head: "Write a note or add a PDF", text: "Pain and what helped, or a medical report.",
+  { head: "Add the PDFs", text: "Reports, scans and discharge letters.",
     icon: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></> },
-  { head: "Ask, and see the source", text: "Every answer points to your own note or PDF.",
+  { head: "Ask, and see the page", text: "Every answer points to the document, page and quote.",
     icon: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></> },
   { head: "You stay in charge", text: "Nothing is saved or changed without your yes.",
     icon: <><path d="m9 11 3 3 8-8" /><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9" /></> },
@@ -29,8 +29,8 @@ export function AccountCard({ title, intro, children }: { title: string; intro?:
         <img src={sprig} alt="" />
         <div>
           <Brand />
-          <p className="headline">Your injuries, remembered.</p>
-          <p className="warm">Small notes today make the next visit easier.</p>
+          <p className="headline">Every answer, with its page.</p>
+          <p className="warm">Ask about a patient's documents.</p>
           <ul>
             {POINTS.map(({ head, text, icon }) => (
               <li key={head}>
@@ -55,7 +55,7 @@ export function AccountCard({ title, intro, children }: { title: string; intro?:
 
 export function LogInPage({ notice, onDone }: { notice: string | null; onDone: (email: string) => void }) {
   return (
-    <AccountCard title="Log in" intro="Your notes are shown only to you.">
+    <AccountCard title="Log in" intro="Records are shown only to the people allowed to see them.">
       {notice && <p className="notice" role="status">{notice}</p>}
       <AccountForm withEmail passwordLabel="Password" button="Log in" onDone={onDone} send={logIn} />
       <p className="foot">New accounts are by invite only. Forgot your password? Ask the person who invited you for a reset link.</p>

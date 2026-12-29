@@ -29,23 +29,23 @@ const pick = (page: Page, id: string) => page.getByRole("combobox", { name: "Pat
 for (const role of [null, "staff", "admin"]) {
   test(`an account with the role ${role} sees no patient files`, async ({ page }) => {
     await open(page, role);
-    await expect(page.getByRole("button", { name: "Ask your journal" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: /^Ask/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Patient files" })).toHaveCount(0);
   });
 }
 
-test("a clinician sees patient files and the journal pages", async ({ page }) => {
+test("a clinician sees patient files and the notes pages", async ({ page }) => {
   await open(page, "clinician");
-  await expect(page.getByRole("button", { name: "Ask your journal" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Patient files" })).toHaveCount(0); // your journal: its pages only
+  await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: /^Ask/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Patient files" })).toHaveCount(0); // your notes: their pages only
   await pick(page, "p-a");
   await expect(page.getByRole("heading", { name: "Documents for Example Patient, born May 27, 1979" })).toBeVisible();
   await expect(page.getByText("For Example Patient, born May 27, 1979 · up to")).toBeVisible();
   await expect(page.locator("option", { hasText: "born Nov 9, 1996" })).toHaveCount(1);
   await expect(page.getByText("up to 50 MB and 500 pages each")).toBeVisible();
   await expect(page.getByRole("button", { name: "Ask AI agent" })).toBeVisible();
-  for (const name of ["New entry", "Your progress", "Search your journal", "Doctor summary"]) {
-    await expect(page.getByRole("button", { name })).toHaveCount(0);
+  for (const name of ["New entry", "Your progress", "Search", "Doctor summary"]) {
+    await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
   }
   await pick(page, "");
   await expect(page.getByRole("button", { name: "Your progress" })).toHaveAttribute("aria-current", "page");
@@ -63,7 +63,7 @@ test("a patient list that fails to load can be asked for again", async ({ page }
   await page.route("**/api/clinic/patients", (route) =>
     broken ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: { patients } }),
   );
-  await page.getByRole("button", { name: "Ask your journal" }).click();
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: /^Ask/ }).click();
   await expect(page.getByRole("alert")).toContainText("Could not load your patients");
   broken = false;
   await page.getByRole("button", { name: "Try again" }).click();

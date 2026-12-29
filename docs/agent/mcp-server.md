@@ -1,7 +1,7 @@
 # MCP server (Project 4, step 13)
 
 MCP (Model Context Protocol) is a standard way for an AI agent to use outside tools. With this
-server, Claude Desktop, Claude Code or Cursor can search and question your injury journal: you ask
+server, Claude Desktop, Claude Code or Cursor can search and question your injury notes: you ask
 "what did my notes say about my knee in March?" in Claude Desktop, its model calls `askNotes`, and
 the tool runs here, on your machine, on your database.
 
@@ -23,7 +23,7 @@ They are the same tools the agent uses, from the same registry: same arguments, 
 ## Run it
 
 Postgres and Ollama must be running (askNotes and searchNotes use the local models). Set `MCP_USER_EMAIL` in `.env` to the
-email of your account: the server opens that journal only, and stops with a message when it is missing or unknown.
+email of your account: the server opens that account's notes only, and stops with a message when it is missing or unknown.
 
 ```
 uv run --env-file .env python -m app.agent.mcp_server
@@ -41,7 +41,7 @@ It waits for a client on stdin. You normally don't start it yourself: the client
 ```json
 {
   "mcpServers": {
-    "injury-journal": {
+    "mskquery": {
       "command": "/absolute/path/to/uv",
       "args": [
         "run", "--directory", "/absolute/path/to/repo",
@@ -58,10 +58,10 @@ It waits for a client on stdin. You normally don't start it yourself: the client
 5. Whether Claude asks before each tool call depends on its permission setting. In Auto mode it runs
    these read-only tools without asking. To approve each call and see the SQL first, turn Auto off.
 
-Check it loaded: `grep injury ~/Library/Logs/Claude/main.log | tail -n 3` should say
-`Connected to injury-journal (3 tools)`. The server's own log (errors, tool name and seconds) is
-`~/Library/Logs/Claude/mcp-server-injury-journal.log`. Then, in a new chat, ask "Use the
-injury-journal tools: how many notes do I have?"
+Check it loaded: `grep mskquery ~/Library/Logs/Claude/main.log | tail -n 3` should say
+`Connected to mskquery (3 tools)`. The server's own log (errors, tool name and seconds) is
+`~/Library/Logs/Claude/mcp-server-mskquery.log`. Then, in a new chat, ask "Use the
+mskquery tools: how many notes do I have?"
 
 ## Security
 
@@ -91,6 +91,6 @@ injury-journal tools: how many notes do I have?"
 
 ## Production (Project 4.2)
 
-The basic version is local and opens the journal of one account, named in `MCP_USER_EMAIL`. The production version serves over HTTPS (Streamable
+The basic version is local and opens the notes of one account, named in `MCP_USER_EMAIL`. The production version serves over HTTPS (Streamable
 HTTP), signs users in with OAuth and takes the user from the token. Because the tools never take a
 user id, only the transport code in `serve()` and the way the user is chosen have to change.

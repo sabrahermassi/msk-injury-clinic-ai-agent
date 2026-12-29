@@ -12,7 +12,7 @@ export function journalRoutes(python: JournalClient): Router {
     try {
       res.json(await python.bodyParts());
     } catch (error) {
-      sendFailure(res, error, "The journal service is not available.");
+      sendFailure(res, error, "The notes service is not available.");
     }
   });
 
@@ -20,7 +20,7 @@ export function journalRoutes(python: JournalClient): Router {
     try {
       res.json(await python.timeline());
     } catch (error) {
-      sendFailure(res, error, "The journal service is not available.");
+      sendFailure(res, error, "The notes service is not available.");
     }
   });
 
@@ -33,7 +33,7 @@ export function journalRoutes(python: JournalClient): Router {
     try {
       res.json(await python.summary(parsed.data));
     } catch (error) {
-      sendFailure(res, error, "The journal service is not available.");
+      sendFailure(res, error, "The notes service is not available.");
     }
   });
 
@@ -60,7 +60,7 @@ export function journalRoutes(python: JournalClient): Router {
     try {
       res.json(await python.notes(parsed.data));
     } catch (error) {
-      sendFailure(res, error, "The journal service is not available.");
+      sendFailure(res, error, "The notes service is not available.");
     }
   });
 

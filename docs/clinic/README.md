@@ -2,8 +2,8 @@
 
 **Partly built:** roles, patients, the access check, the owner commands (`app/clinic/manage.py`), the web routes and
 the Patient files page, and questions about a patient on the Ask page. Clinic staff pick a patient and ask about that patient's PDFs. It builds on the
-[journal's design](../redesign/system-design.md). Its targets are in [slo.md](slo.md), the work is tracked in
-[#336](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/336).
+[notes design](../redesign/system-design.md). Its targets are in [slo.md](slo.md), the work is tracked in
+[#336](https://github.com/sabrahermassi/mskquery-ai/issues/336).
 
 ## What it is
 
@@ -24,8 +24,8 @@ the Patient files page, and questions about a patient on the Ask page. Clinic st
 | Admin | All, by name | None | Yes, and adds staff |
 
 - A patient can have several clinicians.
-- An account with no role is a journal account: it sees no patients. It keeps working until the old tabs are removed
-  ([#347](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/347)); the owner lists what goes.
+- An account with no role keeps only its own notes: it sees no patients. The notes pages stay when old parts are removed
+  ([#347](https://github.com/sabrahermassi/mskquery-ai/issues/347)); the owner lists what goes.
 
 ## The main choice: a patient owns their documents
 
@@ -53,7 +53,7 @@ one user today.
 **The clinic's web routes** list my patients, and upload, list, edit, delete and open one patient's PDFs, with the
 upload status, and ask about a patient. A clinician picks the patient once, under "Patient" in the menu, for both
 Patient files and the Ask page; each patient starts an empty chat. With a patient picked the menu shows only those two
-pages; with "My journal" it shows the journal's pages.
+pages; with "My notes" it shows the notes pages.
 
 The addresses (Python has the same paths without `/api`):
 
@@ -93,7 +93,7 @@ Today one id is both the owner and the person acting, so these change:
 ## The parts
 
 No new part. The web app, TS API, Python service, worker, Postgres with pgvector and the models are the ones in the
-[journal's design](../redesign/system-design.md#the-parts).
+[notes design](../redesign/system-design.md#the-parts).
 
 ```mermaid
 flowchart LR
@@ -155,7 +155,7 @@ shows the calculator's result. A greeting gets a fixed line. When nothing is fou
 
 ### What the agent has today that the clinic chat must not use
 
-The clinic chat is its own path through the agent, not the journal's with a patient id. The N9 and N10 rows are built:
+The clinic chat is its own path through the agent, not the notes chat with a patient id. The N9 and N10 rows are built:
 
 | Today | Problem in the clinic | Ticket |
 | --- | --- | --- |
@@ -176,14 +176,14 @@ part got none. Ask each part on its own.
 **Known limit: "last", "how many" and "what treatments".** Search gives the model 5 pieces of text, not every PDF. A patient
 with 8 injections across 8 PDFs may get 5 counted, or an older one named as the last. Until then, such an answer, and the
 answer to each ready-made question, says it covers only the passages found. The agent reads the [treatment timeline](#treatment-timeline) for these questions once
-[#345](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/345) is built.
+[#345](https://github.com/sabrahermassi/mskquery-ai/issues/345) is built.
 
 ## Treatment timeline
 
 Built after the agent. A list per patient of injections, therapies (shockwave, manual and exercise therapy), MRI and
 X-ray scans, other treatments and visits, each linked to its PDF and page. It is read when the PDF is loaded and
 saved in its own table, designed in its ticket
-([#345](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/345)).
+([#345](https://github.com/sabrahermassi/mskquery-ai/issues/345)).
 
 ## Fake data
 
@@ -218,9 +218,9 @@ ran, then the same for the cases in `app/clinic/tool_choice_cases.json`. **Not r
 
 ## Limits
 
-A patient's PDFs have the clinic's limits; a journal account keeps its own.
+A patient's PDFs have the clinic's limits; an account's own notes keep theirs.
 
-| Limit | Journal | Clinic | Counted for |
+| Limit | Own notes | Clinic | Counted for |
 | --- | --- | --- | --- |
 | Pages per PDF | 50 | 500 | One file |
 | File size | 10 MB | 50 MB | One file |
@@ -228,7 +228,7 @@ A patient's PDFs have the clinic's limits; a journal account keeps its own.
 | PDFs kept | 200 | 5,000 | The whole clinic |
 | Total storage | 500 MB | 5 GB | The whole clinic |
 
-The file check stops after 180 seconds and allows 220 MB of extra memory on Linux (the journal: 5 seconds, 110 MB). The
+The file check stops after 180 seconds and allows 220 MB of extra memory on Linux (your own PDFs: 5 seconds, 110 MB). The
 whole file is held in memory while it is uploaded, in the TS API and in the AI service.
 
 Measured on 500 pages of full text in a Linux container on an M4 Mac, reading only: 34 s and 34 MB of extra memory; with
@@ -262,7 +262,7 @@ The owner column is compared [above](#the-main-choice-a-patient-owns-their-docum
 ## Open questions
 
 - **Where the model runs in the live demo:** a free server or a free hosted model service. Decided with the demo
-  ([#238](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/238)). A hosted service would receive the made-up text.
+  ([#238](https://github.com/sabrahermassi/mskquery-ai/issues/238)). A hosted service would receive the made-up text.
 - **One demo login is shared,** so all visitors share its question limit. Decided with the demo.
 - **PDF reader:** keep today's or change it, after comparing them on the same made-up PDFs with tables.
 - **Scale:** keyword search loads all of one patient's chunks into memory for each question. Measured before changed.

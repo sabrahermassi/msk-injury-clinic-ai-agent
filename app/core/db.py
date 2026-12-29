@@ -13,7 +13,7 @@ CONNECT_TIMEOUT_S = 3
 READ_WAIT_LIMITS = "-c statement_timeout=5000 -c lock_timeout=1000"  # milliseconds
 
 # What the user is told, on every path. Never the database's own text: it can hold connection details.
-DATABASE_DOWN = "The journal is unavailable. Is the database running? Try again."
+DATABASE_DOWN = "The app is unavailable. Is the database running? Try again."
 SERVER_STOPPING = ("57P01", "57P02", "57P03")  # shut down by an admin, crashed, still starting
 
 

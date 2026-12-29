@@ -100,10 +100,10 @@ describe("A refusal from Python", () => {
   });
 
   it("with the database down is a 503 with Python's text", async () => {
-    pythonAnswers(503, { detail: "The journal is unavailable." });
+    pythonAnswers(503, { detail: "The app is unavailable." });
     const response = await fromPage(app).post("/api/auth/login").send(LOGIN);
     expect(response.status).toBe(503);
-    expect(response.body).toEqual({ error: "The journal is unavailable." });
+    expect(response.body).toEqual({ error: "The app is unavailable." });
   });
 });
 

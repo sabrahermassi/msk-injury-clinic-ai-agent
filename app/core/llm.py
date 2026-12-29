@@ -25,7 +25,7 @@ CHARS_PER_TOKEN = 3  # a careful guess: counting tokens needs the model's own to
 MAX_PROMPT_CHARS = (NUM_CTX - REPLY_TOKENS) * CHARS_PER_TOKEN
 DIGIT = re.compile(r"\d")
 TOO_LONG = ("That needs more text than the model can read at once. Ask a narrower question, "
-            "for example about one injury or one month.")
+            "for example about one document or one month.")
 
 
 class PromptTooLongError(Exception):

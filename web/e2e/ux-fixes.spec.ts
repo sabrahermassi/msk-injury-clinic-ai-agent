@@ -21,7 +21,7 @@ const answer = (page: Page, event: object) =>
 
 async function ask(page: Page) {
   await openAsk(page);
-  const box = page.getByPlaceholder("Ask about your injuries");
+  const box = page.getByPlaceholder("Ask a question").filter({ visible: true });
   await box.fill("when did I last hurt my back");
   await box.press("Enter");
 }
@@ -71,7 +71,7 @@ test("an answer that failed its checks leads to a search for the same words", as
   await answer(page, done({ answer: "Made-up refusal.", stop_reason: "failed_check" }));
   await ask(page);
   await expect(page.getByText("stopped: the answer failed the checks")).toHaveCount(0);
-  await page.getByRole("button", { name: "Search your journal for this" }).click();
+  await page.getByRole("button", { name: "Search your notes for this" }).click();
   await expect(page.getByRole("searchbox").filter({ visible: true })).toHaveValue("when did I last hurt my back");
   await expect(page.locator(".results .note-text").filter({ visible: true })).toHaveText("Made-up knee note.");
 });
@@ -96,20 +96,20 @@ test("after saving, Done is the main choice until a field changes", async ({ pag
 test("Search lists the latest notes before any search, and again after an empty one", async ({ page }) => {
   await fakes(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Search your journal" }).click();
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: "Search", exact: true }).click();
   const latest = page.getByRole("heading", { name: "Latest entries" });
   await expect(latest).toBeVisible();
   await page.getByRole("searchbox").filter({ visible: true }).fill("knee");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.locator('button[title="Search"]').click();
   await expect(latest).toHaveCount(0);
   await page.getByRole("searchbox").filter({ visible: true }).fill("");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.locator('button[title="Search"]').click();
   await expect(latest).toBeVisible();
 });
 
 async function openSearch(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Search your journal" }).click();
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: "Search", exact: true }).click();
 }
 
 const rows = (page: Page) => page.locator(".results .note-text").filter({ visible: true });
@@ -122,12 +122,12 @@ test("an edit in the search results changes the row, which stays until the next 
   });
   await openSearch(page);
   await page.getByRole("searchbox").filter({ visible: true }).fill("knee");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.locator('button[title="Search"]').click();
   await page.getByRole("button", { name: "Edit fields" }).click();
   await page.getByRole("slider", { name: "Pain level", exact: true }).fill("6");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".results .pill:visible")).toHaveText("6 / 10");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.locator('button[title="Search"]').click();
   await expect(page.getByText("No notes or documents match this search.")).toBeVisible();
 });
 
@@ -190,7 +190,7 @@ test("a save answered late does not put its older value back in the row", async 
   });
   await openSearch(page);
   await page.getByRole("searchbox").filter({ visible: true }).fill("knee");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.locator('button[title="Search"]').click();
   const edit = page.getByRole("button", { name: "Edit fields" });
   const pain = page.getByRole("slider", { name: "Pain level", exact: true });
   await edit.click();
@@ -271,7 +271,7 @@ test("View all drops an earlier search", async ({ page }) => {
   await fakes(page);
   await openSearch(page);
   await page.getByRole("searchbox").filter({ visible: true }).fill("knee");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.locator('button[title="Search"]').click();
   await expect(rows(page)).toHaveCount(1);
   await page.getByRole("button", { name: "Your progress" }).click();
   await page.getByRole("button", { name: "View all" }).click();
@@ -366,7 +366,7 @@ test("a very long word does not push a page sideways", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   expect(await extra()).toBeLessThanOrEqual(0);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.getByRole("button", { name: "Search your journal" }).click();
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.locator(".results:visible")).toBeVisible();
   expect(await extra()).toBeLessThanOrEqual(0);
 });
@@ -385,8 +385,8 @@ test("on a phone, a short page does not stretch the top bar", async ({ page }) =
   await fakes(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Menu" }).click();
-  await page.getByRole("button", { name: "Ask your journal" }).click();
-  await expect(page.getByPlaceholder("Ask about your injuries")).toBeVisible();
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: /^Ask/ }).click();
+  await expect(page.getByPlaceholder("Ask a question").filter({ visible: true })).toBeVisible();
   expect((await page.locator(".topbar").boundingBox())!.height).toBeLessThan(70);
 });
 
@@ -444,7 +444,7 @@ test("search sends the pain level and date range chosen, and Clear resets them",
     return route.fulfill({ json: [NOTE] });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Search your journal" }).click();
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("button", { name: "Clear" })).toHaveCount(0);
   const pain = page.getByRole("slider", { name: "Lowest pain level" });
   await pain.fill("4");
@@ -470,7 +470,7 @@ test("an answer that was not found offers a search for the same words", async ({
   await fakes(page);
   await answer(page, done({ answer: "I could not find that in your notes." }));
   await ask(page);
-  await page.getByRole("button", { name: "Search your journal for this" }).click();
+  await page.getByRole("button", { name: "Search your notes for this" }).click();
   await expect(page.getByRole("searchbox").filter({ visible: true })).toHaveValue("when did I last hurt my back");
 });
 
@@ -487,12 +487,12 @@ test("a running answer can be stopped, and asking again works", async ({ page })
 test("an empty search hands its words to the agent without sending them", async ({ page }) => {
   await fakes(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Search your journal" }).click();
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: "Search", exact: true }).click();
   await page.route("**/api/journal", (route) => route.fulfill({ json: [] }));
   await page.getByRole("searchbox").filter({ visible: true }).fill("shoulder");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.locator('button[title="Search"]').click();
   await page.getByRole("button", { name: "Ask the agent about this" }).click();
-  await expect(page.getByPlaceholder("Ask about your injuries")).toHaveValue("shoulder");
+  await expect(page.getByPlaceholder("Ask a question").filter({ visible: true })).toHaveValue("shoulder");
   await expect(page.getByRole("button", { name: "Ask", exact: true })).toBeEnabled();
 });
 
@@ -515,7 +515,7 @@ test("every page opens at its top, and keeps the browser's own bounce", async ({
   const notes = Array.from({ length: 20 }, (_, i) => ({ ...NOTE, id: i + 1 }));
   await fakes(page, notes);
   await page.goto("/");
-  await page.getByRole("button", { name: "Search your journal" }).click();
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText(NOTE.text).last()).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 400));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
@@ -529,7 +529,7 @@ test("an Ask column at its end does not move the page", async ({ page }) => {
   await fakes(page);
   await page.route("**/api/agent/stream", (route) => route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(done({ answer: "Made-up answer." }))}\n\n` }));
   await openAsk(page);
-  await page.getByPlaceholder("Ask about your injuries").fill("Made-up question?");
+  await page.getByPlaceholder("Ask a question").filter({ visible: true }).fill("Made-up question?");
   await page.keyboard.press("Enter");
   await expect(page.getByText("Made-up answer.")).toBeVisible();
   for (const column of [".thread", ".rail-work"]) await expect(page.locator(column)).toHaveCSS("overscroll-behavior-y", "contain");
@@ -575,7 +575,7 @@ test("the remembered facts open in one slide, under a line that stays where it i
     const loaded = page.waitForResponse("**/api/facts");
     await page.goto("/");
     if (width === 390) await page.getByRole("button", { name: "Menu" }).click();
-    await page.getByRole("button", { name: "Ask your journal" }).click();
+    await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: /^Ask/ }).click();
     await loaded;
     await page.waitForTimeout(900); // the page's own rise
     const box = page.locator("details.facts");
@@ -621,7 +621,7 @@ test("a note, its delete question and a PDF open in one slide, even when answers
 test("a closed edit form shrinks away, and leaves at once with reduced motion", async ({ page }) => {
   await fakes(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Search your journal" }).click();
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: "Search", exact: true }).click();
   const edit = page.getByRole("button", { name: "Edit fields" });
   await edit.click();
   await expect(page.locator(".fold")).toHaveCount(1);

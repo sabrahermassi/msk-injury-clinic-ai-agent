@@ -124,13 +124,13 @@ test("cancel on the delete page goes back to Settings", async ({ page }) => {
 
 // One call of each kind: a page that loads, a save, a question. With the page to open while the session still works.
 const CALLS: [string, string | null, (page: Page) => Promise<void>][] = [
-  ["Search", null, async (page) => page.getByRole("button", { name: "Search your journal" }).click()],
+  ["Search", null, async (page) => page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: "Search", exact: true }).click()],
   ["saving a note", "New entry", async (page) => {
     await page.getByLabel("New note").fill("Made-up note.");
     await page.getByRole("button", { name: "Save note" }).click();
   }],
-  ["a question", "Ask your journal", async (page) => {
-    await page.getByPlaceholder(/Ask about/).fill("How is my knee?");
+  ["a question", "AI agent", async (page) => {
+    await page.getByPlaceholder("Ask a question").filter({ visible: true }).fill("How is my knee?");
     await page.getByRole("button", { name: "Ask", exact: true }).click();
   }],
 ];
@@ -156,7 +156,7 @@ test("an emergency message stays on the page when the session ended", async ({ p
   const events = [{ type: "emergency", level: "medical", message }, { type: "error", message: LOGGED_OUT.json.error }];
   await page.route("**/api/agent/stream", (route) =>
     route.fulfill({ contentType: "text/event-stream", body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") }));
-  await page.getByPlaceholder(/Ask about/).fill("I can't feel my leg");
+  await page.getByPlaceholder("Ask a question").filter({ visible: true }).fill("I can't feel my leg");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(page.getByText(message)).toBeVisible();
   await expect(logInPage(page)).toHaveCount(0);
@@ -198,9 +198,9 @@ test("the app says so when the API is down, and tries again", async ({ page }) =
   const state = await api(page, true);
   let down = true;
   await page.route("**/api/auth/me", (route) =>
-    down ? route.fulfill({ status: 503, json: { error: "The journal is unavailable." } }) : route.fallback());
+    down ? route.fulfill({ status: 503, json: { error: "The app is unavailable." } }) : route.fallback());
   await page.goto("/");
-  await expect(page.getByRole("alert")).toContainText("The journal is unavailable.");
+  await expect(page.getByRole("alert")).toContainText("The app is unavailable.");
   down = false;
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(progress(page)).toBeVisible();
@@ -290,7 +290,7 @@ test("a late logged-out answer from an earlier log in does not end the new one",
     await late;
     return route.fulfill(LOGGED_OUT);
   });
-  await page.getByRole("button", { name: "Search your journal" }).click();
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: "Search", exact: true }).click();
   await expect.poll(() => asked).toBeGreaterThan(0);
   await settings(page).click();
   await page.getByRole("button", { name: "Log out", exact: true }).click();
@@ -315,7 +315,7 @@ test("another tab leaves the old account even when the check after the invite fa
   for (const tab of [first, second]) await tab.unroute("**/api/auth/me");
   await context.route("**/api/auth/**", (route) => {
     if (route.request().url().endsWith("/me")) {
-      return route.fulfill(account.down ? { status: 503, json: { error: "The journal is unavailable." } } : { json: { email: account.email } });
+      return route.fulfill(account.down ? { status: 503, json: { error: "The app is unavailable." } } : { json: { email: account.email } });
     }
     account.email = route.request().postDataJSON().email;
     account.down = true;
@@ -402,7 +402,7 @@ test("deleting the account asks for the password, then leaves the app", async ({
 test("a wide screen says what the app does beside the form, and a phone shows only the form", async ({ page }) => {
   await api(page, false);
   await page.goto("/");
-  const headline = page.getByText("Your injuries, remembered.");
+  const headline = page.getByText("Every answer, with its page.");
   const lastPoint = page.getByRole("listitem").filter({ hasText: "You stay in charge" });
   await expect(headline).toBeVisible();
   await expect(lastPoint).toHaveCSS("animation-delay", "0.9s"); // the pieces arrive one after another
@@ -414,6 +414,6 @@ test("a wide screen says what the app does beside the form, and a phone shows on
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(headline).toBeHidden();
-  await expect(page.getByText("MSK Injury Journal").filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByText("MSKQuery AI").filter({ visible: true })).toHaveCount(1);
   await expect(page.getByLabel("Email")).toBeVisible();
 });

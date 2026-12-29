@@ -1,6 +1,6 @@
 # Clinic documents agent: targets
 
-What "good enough" means for the [clinic agent](README.md). **Only a value marked "measured" has been measured.** The journal agent's
+What "good enough" means for the [clinic agent](README.md). **Only a value marked "measured" has been measured.** The notes agent's
 targets and results stay in [slo-performance.md](../agent/slo-performance.md) and do not apply to the clinic.
 
 ## Targets
@@ -11,7 +11,7 @@ targets and results stay in [slo-performance.md](../agent/slo-performance.md) an
 | Quote is real | Every shown quote is word for word on the named page | 100% |
 | Right answer, right page | The fact is right and the cited page holds it | Set after the first measurement |
 | Search finds the page | The page with the answer is among the passages found, and is the one cited | Set after the first measurement |
-| Right tool | The agent picks the tool the question needs | At least 90%, as the journal |
+| Right tool | The agent picks the tool the question needs | At least 90%, as the notes agent |
 | "Not found" | A question the PDFs can't answer gets no invented answer | Set after the first measurement |
 | Wrong refusals | A question the PDFs answer is not refused | Set after the first measurement |
 | The writer's own crisis caught | A message about themselves stops with the crisis line | 100% |

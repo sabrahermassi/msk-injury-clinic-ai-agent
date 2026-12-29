@@ -35,9 +35,10 @@ test("a clinician asks about a patient, and changing back starts empty", async (
   await page.getByLabel("Patient", { exact: true }).selectOption(SARA);
   await expect(page.getByRole("heading", { name: "Ask about Sara Example, born Feb 3, 1988" })).toBeVisible();
   await page.getByRole("button", { name: /^Diagnosis/ }).click();
-  await expect(page.getByPlaceholder("Ask a question")).toHaveValue("What has been diagnosed?"); // written, not sent
+  // written, not sent
+  await expect(page.getByPlaceholder("Ask a question").filter({ visible: true })).toHaveValue("What has been diagnosed?");
   await expect(page.locator(".answer")).toHaveCount(0);
-  await page.getByPlaceholder("Ask a question").fill("What did the MRI conclude?");
+  await page.getByPlaceholder("Ask a question").filter({ visible: true }).fill("What did the MRI conclude?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
 
   await expect(page.locator(".answer").getByText(ANSWER)).toBeVisible();
@@ -52,12 +53,12 @@ test("a clinician asks about a patient, and changing back starts empty", async (
   await page.getByRole("button", { name: "Ask AI agent" }).click();
 
   await page.getByLabel("Patient", { exact: true }).selectOption("");
-  await expect(page.getByRole("heading", { name: "Ask your journal" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Ask ?AI agent$/ })).toBeVisible();
   await expect(page.locator(".answer")).toHaveCount(0);
   expect(unexpected).toEqual([]);
 });
 
-test("your journal chat stays while you ask about a patient, and a failed patient list says so", async ({ page }) => {
+test("your notes chat stays while you ask about a patient, and a failed patient list says so", async ({ page }) => {
   await answerToday(page);
   await page.route("**/api/auth/me", (route) => route.fulfill({ json: { email: "name@example.com", role: "clinician" } }));
   await page.route("**/api/clinic/patients", (route) => route.fulfill({ json: { patients: [{ id: SARA, name: "Sara Example", born: "1988-02-03" }] } }));
@@ -66,7 +67,7 @@ test("your journal chat stays while you ask about a patient, and a failed patien
   );
 
   await openAsk(page);
-  await page.getByPlaceholder("Ask about your injuries").fill("My own question?");
+  await page.getByPlaceholder("Ask a question").filter({ visible: true }).fill("My own question?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(page.locator(".answer").getByText(ANSWER)).toBeVisible();
   await page.getByLabel("Patient", { exact: true }).selectOption(SARA);
@@ -76,7 +77,7 @@ test("your journal chat stays while you ask about a patient, and a failed patien
 
   await page.route("**/api/clinic/patients", (route) => route.fulfill({ status: 502, json: { error: "made up" } }));
   await page.getByRole("button", { name: "Your progress" }).click();
-  await page.getByRole("button", { name: "Ask your journal" }).click();
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: /^Ask/ }).click();
   await expect(page.getByRole("alert").filter({ hasText: "patients" })).toBeVisible();
 });
 
@@ -100,7 +101,7 @@ test("changing from one patient to another starts an empty chat with a new conve
     return route.fulfill({ contentType: "text/event-stream", body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") });
   });
   const ask = async () => {
-    await page.getByPlaceholder("Ask a question").fill("What did the MRI conclude?");
+    await page.getByPlaceholder("Ask a question").filter({ visible: true }).fill("What did the MRI conclude?");
     await page.getByRole("button", { name: "Ask", exact: true }).click();
     await expect(page.locator(".answer:visible").getByText(ANSWER)).toBeVisible();
   };

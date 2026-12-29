@@ -231,9 +231,9 @@ def user_id_of(email: str) -> str | None:
 
 
 def terminal_user(email: str | None, setting: str) -> str:
-    """Whose journal a terminal program opens. It stops when the setting is missing or names no account."""
+    """Whose notes a terminal program opens. It stops when the setting is missing or names no account."""
     if not email or not email.strip():
-        raise SystemExit(f"Whose journal? Set {setting} to the email of your account.")
+        raise SystemExit(f"Whose notes? Set {setting} to the email of your account.")
     try:
         user_id = user_id_of(email)
     except psycopg.OperationalError as error:

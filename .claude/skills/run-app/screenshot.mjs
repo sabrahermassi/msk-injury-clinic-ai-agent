@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 
 const { chromium } = createRequire(resolve("web/package.json"))("@playwright/test");
 
-const PAGES = { today: "Your progress", ask: "Ask your journal", new: "New entry", journal: "Search your journal", pdf: "New entry", summary: "Doctor summary" };
+const PAGES = { today: "Your progress", ask: "Ask", new: "New entry", journal: "Search", pdf: "New entry", summary: "Doctor summary" };
 // The only requests besides GET that save no note, PDF or fact. A new route is refused until it is added here.
 const READS = ["/api/agent/stream", "/api/journal", "/api/journal/summary/highlights"];
 const ANSWER_MS = 120_000; // the agent has 90 s for an answer
@@ -42,7 +42,7 @@ try {
   }
   if (values.ask) {
     const answer = page.waitForResponse("**/api/agent/stream", { timeout: ANSWER_MS });
-    await page.getByPlaceholder("Ask about your injuries").fill(values.ask);
+    await page.getByPlaceholder("Ask a question").filter({ visible: true }).fill(values.ask);
     await page.getByRole("button", { name: "Ask", exact: true }).click();
     await (await answer).finished();
     await page.locator(".thinking, .answer.draft").first().waitFor({ state: "detached", timeout: ANSWER_MS });
