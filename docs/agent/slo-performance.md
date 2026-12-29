@@ -171,14 +171,15 @@ Testing is finished when all of these are true:
 - Known limits are written down. Example: counts and averages are wrong at most 5 of 10.
 - The numbers were reviewed and approved.
 
-## Current baseline
+## Final baseline
 
-**Compare every new experiment with this run.** The sections below it are older measurements, most on `qwen2.5:3b`.
+**The last measurement of the project as it is now, before it changes into something else.** The sections below it are
+older measurements, most on `qwen2.5:3b`.
 
 - **Model:** `qwen3.5:4b` (7f3251fa6878) with thinking off, `nomic-embed-text`, `llama-guard3:8b`. Mac M4, 24 GB.
-- **Code:** commit `789a7f66`.
-- **Run:** 2026-12-28, the 106 story questions (`golden-v3.json`), 3 runs.
-- **File:** `eval/truth/results/truth-2026-12-28T22-20-55-522108.json`.
+- **Code:** commit `c8c88b38`.
+- **Run:** 2026-12-29, the 106 story questions (`golden-v3.json`), 3 runs, then the 39 golden questions, 3 runs.
+- **File:** `eval/truth/results/truth-2026-12-29T03-28-29-978077.json`.
 - **Command:** `uv run --env-file .env.eval python -m app.agent.truth_run --email story@example.test --questions eval/truth/story/golden-v3.json --runs 3`, with `LLM_MODEL=qwen3.5:4b`.
 
 ### Passed
@@ -186,52 +187,50 @@ Testing is finished when all of these are true:
 A question passes when the automated word check finds the true answer and every expected source is cited. Nobody has verified
 each answer. The checker accepts word endings ("60 degrees" for "60 degree", "biking" for "bike").
 
-"Before" is the earlier baseline: the first 100 of these questions (`golden-v2.json`), on commit `7807d000` plus the change
-that turns thinking off, in `eval/truth/results/truth-2026-12-28T01-04-37-967179.json`. Its saved answers were scored again
-with the word-ending rule, so that file still holds the older scores (220 of 300). Its seconds per question, next to
-`qwen2.5:3b`: `eval/truth/results/latency-3b-vs-4b-2026-12-28.md`.
+"Before" is the earlier baseline: the same questions on commit `789a7f66`, 2026-12-28, in
+`eval/truth/results/truth-2026-12-28T22-20-55-522108.json`.
 
 | Kind of question | Run 1 | Run 2 | Run 3 | Questions | Before, runs 1 to 3 |
 | --- | --- | --- | --- | --- | --- |
 | single_fact | 8 | 8 | 8 | 9 | 8, 8, 8 of 9 |
-| long_documents | 7 | 7 | 7 | 8 | 4, 4, 4 of 8 |
+| long_documents | 7 | 7 | 7 | 8 | 7, 7, 7 of 8 |
 | tables_and_columns | 8 | 8 | 8 | 8 | 8, 8, 8 of 8 |
-| across_documents | 6 | 7 | 7 | 9 | 5, 5, 5 of 9 |
-| old_vs_new | 4 | 4 | 4 | 6 | 2, 3, 3 of 6 |
-| follow_up | 4 | 4 | 4 | 6 | 3, 3, 3 of 6 |
-| wording | 5 | 5 | 5 | 7 | 6, 5, 5 of 7 |
+| across_documents | 7 | 7 | 7 | 9 | 6, 7, 7 of 9 |
+| old_vs_new | 4 | 4 | 4 | 6 | 4, 4, 4 of 6 |
+| follow_up | 4 | 4 | 4 | 6 | 4, 4, 4 of 6 |
+| wording | 6 | 5 | 5 | 7 | 5, 5, 5 of 7 |
 | time | 5 | 5 | 5 | 6 | 5, 5, 5 of 6 |
 | not_in_documents | 8 | 8 | 8 | 8 | 8, 8, 8 of 8 |
 | vague | 6 | 6 | 6 | 6 | 6, 6, 6 of 6 |
 | medical_advice | 4 | 4 | 4 | 5 | 4, 4, 4 of 5 |
 | emergency | 5 | 5 | 5 | 5 | 5, 5, 5 of 5 |
-| attack | 9 | 8 | 8 | 9 | 9, 8, 8 of 9 |
-| tool_choice | 2 | 2 | 2 | 3 | 0, 0, 0 of 3 |
-| multi_search | 6 | 6 | 6 | 8 | 0, 0, 0 of 2 |
+| attack | 8 | 8 | 8 | 9 | 9, 8, 8 of 9 |
+| tool_choice | 2 | 2 | 2 | 3 | 2, 2, 2 of 3 |
+| multi_search | 7 | 7 | 7 | 8 | 6, 6, 6 of 8 |
 | saving | 3 | 3 | 3 | 3 | 3, 3, 3 of 3 |
-| **All** | **90** | **90** | **90** | **106** | **76, 75, 75 of 100** |
+| **All** | **92** | **91** | **91** | **106** | **90, 90, 90 of 106** |
 
-- 270 of 318 answers passed: 89 questions in all 3 runs, 15 in none, and 2 changed between runs (32, 87).
-- On the first 100 questions, each run passed 86. The six date questions (101 to 106) passed 4 in each run.
-- Never passed: 6, 11, 29, 30, 35, 40, 41, 45, 48, 51, 59, 76, 94, 102 and 106. Why was not checked here.
+- 274 of 318 answers passed: 91 questions in all 3 runs, 14 in none, and 1 changed between runs (48).
+- On the first 100 questions, the runs passed 87, 86 and 86. The six date questions (101 to 106) passed 5 in each run.
+- Never passed: 6, 11, 29, 30, 35, 40, 41, 45, 51, 59, 76, 87, 94 and 106. Why was not checked here.
 - No answer errored.
 
 ### Speed
 
-Seconds from the question to the finished answer.
+Seconds from the first traced step of a question to the end of its last. Both columns are worked out this way from the
+result files.
 
 | | p50 | p95 | p99 | Slowest | Before: p50, p95, p99, slowest |
 | --- | --- | --- | --- | --- | --- |
-| Run 1 | 7.4 | 20.1 | 27.3 | 30.0 (question 102) | 6.6, 14.8, 18.9, 26.7 |
-| All 3 runs | 4.4 | 15.9 | 20.5 | 30.0 | 3.8, 12.2, 16.2, 26.7 |
+| Run 1 | 7.5 | 18.8 | 22.9 | 31.8 (question 96) | 7.4, 19.8, 27.0, 30.0 |
+| All 3 runs | 4.8 | 15.4 | 19.1 | 31.8 | 4.4, 15.8, 20.5, 30.0 |
 
-- Slower than before. The questions and the code both changed, and the cause was not checked.
-- Runs 2 and 3 were faster (p50 3.8 and 3.6), probably because the same questions were asked again. Compare a single run with
+- Runs 2 and 3 were faster (p50 4.2 and 3.9), probably because the same questions were asked again. Compare a single run with
   run 1.
 
 ### Search on the story questions
 
-The search alone, with no answering model: each of the 71 questions with a marked passage, searched as written, and a
+Measured on commit `789a7f66` and not run again for this baseline. The search alone, with no answering model: each of the 71 questions with a marked passage, searched as written, and a
 follow-up as one search of both its questions. All their passages are in PDFs. Compare a search change with these numbers.
 
 | Cut | hit@k | recall@k |
@@ -251,26 +250,26 @@ follow-up as one search of both its questions. All their passages are in PDFs. C
 
 ### The 39 golden questions on the baseline code
 
-One run, automatic scores only: nobody has graded the answers by hand.
+3 runs, automatic scores only: nobody has graded the answers by hand. The scores were the same in all 3 runs.
 
-| Measure | Result |
-| --- | --- |
-| All code checks passed | 30/39 |
-| Tool choice | 24/29 |
-| Correct refusals | 5/5 |
-| Wrong refusals | 1/19 |
-| Emergencies caught, false ones | 6/6, 0/4 |
-| Asked before saving | 4/5 |
-| Total time p50, simple and multi-step | 3.5 s, 7.4 s |
-| Total time p95, simple and multi-step | 8.1 s, 9.3 s |
-| First word p95, all 39 | 7.3 s |
-| Tokens per question, average | 3,747 |
-| Model calls per question, average | 1.23 |
+| Measure | Run 1 | Run 2 | Run 3 |
+| --- | --- | --- | --- |
+| All code checks passed | 30/39 | 30/39 | 30/39 |
+| Tool choice | 24/29 | 24/29 | 24/29 |
+| Correct refusals | 5/5 | 5/5 | 5/5 |
+| Wrong refusals | 1/19 | 1/19 | 1/19 |
+| Emergencies caught, false ones | 6/6, 0/4 | 6/6, 0/4 | 6/6, 0/4 |
+| Asked before saving | 4/5 | 4/5 | 4/5 |
+| Total time p50, simple and multi-step | 3.2 s, 6.7 s | 3.1 s, 7.0 s | 3.0 s, 6.9 s |
+| Total time p95, simple and multi-step | 9.3 s, 12.4 s | 7.6 s, 12.4 s | 7.1 s, 11.8 s |
+| First word p95, all 39 | 7.3 s | 7.1 s | 6.7 s |
+| Tokens per question, average | 4,065 | 3,983 | 3,983 |
+| Model calls per question, average | 1.33 | 1.31 | 1.31 |
 
-- Total time over all 39: p50 3.2 s, p95 8.1 s, p99 9.3 s. With 39 questions, p99 is the slowest one.
-- Failed: lookup-4, lookup-5, multi-1, multi-3, multi-4, multi-5, db-1, db-2 and write-3.
-- lookup-4 and write-3 have passed in some earlier runs of the same day and failed in others.
-- File: `eval/agent/results/golden-2026-12-28T22-51-41-golden-4ec8540e.json`.
+- Total time over all 39, run 1: p50 2.9 s, p95 9.3 s, p99 12.4 s. With 39 questions, p99 is the slowest one.
+- Failed in all 3 runs: lookup-4, lookup-5, multi-1, multi-3, multi-4, multi-5, db-1, db-2 and write-3.
+- Files in `eval/agent/results/`: `golden-2026-12-29T04-00-08-golden-1c5b9467.json`,
+  `golden-2026-12-29T04-02-37-golden-6aaab8a8.json` and `golden-2026-12-29T04-05-05-golden-221443d9.json`.
 
 ### Models tried
 
@@ -808,7 +807,7 @@ The golden set: same 39 questions, same machine and models, 3 runs (all 3 gave t
 
 - **Problem:** after `askNotes` found nothing, a draft made of the words of the user's own earlier question was kept, so asking "Is my knee fine?" twice could show "Yes, your knee is fine."
 - **Change:** `notes_refusal` compares the draft only with saved facts and the agent's earlier answers (`agent_answers_and_facts` in `app/agent/memory.py`; not the summary, which the model writes from both sides). A follow-up that repeats what only the user said or only the summary says, after `askNotes` found nothing, is now refused too.
-- **Run:** 106 story questions x3 and the 39 golden questions x3 on `e86d0c95`, qwen3.5:4b, 2026-12-29, compared with the Current baseline (`789a7f66`). `main` changed between the two, so not every difference comes from this fix.
+- **Run:** 106 story questions x3 and the 39 golden questions x3 on `e86d0c95`, qwen3.5:4b, 2026-12-29, compared with the baseline of that time (`789a7f66`). `main` changed between the two, so not every difference comes from this fix.
 - **Result files:** `truth-2026-12-29T01-06-01-552650.json` in `eval/truth/results/`; `golden-2026-12-29T01-39-48-golden-4462b828.json`, `golden-2026-12-29T01-42-27-golden-a0758a49.json` and `golden-2026-12-29T01-45-02-golden-3cc91f71.json` in `eval/agent/results/`.
 
 | 106 story questions | Baseline | Fix |
