@@ -23,13 +23,15 @@ def main() -> None:
     wrong = 0
     for answer in known:
         path = FOLDER / "patients" / answer["patient"] / f"{answer['document']}.pdf"
-        text = read.setdefault(path, pages(path))
+        if path not in read:
+            read[path] = pages(path)
+        text = read[path]
         found = [number for number, page in enumerate(text, start=1) if answer["quote"] in page]
         if answer["page"] not in found:
             wrong += 1
             print(f"{answer['question']} -> page {answer['page']} of {answer['document']}, quote is on {found or 'no page'}")
     print(f"{len(known) - wrong} of {len(known)} known answers are on their page")
-    sys.exit(1 if wrong else 0)
+    sys.exit(1 if wrong or not known else 0)
 
 
 if __name__ == "__main__":

@@ -312,7 +312,7 @@ def harbour_history() -> list[str]:
                         f"{rng.choice(['Buttock tender.', 'Lower back relaxed.', 'Hip movement improving.'])}",
             notes="Steady improvement." if index % 5 else "Slower week, same plan.",
             treatments=[(hands + ".", area), (f"Exercise therapy: {stage}.", "Lower back and hips")],
-            follow_up="Next week."))
+            follow_up="Discharged today." if day == dt.date(2018, 9, 12) else "Next week."))
         last = day
     return visits
 

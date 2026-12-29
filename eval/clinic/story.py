@@ -89,7 +89,8 @@ class Patient:
     scans: list[Scan] = field(default_factory=list)
     medicines: list[tuple[dt.date, list[str], str, str]] = field(default_factory=list)  # date, row, reason, price
     surgeries: list[Surgery] = field(default_factory=list)  # oldest first
-    setbacks: dict[dt.date, tuple[int, str, str]] = field(default_factory=dict)  # pain, what was reported, what changes
+    # pain, what was reported, what changes, for how many days, and what is done instead
+    setbacks: dict[dt.date, tuple[int, str, str, int, str]] = field(default_factory=dict)
     lab: tuple[dt.date, list[list[str]], str] | None = None
     earlier_clinic: str = ""
     fractures: list[tuple[dt.date, str]] = field(default_factory=list)
@@ -192,6 +193,11 @@ def progress(p: Patient, day: dt.date) -> float:
     return min(1.0, max(0.0, (day - start).days / max(1, (p.last - start).days)))
 
 
+def restriction(p: Patient, day: dt.date) -> str:
+    """What a setback still limits the patient to on that day, or nothing."""
+    return next((instead for start, (*_, days, instead) in p.setbacks.items() if 0 <= (day - start).days < days), "")
+
+
 def history(p: Patient) -> tuple[list[str], list[Seen]]:
     rng = random.Random(p.number)
     kind, side = p.kind, p.side
@@ -254,6 +260,8 @@ def history(p: Patient) -> tuple[list[str], list[Seen]]:
             symptoms, triggers, signs, hands_on = kind.symptoms, p.triggers or kind.triggers, kind.signs, kind.hands_on
             if op:
                 symptoms = [s for s in symptoms if not any(word in s for word in op.eases)]
+        limited = restriction(p, day)
+        stage = limited or stage
         late = share > 0.8 and not phase and not setback
         choices = [s for s in symptoms if s != symptoms_before and not (late and "night" in s)]
         symptom = rng.choice(choices).format(side=side)
@@ -325,7 +333,7 @@ def history(p: Patient) -> tuple[list[str], list[Seen]]:
                 treatments.append((f"{row[0]} {row[1]}, {row[2]}, {row[3].lower()} for {row[4]}.", "By mouth"))
                 seen_by = doctor
         treatments += requests.get(day, [])
-        home = f"{stage}, reduced until this settles" if setback else stage
+        home = f"{stage}, reduced until this settles" if setback and not limited else stage
         treatments.append((f"Home: {home}.", cap(kind.area.format(side=side))))
 
         due = next((o for o in p.surgeries if day < o.date and (index + 1 == len(days) or days[index + 1] > o.date)), None)

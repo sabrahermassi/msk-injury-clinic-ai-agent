@@ -162,7 +162,9 @@ def test_the_car_accident_case_has_two_operations_that_the_history_reports() -> 
 
 def test_each_known_answer_is_quoted_from_its_document() -> None:
     patients = everyone()
-    for known in json.loads((SCRIPT.parent / "known_answers.json").read_text(encoding="utf-8")):
+    answers = json.loads((SCRIPT.parent / "known_answers.json").read_text(encoding="utf-8"))
+    assert answers
+    for known in answers:
         text = re.sub(r"<[^>]+>", " ", patients[known["patient"]][known["document"]])
         assert " ".join(known["quote"].split()) in " ".join(text.split()), known["question"]
 
@@ -195,9 +197,9 @@ def test_no_scar_or_resistance_work_before_the_surgeons_plan_allows_it() -> None
                 if 0 < (visit.day - op.date).days < 12 * 7:
                     assert "band" not in visit.stage and "jumping" not in visit.stage, (p.number, visit.day)
         if p.surgeries:
-            history = clinic.story.documents(p)[f"{p.last}-clinic-history"]
-            before_first = history.split(f"{p.surgeries[0].operation} was done on")[0]
-            assert "Scar" not in before_first, p.number
+            for visit in seen:
+                if visit.day < p.surgeries[0].date:
+                    assert "scar" not in visit.text.lower(), (p.number, visit.day)
 
 
 def test_the_failed_repair_shows_in_how_far_the_arm_lifts() -> None:
@@ -225,3 +227,20 @@ def test_a_result_outside_its_range_is_flagged() -> None:
     assert clinic.templates.flag(["Vitamin D", "41", "nmol/L", "50-125"]) == "Low"
     assert clinic.templates.flag(["HbA1c", "58", "mmol/mol", "below 48"]) == "High"
     assert clinic.templates.flag(["CRP", "1", "mg/L", "below 5"]) == ""
+
+
+def test_a_setbacks_limit_holds_for_as_long_as_it_says() -> None:
+    limited = 0
+    for p in clinic.roster.PATIENTS:
+        _, seen = clinic.story.history(p)
+        for visit in seen:
+            instead = clinic.story.restriction(p, visit.day)
+            if instead:
+                limited += 1
+                assert visit.stage == instead, (p.number, visit.day)
+    assert limited
+
+
+def test_saras_last_harbour_visit_is_a_discharge() -> None:
+    last = clinic.sara.harbour_history()[-1]
+    assert "Discharged today." in last and "Next week." not in last
