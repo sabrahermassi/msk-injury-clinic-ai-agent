@@ -43,11 +43,15 @@ def account_id(conn: psycopg.Connection, email: str) -> tuple[str, str | None]:
     return str(row[0]), None if row[1] is None else str(row[1])
 
 
+def new_patient_id() -> str:
+    return audit.PATIENT_PREFIX + secrets.token_hex(12)
+
+
 def add_patient(name: str, patient_id: str | None = None, born: date | None = None) -> str:
     name = name.strip()
     if not name or len(name) > 200:
         raise NotDone("A patient's name has 1 to 200 characters.")
-    patient_id = patient_id or audit.PATIENT_PREFIX + secrets.token_hex(12)
+    patient_id = patient_id or new_patient_id()
     with connect(with_vectors=False) as conn:
         conn.execute("INSERT INTO patients (id, name, born) VALUES (%s, %s, %s)", (patient_id, name, born))
         audit.record(conn, "owner_add_patient", None, patient_id=patient_id)
@@ -140,7 +144,10 @@ def main(argv: list[str] | None = None) -> None:
 
     try:
         if args.command == "add-patient":
-            print(add_patient(args.name, born=args.born))
+            # the id is made here, so what is printed never comes out of a call that was given the date of birth
+            patient_id = new_patient_id()
+            add_patient(args.name, patient_id, args.born)
+            print(patient_id)
         elif args.command == "patients":
             for patient_id, name in list_patients():
                 print(f"{patient_id}  {name}")
