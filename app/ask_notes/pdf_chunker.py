@@ -3,6 +3,7 @@
 The rules are in docs/redesign/pdf-ingestion-spec.md, "Chunking". In short:
 - A heading is a short line in bold or in a larger font. A numbered line (`1. History`) or a line in capitals also counts,
   when it stands alone on its own lines. The text between two headings is one section.
+- A chunk never holds text from two pages, so the page a citation names is right: a sentence over a page break is split.
 - A section is split only when it is longer than MAX_CHARS, at a paragraph end first, then at a sentence end. One
   sentence longer than MAX_CHARS is the exception: it is cut at the last space that fits, because a piece must fit the
   limit. A point followed at once by a digit (`8.2`, `.5`) is never a sentence end, and a number is never cut.
@@ -42,7 +43,6 @@ MAX_HEADING_CHARS = 80
 NUMBERED = re.compile(r"^\d+(\.\d+)*\.?\s+\S")  # 1. History, 2.1 Plan
 PAGE_NUMBER = re.compile(r"^(page\s+)?\d+(\s+(of|/)\s+\d+)?$", re.IGNORECASE)
 PAGE_COUNTER = re.compile(r"\bpage\s+\d+(\s+(of|/)\s+\d+)?$", re.IGNORECASE)  # "... Page 1 of 1" ends a footer
-ENDS_A_SENTENCE = (".", "!", "?", ":")
 
 TableMode = Literal["whole", "rows"]
 
@@ -57,6 +57,7 @@ class PdfChunk:
     # A table_row chunk points at its whole table (kind "table"), which is shown to the model instead of the row.
     # In "rows" mode the table chunk itself is not searched: only its rows are.
     parent_position: int | None = None
+    title_page: int | None = None  # where the section's heading is, which can be a page before the text
 
 
 def is_page_noise(line: Line, pages_with_text: Counter[str]) -> bool:
@@ -89,54 +90,32 @@ def is_heading(line: Line, before: Line | None, after: Line | None, body_size: f
     return by_font or (by_pattern and on_its_own)
 
 
-def join_with_starts(lines: list[str]) -> tuple[str, list[int]]:
-    """One paragraph of text from its lines, and where each line starts in that text.
+def join_lines(lines: list[str]) -> str:
+    """One paragraph of text from its lines.
 
     A word broken by a hyphen at a line end is joined (the hyphen is dropped), the rest is joined by a space, and runs
-    of spaces become one. The starts are measured on the text as it ends up, so they stay right after a hyphen is dropped.
+    of spaces become one.
     """
     text = ""
-    starts: list[int] = []
     for raw in lines:
         line = " ".join(raw.split())
         if not text:
-            starts.append(0)
             text = line
         elif text.endswith("-") and len(text) > 1 and text[-2].islower() and line[:1].islower():
-            starts.append(len(text) - 1)  # satis- / factorily. A real compound broken exactly there loses its hyphen.
-            text = text[:-1] + line
+            text = text[:-1] + line  # satis- / factorily. A real compound broken exactly there loses its hyphen.
         else:
-            starts.append(len(text) + 1)
             text = f"{text} {line}"
-    return text, starts
+    return text
 
 
 @dataclass(frozen=True)
 class Paragraph:
     text: str
-    # (offset in text, page) where the page changes, ascending: a paragraph can go on over a page break
-    page_starts: list[tuple[int, int]]
-
-    @property
-    def page(self) -> int:
-        return self.page_starts[0][1]
-
-    def page_at(self, offset: int) -> int:
-        page = self.page_starts[0][1]
-        for start, start_page in self.page_starts:
-            if start > offset:
-                break
-            page = start_page
-        return page
+    page: int
 
 
 def paragraph_of(lines: list[Line]) -> Paragraph:
-    text, line_starts = join_with_starts([line.text for line in lines])
-    starts = [(0, lines[0].page)]
-    for number in range(1, len(lines)):
-        if lines[number].page != lines[number - 1].page:
-            starts.append((line_starts[number], lines[number].page))
-    return Paragraph(text, starts)
+    return Paragraph(join_lines([line.text for line in lines]), lines[0].page)
 
 
 @dataclass
@@ -144,6 +123,7 @@ class Section:
     title: str | None
     # ("text", page, Paragraph) or ("table", page, Table), in reading order
     blocks: list[tuple[str, int, Paragraph | Table]]
+    title_page: int | None = None
 
 
 def sections_of(layout: list[Item]) -> list[Section]:
@@ -189,16 +169,12 @@ def sections_of(layout: list[Item]) -> list[Section]:
             if wraps and sections[-1].title:  # a long heading in a narrow column wraps: one title, not two sections
                 sections[-1].title = f"{sections[-1].title} {item.text}"
             else:
-                sections.append(Section(item.text, []))
+                sections.append(Section(item.text, [], item.page))
             last_heading = item
             continue
         last_heading = None
-        if paragraph and starts_new_paragraph(paragraph[-1], item):
-            # A paragraph that goes on over a page break: no sentence end before it, and a small letter after it.
-            previous = paragraph[-1]
-            continues = item.page == previous.page + 1 and not previous.text.endswith(ENDS_A_SENTENCE) and item.text[:1].islower()
-            if not continues:
-                end_paragraph()
+        if paragraph and starts_new_paragraph(paragraph[-1], item):  # a new page always does
+            end_paragraph()
         paragraph.append(item)
     end_paragraph()
     return [section for section in sections if section.blocks]
@@ -250,7 +226,7 @@ class Piece:
 
     @property
     def page(self) -> int:
-        return self.paragraph.page_at(self.start)  # the page where the piece starts
+        return self.paragraph.page
 
 
 def gap_before(previous: Piece, piece: Piece) -> str:
@@ -309,15 +285,17 @@ def overlap_tail(chunk: list[Piece], following: Piece, max_chars: int, budget: i
 
 
 def pack_pieces(pieces: list[Piece], max_chars: int, budget: int) -> list[list[Piece]]:
-    """Group pieces into chunks of at most max_chars. A new chunk starts with the overlap tail of the one before it."""
+    """Group pieces into chunks of at most max_chars, each from one page. A new chunk starts with the overlap tail of
+    the one before it, when that one is on the same page."""
     chunks: list[list[Piece]] = []
     current: list[Piece] = []
     size = 0
     for piece in pieces:
         extra = len(piece.text) + (len(gap_before(current[-1], piece)) if current else 0)
-        if current and size + extra > max_chars:
+        new_page = bool(current) and piece.page != current[-1].page
+        if current and (new_page or size + extra > max_chars):
             chunks.append(current)
-            current = overlap_tail(current, piece, max_chars, budget) if budget > 0 else []
+            current = overlap_tail(current, piece, max_chars, budget) if budget > 0 and not new_page else []
             size = len(joined(current)) if current else 0
             extra = len(piece.text) + (len(gap_before(current[-1], piece)) if current else 0)
         current.append(piece)
@@ -365,8 +343,8 @@ def chunk_pdf(layout: list[Item], table_mode: TableMode = "whole", max_chars: in
         raise ValueError("overlap must be 0 or more and under 0.5 (half a chunk)")
     chunks: list[PdfChunk] = []
 
-    def add(page: int, title: str | None, kind: Literal["text", "table", "table_row"], text: str, parent: int | None = None) -> int:
-        chunks.append(PdfChunk(len(chunks), page, title, kind, text, parent))
+    def add(page: int, section: Section, kind: Literal["text", "table", "table_row"], text: str, parent: int | None = None) -> int:
+        chunks.append(PdfChunk(len(chunks), page, section.title, kind, text, parent, section.title_page))
         return len(chunks) - 1
 
     for section in sections_of(layout):
@@ -375,7 +353,7 @@ def chunk_pdf(layout: list[Item], table_mode: TableMode = "whole", max_chars: in
         def flush_text() -> None:
             pieces = [piece for paragraph in paragraphs for piece in pieces_of(paragraph, max_chars)]
             for chunk in pack_pieces(pieces, max_chars, int(overlap * max_chars)):
-                add(chunk[0].page, section.title, "text", joined(chunk))
+                add(chunk[0].page, section, "text", joined(chunk))
             paragraphs.clear()
 
         for kind, page, content in section.blocks:
@@ -387,12 +365,12 @@ def chunk_pdf(layout: list[Item], table_mode: TableMode = "whole", max_chars: in
             assert isinstance(content, Table)
             if table_mode == "whole":
                 for piece in table_pieces(content, max_chars):
-                    add(page, section.title, "table", piece)
+                    add(page, section, "table", piece)
             else:
                 header, *rows = [row_text(row) for row in content.rows]
-                parent = add(page, section.title, "table", "\n".join([header, *rows]))
+                parent = add(page, section, "table", "\n".join([header, *rows]))
                 for row in rows:
-                    add(page, section.title, "table_row", f"{header}\n{row}", parent)
+                    add(page, section, "table_row", f"{header}\n{row}", parent)
         flush_text()
     return chunks
 
@@ -405,6 +383,11 @@ def _titled(chunk: PdfChunk) -> str:
 
     # In the text it is embedded and can be quoted, so the patient's name goes, as it does from the header
     return f"\n{without_patient_name(chunk.section_title)}\n\n{chunk.text}"
+
+
+def _heading_on_an_earlier_page(chunk: PdfChunk) -> bool:
+    # Its heading can't be quoted from this page, so it stays the chunk's title: the side checks read it.
+    return chunk.section_title is not None and chunk.title_page not in (None, chunk.page)
 
 
 def _size(text: str) -> int:
@@ -434,7 +417,10 @@ def join_small_chunks(chunks: list[PdfChunk], body_part: str | None = None, limi
         last = out[-1] if out else None
         side = _side_of(chunk, saved)
         fits = last and chunk.page == last.page and _size(_titled(last)) + _size(_titled(chunk)) < limit
-        if last and fits and not (side and sides[-1] and side != sides[-1]):
+        drops_a_heading = last and chunk.section_title != last.section_title and (
+            _heading_on_an_earlier_page(last) or _heading_on_an_earlier_page(chunk)
+        )
+        if last and fits and not drops_a_heading and not (side and sides[-1] and side != sides[-1]):
             sides[-1] = sides[-1] or side
             if chunk.section_title == last.section_title:
                 out[-1] = replace(last, text=f"{last.text}\n{chunk.text}")

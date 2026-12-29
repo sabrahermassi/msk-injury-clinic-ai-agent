@@ -37,5 +37,5 @@ def test_the_three_long_pdfs_have_sections_that_the_chunk_sizes_cut_differently(
     for name in LONG_PDFS:
         chunks = chunk_pdf(check_pdf((DOCUMENTS / name).read_bytes()).layout, max_chars=10**9)
         lengths += [len(chunk.text) for chunk in chunks]
-    assert sum(length > 2400 for length in lengths) >= 4  # cut at 800, 1600 and 2400 characters
+    assert sum(length > 1600 for length in lengths) >= 4  # cut at 800 and 1600 characters
     assert sum(800 < length <= 1600 for length in lengths) >= 2  # cut at 800 characters only

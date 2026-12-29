@@ -114,9 +114,9 @@ flowchart LR
 4. The worker reads the file, cuts it into chunks, embeds them and saves them under the patient.
 5. The page shows each file as waiting, reading, saved or not saved, with the reason.
 
-**Chunks must stop at page breaks.** Today a chunk is one section and names the page it starts on, so a quote can sit on the
-next page. Cutting at page breaks makes the cited page right and lets "read a page" use the chunks. It changes chunking
-for every PDF, so saved PDFs are rebuilt and the PDF eval is run again.
+**Chunks stop at page breaks**, so the cited page is right and "read a page" can use the chunks. This changes chunking for
+every PDF: one saved before keeps its old chunks until it is deleted and uploaded again. The PDF golden run has not been
+run since the change.
 
 Uploading the same file twice for one patient saves it once. The same file for two patients makes two documents.
 
