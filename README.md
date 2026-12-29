@@ -238,7 +238,7 @@ uv run --env-file .env python -m app.ask_notes.dead_jobs start --code model_down
 
 1. Start it: `docker compose up -d --wait phoenix`.
 2. In `.env`, set `PHOENIX_ENDPOINT=http://127.0.0.1:6007/v1/traces`, then restart the AI service and the PDF worker.
-3. Open http://127.0.0.1:6007 and pick the project `mskquery`.
+3. Open http://127.0.0.1:6007 and pick the project `mskquery`. Traces sent before the rename are under `injury-journal`.
 4. In Settings, under data retention, change the default policy's schedule to `0 * * * *` (every hour). Phoenix's own schedule is Sundays at midnight UTC, and a run missed while the computer is off is not made up.
 5. To find one question, take the request id the page shows with an error, and filter the spans with `'3f2a9c1e' in attributes['request_id']`.
 

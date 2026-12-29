@@ -58,7 +58,7 @@ It waits for a client on stdin. You normally don't start it yourself: the client
 5. Whether Claude asks before each tool call depends on its permission setting. In Auto mode it runs
    these read-only tools without asking. To approve each call and see the SQL first, turn Auto off.
 
-Check it loaded: `grep injury ~/Library/Logs/Claude/main.log | tail -n 3` should say
+Check it loaded: `grep mskquery ~/Library/Logs/Claude/main.log | tail -n 3` should say
 `Connected to mskquery (3 tools)`. The server's own log (errors, tool name and seconds) is
 `~/Library/Logs/Claude/mcp-server-mskquery.log`. Then, in a new chat, ask "Use the
 mskquery tools: how many notes do I have?"
