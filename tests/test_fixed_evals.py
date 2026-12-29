@@ -17,6 +17,8 @@ ROOT = Path(__file__).parents[1]
 HASHES = ROOT / "tests" / "fixed_evals.sha256"
 TARGETS_LINE = "app/agent/golden_report.py:TARGETS+COST_LIMITS"
 NOT_FIXED = {".gitkeep", ".DS_Store", "make_pdfs.py"}
+# The clinic's folder is mostly the code that writes its made-up patients, and the PDFs built from it: only the answers are fixed.
+CLINIC_FIXED = "eval/clinic/known_answers.json"
 
 
 def sha(data: bytes) -> str:
@@ -27,6 +29,7 @@ def hashes_now(root: Path) -> dict[str, str]:
     """Every file in eval/ outside results/, the case files kept next to the agent's code, and the targets."""
     files = [p for p in (root / "eval").rglob("*") if p.is_file() and p.name not in NOT_FIXED
              and not {"results", "__pycache__"} & set(p.relative_to(root).parts)]
+    files = [p for p in files if not p.is_relative_to(root / "eval/clinic") or p == root / CLINIC_FIXED]
     files += (root / "app").rglob("*_cases.json")
     targets = json.dumps([golden_report.TARGETS, golden_report.COST_LIMITS])
     return {p.relative_to(root).as_posix(): sha(p.read_bytes()) for p in files} | {TARGETS_LINE: sha(targets.encode())}
@@ -90,6 +93,15 @@ def test_a_new_result_is_not_a_change(copy: Path) -> None:
     (copy / "eval/agent/results").mkdir()
     (copy / "eval/agent/results/run.json").write_text("{}", encoding="utf-8")
     assert changes(copy) == []
+
+
+def test_only_the_clinics_answers_are_locked(copy: Path) -> None:
+    (copy / "eval/clinic/story.py").write_text("changed", encoding="utf-8")
+    assert changes(copy) == []
+    with (copy / CLINIC_FIXED).open("ab") as file:
+        file.write(b" ")
+    [found] = changes(copy)
+    assert found.startswith("changed: ") and found.endswith(f"  {CLINIC_FIXED}")
 
 
 def test_a_changed_target_or_limit_is_named(copy: Path, monkeypatch: pytest.MonkeyPatch) -> None:
