@@ -1,12 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import Failed from "../journal/Failed";
 import DocumentCard from "./DocumentCard";
-import { fetchDocuments, type SavedDocument } from "./api";
+import { fetchDocuments, MY_DOCUMENTS, type SavedDocument } from "./api";
 import { messageFor } from "../server-message";
 import "./UploadPage.css";
 
 // `uploaded` goes up as each upload ends and on each visit: the list reloads. `onChanged` reports a fixed or deleted PDF.
-export default function SavedDocuments({ uploaded, onChanged }: { uploaded: number; onChanged: () => void }) {
+export default function SavedDocuments({
+  uploaded,
+  onChanged,
+  base = MY_DOCUMENTS,
+  title = "Your documents",
+}: {
+  uploaded: number;
+  onChanged?: () => void;
+  base?: string;
+  title?: string;
+}) {
   const [documents, setDocuments] = useState<SavedDocument[] | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0); // "Try again" adds one
@@ -15,7 +25,7 @@ export default function SavedDocuments({ uploaded, onChanged }: { uploaded: numb
   useEffect(() => {
     let current = true; // false once a newer request started: a late, older answer is ignored
     const askedAt = fixes.current;
-    fetchDocuments()
+    fetchDocuments(base)
       .then((found) => {
         if (!current) return;
         if (fixes.current !== askedAt) {
@@ -26,16 +36,16 @@ export default function SavedDocuments({ uploaded, onChanged }: { uploaded: numb
         setError("");
       })
       .catch((failure: unknown) => {
-        if (current) setError(messageFor(failure, "Could not load your documents. Try again in a moment."));
+        if (current) setError(messageFor(failure, "Could not load the documents. Try again in a moment."));
       });
     return () => {
       current = false;
     };
-  }, [uploaded, attempt]);
+  }, [base, uploaded, attempt]);
 
   return (
     <>
-      <h2 className="section-title">Your documents</h2>
+      <h2 className="section-title">{title}</h2>
       {error && (
         <Failed
           message={error}
@@ -45,7 +55,7 @@ export default function SavedDocuments({ uploaded, onChanged }: { uploaded: numb
           }}
         />
       )}
-      {documents === null && !error && <p className="loading">Loading your documents…</p>}
+      {documents === null && !error && <p className="loading">Loading the documents…</p>}
       {documents !== null && documents.length === 0 && <p className="empty">No documents yet.</p>}
       {documents !== null && documents.length > 0 && (
         <ul className="doc-list">
@@ -53,14 +63,15 @@ export default function SavedDocuments({ uploaded, onChanged }: { uploaded: numb
             <DocumentCard
               key={document.id}
               document={document}
+              base={base}
               onChanged={(fixed) => {
                 fixes.current += 1;
-                onChanged();
+                onChanged?.();
                 setDocuments((all) => all && all.map((doc) => (doc.id === fixed.id ? fixed : doc)));
               }}
               onDeleted={() => {
                 fixes.current += 1;
-                onChanged();
+                onChanged?.();
                 setDocuments((all) => all && all.filter((doc) => doc.id !== document.id));
               }}
             />

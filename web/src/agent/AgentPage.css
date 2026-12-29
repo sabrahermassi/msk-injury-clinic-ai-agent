@@ -1038,26 +1038,6 @@ button.secondary.pane-close {
   color: var(--muted);
 }
 
-.patient-pick label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 22px;
-  white-space: nowrap;
-}
-
-.patient-pick .drop {
-  flex: 1;
-}
-
-.ask-start .patient-pick label {
-  justify-content: center;
-}
-
-.ask-start .patient-pick .drop {
-  flex: 0 1 20rem;
-}
-
 .pane-head .badge {
   white-space: nowrap;
 }

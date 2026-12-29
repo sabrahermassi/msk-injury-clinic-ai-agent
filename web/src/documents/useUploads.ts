@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { fetchJobs, uploadDocument, UploadFailed, type Job } from "./api";
+import { fetchJobs, MY_DOCUMENTS, uploadDocument, UploadFailed, type Job } from "./api";
 
 // "sending": not yet on the server. "waiting", "retrying" and "reading": a job the worker has not finished.
 export type Status = "sending" | "waiting" | "retrying" | "reading" | "saved" | "already" | "refused" | "unsure";
@@ -24,7 +24,7 @@ function fromJob(job: Job): Pick<Upload, "status" | "message"> {
 const unfinished = (upload: Upload) => upload.jobId !== undefined && (upload.status === "waiting" || upload.status === "retrying" || upload.status === "reading");
 
 // Kept above the pages: an upload goes on while another page is shown. `finished` goes up as each file ends.
-export function useUploads(opened: boolean) {
+export function useUploads(opened: boolean, base = MY_DOCUMENTS) {
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [finished, setFinished] = useState(0);
   const [listed, setListed] = useState(false); // the jobs from before this page load are shown
@@ -45,7 +45,7 @@ export function useUploads(opened: boolean) {
     };
   }, []);
 
-  // Asks for the jobs once New entry is opened, then every 2 seconds while one is unfinished.
+  // Asks for the jobs once `opened`, then every 2 seconds while one is unfinished.
   useEffect(() => {
     if (!opened || (listed && !watching)) return;
     let current = true;
@@ -53,7 +53,7 @@ export function useUploads(opened: boolean) {
     const asked = new Set(watching.split(",").filter(Boolean).map(Number));
     const timer = setTimeout(
       () => {
-        fetchJobs()
+        fetchJobs(base)
           .then((jobs) => {
             if (!current) return;
             setUnreachable(false);
@@ -77,20 +77,20 @@ export function useUploads(opened: boolean) {
       current = false;
       clearTimeout(timer);
     };
-  }, [opened, listed, unreachable, watching, poll]);
+  }, [opened, base, listed, unreachable, watching, poll]);
 
   function change(key: number, change: Partial<Upload>) {
     setUploads((all) => all.map((upload) => (upload.key === key ? { ...upload, ...change } : upload)));
   }
 
-  // One file at a time: each is up to 10 MB.
+  // One file at a time: each can be large.
   async function uploadAll(files: File[]) {
     const added = files.map((file) => ({ key: nextKey.current++, file }));
     setUploads((all) => [...added.map(({ key, file }) => ({ key, name: file.name, status: "sending" as Status, message: "" })), ...all]);
     for (const { key, file } of added) {
       if (leftApp.current) return;
       try {
-        const result = await uploadDocument(file);
+        const result = await uploadDocument(file, base);
         if ("job_id" in result) {
           // The same file chosen again is the same job: one row for it.
           setUploads((all) =>
@@ -121,7 +121,7 @@ function merge(uploads: Upload[], jobs: Job[], asked: Set<number>, newKey: () =>
     if (upload.jobId === undefined) return upload;
     const job = byId.get(upload.jobId);
     if (job) return { ...upload, ...fromJob(job) };
-    return asked.has(upload.jobId) ? { ...upload, status: "unsure", message: "Look in your saved documents before uploading it again." } : upload;
+    return asked.has(upload.jobId) ? { ...upload, status: "unsure", message: "Look in the saved documents before uploading it again." } : upload;
   });
   const others = jobs.filter((job) => !shown.has(job.id));
   return [...rows, ...others.map((job) => ({ key: newKey(), name: job.title, jobId: job.id, ...fromJob(job) }))];

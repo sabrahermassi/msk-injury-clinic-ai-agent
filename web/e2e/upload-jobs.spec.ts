@@ -59,8 +59,8 @@ test("a watched job that is no longer listed is not called refused", async ({ pa
   const row = page.locator(".upload-status li");
   await expect(row).toContainText("Waiting");
   listed = false;
-  await expect(row).toContainText("Check your documents");
-  await expect(row).toContainText("Look in your saved documents before uploading it again.");
+  await expect(row).toContainText("Check saved documents");
+  await expect(row).toContainText("Look in the saved documents before uploading it again.");
 });
 
 test("a job already done at the first check refreshes the saved documents", async ({ page }) => {

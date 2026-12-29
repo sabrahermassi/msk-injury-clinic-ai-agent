@@ -25,7 +25,7 @@ Answers carry citations checked word for word against the saved documents, the a
 
 ## Operating Context
 
-- Clinic: asking about a patient is built, on the Ask page. Upload and treatment timeline tabs are planned. The patient in view is always shown.
+- Built: one patient list for the app, Patient files (upload and manage their PDFs) and asking about the patient on the Ask page. Planned: treatment timeline. The patient in view is always shown.
 - Journal pages, removed after the clinic tabs work: Your progress, New entry, Search your journal, Ask your journal, Doctor summary.
 - New entry saves a note or a medical PDF; the fields read from it can be corrected.
 - The doctor summary is printed or saved as PDF for a visit.

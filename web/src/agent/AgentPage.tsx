@@ -26,8 +26,8 @@ import {
   type Found,
   type FoundEvent,
   type TraceEvent,
-  type Patient,
 } from "./api";
+import { patientDocuments, type Patient } from "../clinic/api";
 import Facts from "./Facts";
 import Icon from "../Icon";
 import "./AgentPage.css";
@@ -366,12 +366,11 @@ const STARTERS = [
 ];
 
 // Before the first question: a centred ask box. After it: each question with its steps and answer, its sources beside them.
-export default function AgentPage({ visible, askFor, onSearch, patient, picker }: {
+export default function AgentPage({ visible, askFor, onSearch, patient }: {
   visible: boolean;
   askFor: { text: string } | null; // words from Search, put in the box but not sent
   onSearch: (text: string) => void;
   patient: Patient | null; // null: your own journal
-  picker: React.ReactNode;
 }) {
   const [conversationId] = useState(() => crypto.randomUUID()); // memory lives on the server, per id
   const [question, setQuestion] = useState("");
@@ -707,14 +706,14 @@ export default function AgentPage({ visible, askFor, onSearch, patient, picker }
               <p>
                 <mark>{quote.quote}</mark>
               </p>
-              <a href={documentFileUrl(quote.document_id, quote.page, patient?.id)} target="_blank" rel="noopener noreferrer">Open PDF</a>
+              <a href={documentFileUrl(quote.document_id, quote.page, patient ? patientDocuments(patient.id) : undefined)} target="_blank" rel="noopener noreferrer">Open PDF</a>
             </article>
           ) : shown.file?.kind === "pdf" ? (
             <article className="paper">
               <h3>{shown.file.title}</h3>
               <p className="meta">PDF · page {shown.file.page}</p>
               <p>Found by the search. Open it to read the page.</p>
-              <a href={documentFileUrl(shown.file.document_id, shown.file.page, patient?.id)} target="_blank" rel="noopener noreferrer">Open PDF</a>
+              <a href={documentFileUrl(shown.file.document_id, shown.file.page, patient ? patientDocuments(patient.id) : undefined)} target="_blank" rel="noopener noreferrer">Open PDF</a>
             </article>
           ) : reading ? (
             <article className="paper note">
@@ -804,7 +803,6 @@ export default function AgentPage({ visible, askFor, onSearch, patient, picker }
               </h1>
               {empty && <p>{patient ? "Ask about this patient's PDFs." : "Ask about your notes and PDFs, or tell it to save a note."}</p>}
             </header>
-            {picker}
 
             <div className="thread" ref={thread}>
               {turns.map((turn, index) => {

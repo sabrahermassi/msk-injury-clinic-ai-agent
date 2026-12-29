@@ -1,7 +1,7 @@
 # Clinic documents agent: system design
 
 **Partly built:** roles, patients, the access check, the owner commands (`app/clinic/manage.py`), the web routes and
-questions about a patient, on the Ask page. The clinic tabs are planned. Clinic staff pick a patient and ask about that patient's PDFs. It builds on the
+questions about a patient and the Patient files page. The timeline is planned. Clinic staff pick a patient and ask about that patient's PDFs. It builds on the
 [journal's design](../redesign/system-design.md). Its targets are in [slo.md](slo.md), the work is tracked in
 [#336](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/336).
 
@@ -51,8 +51,8 @@ the same `404`. The model never sees or picks the owner: the tools are made for 
 one user today.
 
 **The clinic's web routes** list my patients, and upload, list, edit, delete and open one patient's PDFs, with the
-upload status, and ask about a patient. A clinician picks the patient under "Asking about" on the Ask page; each
-patient starts an empty chat.
+upload status, and ask about a patient. A clinician picks the patient once, under "Patient" in the menu, for both
+Patient files and the Ask page; each patient starts an empty chat.
 
 The addresses (Python has the same paths without `/api`):
 
