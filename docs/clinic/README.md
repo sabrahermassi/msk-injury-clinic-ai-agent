@@ -60,7 +60,7 @@ Today one id is both the owner and the person acting, so these change:
 | Upload, edit, delete and open write `user_id` to the audit log | The log loses who did it | Record the staff member and the patient |
 | Deleting a PDF forgets the caller's chats | Other staff keep the deleted text in chat | Forget every chat about that patient |
 | Delete my account removes the account's audit rows | The record of who asked about whom goes too | An account with a role can't delete itself |
-| Delete my account needs a password and a `users` row | It can't remove a patient | An owner command, which also adds the id to `deleted_users` so a running job saves nothing |
+| Delete my account needs a password and a `users` row | It can't remove a patient | An owner command, which locks the patient's row and adds the id to `deleted_users`, so a running job saves nothing |
 
 ## The parts
 

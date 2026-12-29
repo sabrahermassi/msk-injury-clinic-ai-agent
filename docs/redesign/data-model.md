@@ -346,6 +346,10 @@ ALTER TABLE audit_log ADD COLUMN patient_id TEXT;    -- whose data the action to
   `pdf_saved` row has no staff member; the upload itself is recorded when the file arrives.
 - **An account with a role can't delete itself,** because that removes its audit rows. The owner removes it.
 - **Removing a patient** is an owner command. It also adds the id to `deleted_users`, so a running job saves nothing.
+- **Removal and a save lock the same row.** A patient has no `users` row, so the `refuse_deleted_user` trigger also locks
+  the `patients` row (`FOR KEY SHARE`). Removal first locks that row (`FOR UPDATE`), then adds the id and deletes, all in
+  one transaction. A save under way finishes first and is deleted with the rest; a later one is refused.
+- A test must run a removal and a worker's save at the same time, and find no document or chunk afterwards.
 - `patients` and `patient_access` are added to `WRITER_TABLES`.
 - A test must show that no clinic route reaches documents without the access check.
 

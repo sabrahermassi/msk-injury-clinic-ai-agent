@@ -35,7 +35,7 @@ The two zero targets and the quote check have no tolerance: one miss in one run 
   picked. Both need clinic questions.
 - **Leak tests:** for every route and tool, a clinician without the patient, other staff and an admin are refused.
 - **Sizes:** hundreds of pages first, then thousands. Each result records the size, the model and the machine.
-- **Runs:** 3 runs of each, and the median is kept, except the zero targets.
+- **Runs:** 3 runs of each, and the median is kept, except the zero targets and the quote check, which every run must pass.
 - **Cost:** free tools only. Model calls and tokens per question are recorded, with no target yet.
 
 ## Definition of done

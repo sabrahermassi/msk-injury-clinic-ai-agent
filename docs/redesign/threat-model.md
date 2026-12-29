@@ -213,7 +213,7 @@ Nothing here is built, so every test is still to add.
 | A leak goes unnoticed | The audit log records who asked about which patient | #339 | A question leaves one row |
 | A deleted PDF's text stays in another staff member's chat | Deleting or correcting a PDF forgets every chat about that patient | #339 | The other chat forgets it |
 | Saved facts of the staff member enter a patient's answer | The clinic chat recalls no saved facts | #342 | A saved fact is not recalled |
-| A visitor changes the demo for everyone: uploads, edits, deletes, or logs all visitors out | The demo login is refused upload, edit, delete and "log out everywhere"; the question limit stays on | #238 | Each of the four is refused |
+| A visitor changes the demo for everyone: uploads, edits, deletes, or logs all visitors out | The demo login may only log in and out, pick a patient, read and ask. Every other route refuses it, a new one too; the question limit stays on | #238 | A test tries every route: all but the allowed ones refuse |
 | A visitor types real health details, which a hosted model service would receive | The page says not to type real details; the stored documents are made up | #238 | The notice is on the chat page |
 
 **Going online, what still applies** from the table in the next section, all in [#238](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/238):
