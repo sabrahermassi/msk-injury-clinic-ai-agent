@@ -26,7 +26,7 @@ The two zero targets and the quote check have no tolerance: one miss in one run 
 
 - **Data:** 21 made-up patients with several PDFs each, some with tables, and known answers. Patients share body parts and
   treatments, so a search that crosses patients gives a wrong answer that shows.
-- **Questions:** the golden set (`eval/clinic/golden.json`), 56 so far and growing toward about 100, such as "what did
+- **Questions:** the golden set (`eval/clinic/golden.json`), 59 so far and growing toward about 100, such as "what did
   the lumbar MRI conclude?". Tool cases are in `app/clinic/tool_choice_cases.json`. Fresh ones give the final score.
   A "last" or "how many" question counts like any other, and a miss is written down as the
   [known limit](README.md#what-the-agent-has-today-that-the-clinic-chat-must-not-use).

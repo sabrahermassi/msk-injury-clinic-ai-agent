@@ -56,6 +56,7 @@ class Question(BaseModel):
     document: str | None = None  # set when the PDFs hold the answer
     page: int | None = None
     quote: str | None = None
+    also: list[tuple[str, int]] = []  # other PDF pages that answer it in other words
     must_say: list[list[str]] = []
     or_say: list[str] = []  # without an answer: what passes besides "not found"
     must_not_say: list[str] = []
@@ -127,7 +128,7 @@ def answers_on(question: Question, title: str | None, page: int | None,
                holds: Callable[[str, str | None, int | None, str], bool]) -> bool:
     """The labelled page, or for an older question any page with the same words: many facts are in several PDFs.
     Not for the visit questions, where the same words belong to other visits."""
-    if page == question.page and same_pdf(title, question.document or ""):
+    if any(page == number and same_pdf(title, name) for name, number in [(question.document or "", question.page), *question.also]):
         return True
     return question.kind == "known" and question.quote is not None and holds(question.patient, title, page, question.quote)
 

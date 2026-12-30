@@ -63,6 +63,13 @@ main:has(.ask-start) {
   text-align: center;
 }
 
+.disclaimer {
+  color: var(--muted);
+  margin: 12px 0 8px;
+  font-size: var(--text-small);
+  text-align: center;
+}
+
 .start .facts summary {
   text-align: center;
 }

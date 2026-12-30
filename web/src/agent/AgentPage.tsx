@@ -909,6 +909,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
               />
               <SendButton label="Ask" disabled={!question.trim() || unfinished} onStop={running ? stop : undefined} />
             </form>
+            <p className="disclaimer">Not a medical professional. Check every answer in its source document.</p>
 
             {empty && (
               <>

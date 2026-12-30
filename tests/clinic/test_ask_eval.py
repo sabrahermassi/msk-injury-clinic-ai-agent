@@ -152,3 +152,23 @@ def test_a_word_split_over_two_lines_still_matches(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr("app.clinic.load_fake.FAKES", tmp_path)
     monkeypatch.setattr(ask_eval, "pdf_pages", lambda path: ("he recovered satis- factorily",))
     assert ask_eval.page_holds("p", "history.pdf", 1, "recovered satisfactorily")
+
+
+@pytest.mark.parametrize(("number", "half"), [("q5", "Mild disc bulges with clear nerve root compression."),
+                                             ("q12", "Much better."), ("q37", "The labrum was repaired.")])
+def test_half_an_answer_is_not_the_right_fact(number: str, half: str) -> None:
+    [question] = [q for q in ask_eval.load_questions() if q.id == number]
+    assert not all(any(ask_eval.says(half, w) for w in group) for group in question.must_say)
+
+
+def test_the_ready_made_questions_of_the_page_are_in_the_golden_set() -> None:
+    page = (ask_eval.ROOT / "web/src/agent/AgentPage.tsx").read_text(encoding="utf-8")
+    asked = {q.question for q in ask_eval.load_questions()}
+    for question in ("What has been diagnosed?", "What treatments has the patient had?", "What follow-up was advised?"):
+        assert question in page and question in asked
+
+
+def test_a_page_listed_under_also_answers_the_question() -> None:
+    question = YES.model_copy(update={"also": [("physio-report", 2)]})
+    assert ask_eval.answers_on(question, "physio-report.pdf", 2, lambda f, t, p, q: False)
+    assert not ask_eval.answers_on(question, "physio-report.pdf", 3, lambda f, t, p, q: False)

@@ -42,6 +42,7 @@ test("a clinician asks about a patient, and changing back starts empty", async (
   await page.getByRole("button", { name: "Ask", exact: true }).click();
 
   await expect(page.locator(".answer").getByText(ANSWER)).toBeVisible();
+  await expect(page.getByText("Not a medical professional.").filter({ visible: true })).toBeVisible();
   await expect(page.getByRole("list", { name: "What the agent did" })).toContainText("Read the documents");
   await expect(page.getByRole("link", { name: "Open PDF" })).toHaveAttribute("href", `/api/clinic/patients/${SARA}/documents/3/file#page=2`);
 
