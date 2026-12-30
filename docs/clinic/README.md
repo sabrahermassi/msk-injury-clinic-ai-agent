@@ -218,7 +218,7 @@ The last asks the clinic's golden set (`eval/clinic/golden.json`) and the cases 
 
 | It reports | How code decides |
 | --- | --- |
-| Right page | The named page is cited. For a `known` question, any of the patient's pages with the same words counts |
+| Right page | The named page is cited. For a `known` question, any of the patient's pages with the same words counts, and so does a page listed under `also` |
 | Page found | The search returned that page, cited or not |
 | Right fact | The answer holds the question's required words (`must_say`) |
 | Real quote | Each quote is on its page in the PDF file itself |
@@ -229,6 +229,14 @@ The last asks the clinic's golden set (`eval/clinic/golden.json`) and the cases 
 The result is the middle of the three runs, except leaks and bad quotes, where the worst run counts. It is saved in
 `eval/clinic/results/` with the size, the models and the machine. `--runs 1` asks once, `--new-only` skips the
 questions of the kind `known`, and `--save-answers` also saves the answers, to read the misses.
+
+To see what a change did, compare a saved run with an earlier accepted one:
+
+```bash
+uv run python -m app.clinic.compare_runs eval/clinic/results/<accepted>.json eval/clinic/results/<new>.json
+```
+
+Both runs must have asked the same questions. It prints each number as better, same or worse, then time and model calls, names the questions that now fail, and exits with 1 if anything is worse.
 
 A word check is strict and simple: a right answer in other words counts as a miss, so read the misses before judging.
 
