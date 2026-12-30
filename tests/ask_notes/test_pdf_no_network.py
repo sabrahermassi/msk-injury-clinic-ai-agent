@@ -6,6 +6,7 @@ Every invented PDF is read with the network blocked. The test looks at the list 
 
 import socket
 import sys
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -31,10 +32,11 @@ NETWORK_EVENTS = {
 }
 
 blocked_attempts: list[str] | None = None  # None: the network is not blocked
+older_threads: set[threading.Thread] = set()  # left running by earlier tests: their lookups are not the parser's
 
 
 def block_network(event: str, args: tuple[object, ...]) -> None:
-    if blocked_attempts is not None and event in NETWORK_EVENTS:
+    if blocked_attempts is not None and event in NETWORK_EVENTS and threading.current_thread() not in older_threads:
         blocked_attempts.append(event)
         raise OSError("the network is blocked in this test")
 
@@ -44,7 +46,8 @@ sys.addaudithook(block_network)  # Python can't remove a hook, so it does nothin
 
 @pytest.fixture
 def attempts() -> Iterator[list[str]]:
-    global blocked_attempts
+    global blocked_attempts, older_threads
+    older_threads = set(threading.enumerate()) - {threading.current_thread()}
     blocked_attempts = []
     yield blocked_attempts
     blocked_attempts = None
@@ -56,6 +59,27 @@ def test_the_block_stops_and_records_a_connection(attempts: list[str]) -> None:
     with pytest.raises(OSError, match="blocked in this test"), socket.socket() as direct:
         direct.connect(("127.0.0.1", 9))
     assert attempts == ["socket.getaddrinfo", "socket.connect"]
+
+
+def test_a_thread_started_during_the_test_is_blocked_too(attempts: list[str]) -> None:
+    def look_up() -> None:
+        with pytest.raises(OSError, match="blocked in this test"):
+            socket.getaddrinfo("localhost", 9)
+
+    thread = threading.Thread(target=look_up)
+    thread.start()
+    thread.join()
+    assert attempts == ["socket.getaddrinfo"]
+
+
+def test_a_thread_from_before_the_test_is_not_counted(request: pytest.FixtureRequest) -> None:
+    go = threading.Event()
+    thread = threading.Thread(target=lambda: go.wait(5) and socket.getaddrinfo("localhost", 9))
+    thread.start()
+    attempts: list[str] = request.getfixturevalue("attempts")
+    go.set()
+    thread.join()
+    assert attempts == []
 
 
 def test_all_the_invented_pdfs_are_read() -> None:
