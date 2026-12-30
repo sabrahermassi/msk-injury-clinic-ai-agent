@@ -310,7 +310,7 @@ uv run python eval/clinic/make_medium_patient.py
 - `make_medium_patient.py` gives Sara 46 more PDFs (60 in all): two of about 400 and 500 pages and 44 of up to 50, all
   older wrist care. It adds no questions: Sara's golden questions show whether more PDFs hide the right page.
 - `long_pdf_golden.json` holds 85 questions about the patients with long records: 29 easy, 28 medium, 15 hard (two facts in one
-  question, or a fact behind other wording) and 13 very hard (both values of a changed fact, two dates, or a body part the record never names). Six ask about two
+  question, or a fact behind other wording) and 13 very hard (both values of a changed fact, two dates, or something the record does not hold). Six ask about two
   patients' injury records, not the long ones. The
   levels are a judgement, not a measurement. A question with two facts needs a citation for each. An answer that also gives the
   other date's value fails. Word matching passes swapped answers to `hard-2`, so read that one with
