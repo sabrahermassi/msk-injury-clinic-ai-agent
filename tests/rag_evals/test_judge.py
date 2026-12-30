@@ -66,7 +66,9 @@ def test_faithful_only_when_every_claim_is_supported(monkeypatch: pytest.MonkeyP
 )
 def test_an_invalid_verdict_is_none(monkeypatch: pytest.MonkeyPatch, bad: str) -> None:
     monkeypatch.setattr("app.rag_evals.judge.chat", lambda messages, model=None: bad)
-    assert judge("q", CHUNKS, "answer") is None
+    reasons: list[str] = []
+    assert judge("q", CHUNKS, "answer", on_invalid=reasons.append) is None
+    assert len(reasons) == 1
 
 
 def test_the_judge_model_is_passed_on(monkeypatch: pytest.MonkeyPatch) -> None:

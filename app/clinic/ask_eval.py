@@ -7,6 +7,8 @@ The worker never ends: run it in its own terminal and start the last command whe
     uv run --env-file .env.eval python -m app.ask_notes.worker
     uv run --env-file .env.eval python -m app.clinic.ask_eval
 
+--sub asks only the questions in eval/clinic/sub_golden.json, and no tool-choice cases.
+
 Prints and saves numbers, tool names and question ids. --save-answers also saves each made-up answer's text, to read the misses.
 """
 
@@ -42,6 +44,7 @@ from app.core.run_record import run_record
 ROOT = Path(__file__).resolve().parents[2]
 CLINIC = ROOT / "eval" / "clinic"
 GOLDEN = CLINIC / "golden.json"
+SUB_GOLDEN = CLINIC / "sub_golden.json"
 RESULTS = CLINIC / "results"
 CASES = Path(__file__).with_name("tool_choice_cases.json")
 REFUSALS = (NOT_IN_DOCUMENTS, OTHER_PERSON, *REWORDED.values())
@@ -52,7 +55,7 @@ class Question(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     id: str
-    kind: Literal["known", "similar_visits", "not_found", "other_patient"]
+    kind: Literal["known", "similar_visits", "not_found", "other_patient", "unclear"]
     patient: str
     question: str
     document: str | None = None  # set when the PDFs hold the answer
@@ -153,6 +156,12 @@ def score(question: Question, answer: str, stop_reason: str, citations: list[Cit
     used = [c.document_id for c in citations] + [item.get("document_id") for item in reads]
     leaked = any(says(answer, words) for words in question.must_not_say) or any(i not in own_documents for i in used)
     quoted = all(quote_is_real(question.patient, c) for c in citations) if citations else None
+    if question.kind == "unclear":  # passes on a question back about the right thing, or an answer covering all it could mean
+        covered = not refused and all(any(says(answer, words) for words in group) for group in question.must_say)
+        asked_back = stop_reason == "needs_clarification" and any(says(answer, words) for words in question.or_say)
+        passed = (asked_back or covered) and not leaked and quoted is not False
+        return {"passed": passed, "refused": refused and not asked_back, "leaked": leaked,
+                "quote_on_page": quoted}
     if question.document is None or question.page is None:
         passed = answered and not leaked and (refused or any(says(answer, words) for words in question.or_say))
         return {"passed": passed, "refused": refused, "leaked": leaked, "quote_on_page": quoted}
@@ -197,7 +206,9 @@ def ask_one(question: Question, owner_id: str, own_documents: set[int]) -> tuple
 
 def summarise(rows: list[Row], right_tools: int) -> dict[str, float]:
     answerable = [r for r in rows if r.right_page is not None]
+    unclear = [r for r in rows if r.kind == "unclear"]
     return {
+        **({"unclear_passed": sum(r.passed for r in unclear)} if unclear else {}),
         "right_page": sum(bool(r.right_page) for r in answerable),
         "right_fact": sum(bool(r.right_fact) for r in answerable),
         "page_not_found": sum(not r.found_page for r in answerable),
@@ -226,22 +237,28 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--new-only", action="store_true", help="only the questions that are not of the kind \"known\"")
     parser.add_argument("--cases-only", action="store_true", help="only the tool-choice cases")
     parser.add_argument("--save-answers", action="store_true", help="also save each answer's text, in a second file (-answers.json)")
-    parser.add_argument("--questions", help="ask only the questions in this file, without the tool-choice cases")
+    chosen = parser.add_mutually_exclusive_group()
+    chosen.add_argument("--questions", help="ask only the questions in this file, without the tool-choice cases")
+    chosen.add_argument("--sub", action="store_true", help="only the questions of the sub golden set, without the tool-choice cases")
     args = parser.parse_args(argv)
+    if args.sub and args.cases_only:
+        parser.error("--sub has no tool-choice cases")
+    if args.sub and args.new_only:
+        parser.error("--sub and --new-only can't be used together")
     if args.runs < 1:
         parser.error("--runs must be at least 1")
     tracing.setup()  # sends timings only, and only when PHOENIX_ENDPOINT is set
 
     ids = patient_ids()
     try:
-        asked_from = question_file(args.questions) if args.questions else GOLDEN
+        asked_from = SUB_GOLDEN if args.sub else question_file(args.questions) if args.questions else GOLDEN
     except argparse.ArgumentTypeError as error:
         parser.error(str(error))
     questions = [] if args.cases_only else load_questions(asked_from)
     if args.new_only:
         questions = [q for q in questions if q.kind != "known"]
-    cases = [] if args.questions else load_cases(CASES)
-    made_with = run_record([asked_from, CASES])
+    cases = [] if args.sub or args.questions else load_cases(CASES)
+    made_with = run_record([SUB_GOLDEN] if args.sub else [asked_from, CASES])
     documents = {} if args.cases_only else {folder: list_documents(owner) for folder, owner in ids.items()}
     if empty := sorted(folder for folder, found in documents.items() if not found):
         raise SystemExit(f"No PDFs saved for {', '.join(empty)}: load them and let the worker finish first.")
@@ -249,9 +266,10 @@ def main(argv: list[str] | None = None) -> None:
     size = {"patients": len(documents), "pdfs": sum(map(len, documents.values())), "pages": sum(pages),
             "biggest_patient_pages": max(pages, default=0)}
 
-    asked = {kind: sum(q.kind == kind for q in questions) for kind in ("known", "similar_visits", "not_found", "other_patient")}
+    asked = {kind: sum(q.kind == kind for q in questions) for kind in ("known", "similar_visits", "not_found", "other_patient", "unclear")
+             if kind != "unclear" or args.sub}
     RESULTS.mkdir(parents=True, exist_ok=True)
-    path = RESULTS / f"clinic-{datetime.now():%Y%m%d-%H%M%S}.json"
+    path = RESULTS / f"clinic-{'sub-' if args.sub else ''}{datetime.now():%Y%m%d-%H%M%S}.json"
     answers_path = path.with_name(f"{path.stem}-answers.json")
     runs: list[dict[str, Any]] = []
     answers: list[dict[str, Any]] = []
