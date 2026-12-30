@@ -1,0 +1,242 @@
+[
+  {
+    "run": 1,
+    "id": "long-1",
+    "answer": "The lumbar support cushion was size medium."
+  },
+  {
+    "run": 1,
+    "id": "long-2",
+    "answer": "The kinesiology tape applied to the patient was blue."
+  },
+  {
+    "run": 1,
+    "id": "long-3",
+    "answer": "The patient's grip strength was tested at handle position three."
+  },
+  {
+    "run": 1,
+    "id": "hard-1",
+    "answer": "A lumbar support cushion of size medium was added to the work seat to support the lower back."
+  },
+  {
+    "run": 1,
+    "id": "hard-2",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "hard-3",
+    "answer": "On 2 June 2021, grip was tested using a dynamometer at handle position three."
+  },
+  {
+    "run": 1,
+    "id": "hard-4",
+    "answer": "At the session on 4 May 2014, the patient complained of upper back tiredness after screen work and stiffness on turning the head."
+  },
+  {
+    "run": 1,
+    "id": "hard-5",
+    "answer": "The treatment given at the session on 10 April 2018 was soft tissue work to the neck."
+  },
+  {
+    "run": 1,
+    "id": "hard-6",
+    "answer": "The plan after the session on 12 November 2019 was to add one set to each exercise."
+  },
+  {
+    "run": 1,
+    "id": "hard-7",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "over-1",
+    "answer": "The patient's grip strength at the first left elbow visit was 14 kg.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "over-2",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "over-3",
+    "answer": "There were 29 visits of manual therapy and exercise for the left elbow from 7 September 2022 to 19 April 2023.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "over-4",
+    "answer": "The patient's left grip strength at discharge was 44 kg."
+  },
+  {
+    "run": 1,
+    "id": "over-5",
+    "answer": "The left elbow scan showed a thickened common extensor tendon with a small split and concluded that the patient had Left common extensor tendinopathy."
+  },
+  {
+    "run": 1,
+    "id": "over-6",
+    "answer": "The patient was discharged from left elbow care on 19 April 2023."
+  },
+  {
+    "run": 2,
+    "id": "long-1",
+    "answer": "The lumbar support cushion was size medium."
+  },
+  {
+    "run": 2,
+    "id": "long-2",
+    "answer": "The kinesiology tape applied to the patient was blue."
+  },
+  {
+    "run": 2,
+    "id": "long-3",
+    "answer": "The patient's grip strength was tested at handle position three."
+  },
+  {
+    "run": 2,
+    "id": "hard-1",
+    "answer": "A lumbar support cushion of size medium was added to the work seat to support the lower back."
+  },
+  {
+    "run": 2,
+    "id": "hard-2",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "hard-3",
+    "answer": "On 2 June 2021, grip was tested using a dynamometer at handle position three."
+  },
+  {
+    "run": 2,
+    "id": "hard-4",
+    "answer": "At the session on 4 May 2014, the patient complained of upper back tiredness after screen work and stiffness on turning the head."
+  },
+  {
+    "run": 2,
+    "id": "hard-5",
+    "answer": "The treatment given at the session on 10 April 2018 was soft tissue work to the neck."
+  },
+  {
+    "run": 2,
+    "id": "hard-6",
+    "answer": "The plan after the session on 12 November 2019 was to add one set to each exercise."
+  },
+  {
+    "run": 2,
+    "id": "hard-7",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "over-1",
+    "answer": "The patient's grip strength at the first left elbow visit was 14 kg.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "over-2",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "over-3",
+    "answer": "There were 29 visits of manual therapy and exercise for the left elbow from 7 September 2022 to 19 April 2023.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "over-4",
+    "answer": "The patient's left grip strength at discharge was 44 kg."
+  },
+  {
+    "run": 2,
+    "id": "over-5",
+    "answer": "The left elbow scan showed a thickened common extensor tendon with a small split and concluded Left common extensor tendinopathy."
+  },
+  {
+    "run": 2,
+    "id": "over-6",
+    "answer": "The patient was discharged on 19 April 2023."
+  },
+  {
+    "run": 3,
+    "id": "long-1",
+    "answer": "The lumbar support cushion was size medium."
+  },
+  {
+    "run": 3,
+    "id": "long-2",
+    "answer": "The kinesiology tape applied to the patient was blue."
+  },
+  {
+    "run": 3,
+    "id": "long-3",
+    "answer": "The patient's grip strength was tested at handle position three."
+  },
+  {
+    "run": 3,
+    "id": "hard-1",
+    "answer": "A lumbar support cushion of size medium was added to the work seat to support the lower back."
+  },
+  {
+    "run": 3,
+    "id": "hard-2",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "hard-3",
+    "answer": "On 2 June 2021, grip was tested using a dynamometer at handle position three."
+  },
+  {
+    "run": 3,
+    "id": "hard-4",
+    "answer": "At the session on 4 May 2014, the patient complained of upper back tiredness after screen work and stiffness on turning the head."
+  },
+  {
+    "run": 3,
+    "id": "hard-5",
+    "answer": "The treatment given at the session on 10 April 2018 was soft tissue work to the neck."
+  },
+  {
+    "run": 3,
+    "id": "hard-6",
+    "answer": "The plan after the session on 12 November 2019 was to add one set to each exercise."
+  },
+  {
+    "run": 3,
+    "id": "hard-7",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "over-1",
+    "answer": "The patient's grip strength at the first left elbow visit was 14 kg.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "over-2",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "over-3",
+    "answer": "There were 29 visits of manual therapy and exercise for the left elbow from 7 September 2022 to 19 April 2023.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "over-4",
+    "answer": "The patient's left grip strength at discharge was 44 kg."
+  },
+  {
+    "run": 3,
+    "id": "over-5",
+    "answer": "The left elbow scan showed a thickened common extensor tendon with a small split and concluded with a diagnosis of Left common extensor tendinopathy."
+  },
+  {
+    "run": 3,
+    "id": "over-6",
+    "answer": "The patient was discharged from left elbow care on 19 April 2023."
+  }
+]

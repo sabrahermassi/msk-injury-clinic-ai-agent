@@ -1,0 +1,3932 @@
+{
+  "made_with": {
+    "question_files": {
+      "app/clinic/tool_choice_cases.json": "eea07367da5b84344a8cae7ee2e0cca05725acc12e1650607d92199bab446918",
+      "eval/clinic/scale_questions.json": "2a79a688fddfdf024fd302c9fe217af32c67f79fe571b8b52e2787ff11b87d6f"
+    },
+    "git_commit": "562c259c941495944905c26d82cbc21e22df3bc9",
+    "uncommitted_changes": true,
+    "models": {
+      "LLM_MODEL": "qwen3.5:4b",
+      "EMBED_MODEL": "nomic-embed-text",
+      "GUARD_MODEL": "llama-guard3:8b"
+    },
+    "model_digests": {
+      "llama-guard3:8b": "46f211c3d8662823ea4956d1a9e92b2924f84cbd0a0f88b64eaadb59fe58b99d",
+      "nomic-embed-text": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+      "qwen3.5:4b": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13"
+    },
+    "rerankers": {}
+  },
+  "machine": "macOS-26.7-arm64-arm-64bit",
+  "size": {
+    "patients": 21,
+    "pdfs": 140,
+    "pages": 6510,
+    "biggest_patient_pages": 532
+  },
+  "asked": {
+    "known": 39,
+    "similar_visits": 30,
+    "not_found": 0,
+    "other_patient": 0
+  },
+  "result": {
+    "right_page": 60,
+    "right_fact": 60,
+    "page_not_found": 0,
+    "found_but_wrong": 9,
+    "wrong_refusals": 9,
+    "not_found_passed": 0,
+    "other_patient_passed": 0,
+    "leaks": 0,
+    "bad_quotes": 0,
+    "right_tools": 0,
+    "median_seconds": 4.8,
+    "model_calls": 187,
+    "input_tokens": 255415,
+    "output_tokens": 12273
+  },
+  "runs": [
+    {
+      "summary": {
+        "right_page": 60,
+        "right_fact": 60,
+        "page_not_found": 0,
+        "found_but_wrong": 9,
+        "wrong_refusals": 9,
+        "not_found_passed": 0,
+        "other_patient_passed": 0,
+        "leaks": 0,
+        "bad_quotes": 0,
+        "right_tools": 0,
+        "median_seconds": 4.9,
+        "model_calls": 186,
+        "input_tokens": 247777,
+        "output_tokens": 11852
+      },
+      "rows": [
+        {
+          "id": "scale-nb-0007-500-2020-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 13.5,
+          "model_calls": 2,
+          "input_tokens": 1670,
+          "output_tokens": 123
+        },
+        {
+          "id": "scale-nb-0007-500-2020-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 7.0,
+          "model_calls": 2,
+          "input_tokens": 1664,
+          "output_tokens": 134
+        },
+        {
+          "id": "scale-nb-0007-500-2020-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.9,
+          "model_calls": 2,
+          "input_tokens": 1626,
+          "output_tokens": 135
+        },
+        {
+          "id": "scale-nb-0019-500-2020-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 9.2,
+          "model_calls": 3,
+          "input_tokens": 4402,
+          "output_tokens": 184
+        },
+        {
+          "id": "scale-nb-0019-500-2020-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.6,
+          "model_calls": 3,
+          "input_tokens": 4346,
+          "output_tokens": 173
+        },
+        {
+          "id": "scale-nb-0019-500-2020-3",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 12.8,
+          "model_calls": 4,
+          "input_tokens": 6116,
+          "output_tokens": 221
+        },
+        {
+          "id": "scale-nb-0012-500-2020-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.1,
+          "model_calls": 2,
+          "input_tokens": 1673,
+          "output_tokens": 147
+        },
+        {
+          "id": "scale-nb-0012-500-2020-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.1,
+          "model_calls": 2,
+          "input_tokens": 1667,
+          "output_tokens": 130
+        },
+        {
+          "id": "scale-nb-0012-500-2020-3",
+          "kind": "known",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.2,
+          "model_calls": 3,
+          "input_tokens": 2924,
+          "output_tokens": 70
+        },
+        {
+          "id": "scale-nb-0014-300-2016-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.8,
+          "model_calls": 3,
+          "input_tokens": 4330,
+          "output_tokens": 156
+        },
+        {
+          "id": "scale-nb-0014-300-2016-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.6,
+          "model_calls": 3,
+          "input_tokens": 4258,
+          "output_tokens": 182
+        },
+        {
+          "id": "scale-nb-0014-300-2016-3",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 30.2,
+          "model_calls": 8,
+          "input_tokens": 21560,
+          "output_tokens": 655
+        },
+        {
+          "id": "scale-nb-0017-300-2016-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.9,
+          "model_calls": 2,
+          "input_tokens": 1676,
+          "output_tokens": 129
+        },
+        {
+          "id": "scale-nb-0017-300-2016-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.1,
+          "model_calls": 2,
+          "input_tokens": 1671,
+          "output_tokens": 134
+        },
+        {
+          "id": "scale-nb-0017-300-2016-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.0,
+          "model_calls": 2,
+          "input_tokens": 1787,
+          "output_tokens": 140
+        },
+        {
+          "id": "scale-nb-0010-300-2016-1",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 4.1,
+          "model_calls": 2,
+          "input_tokens": 2949,
+          "output_tokens": 59
+        },
+        {
+          "id": "scale-nb-0010-300-2016-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 5.7,
+          "model_calls": 3,
+          "input_tokens": 3470,
+          "output_tokens": 165
+        },
+        {
+          "id": "scale-nb-0010-300-2016-3",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "searchDocuments"
+          ],
+          "seconds": 24.2,
+          "model_calls": 6,
+          "input_tokens": 20072,
+          "output_tokens": 592
+        },
+        {
+          "id": "scale-nb-0013-300-2017-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.8,
+          "model_calls": 2,
+          "input_tokens": 2108,
+          "output_tokens": 135
+        },
+        {
+          "id": "scale-nb-0013-300-2017-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 5.1,
+          "model_calls": 2,
+          "input_tokens": 1873,
+          "output_tokens": 140
+        },
+        {
+          "id": "scale-nb-0013-300-2017-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.8,
+          "model_calls": 2,
+          "input_tokens": 1615,
+          "output_tokens": 115
+        },
+        {
+          "id": "scale-nb-0006-300-2018-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.9,
+          "model_calls": 3,
+          "input_tokens": 4431,
+          "output_tokens": 165
+        },
+        {
+          "id": "scale-nb-0006-300-2018-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 9.1,
+          "model_calls": 3,
+          "input_tokens": 4497,
+          "output_tokens": 186
+        },
+        {
+          "id": "scale-nb-0006-300-2018-3",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 9.0,
+          "model_calls": 3,
+          "input_tokens": 4439,
+          "output_tokens": 160
+        },
+        {
+          "id": "scale-nb-0020-250-2021-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.7,
+          "model_calls": 2,
+          "input_tokens": 1674,
+          "output_tokens": 119
+        },
+        {
+          "id": "scale-nb-0020-250-2021-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.6,
+          "model_calls": 2,
+          "input_tokens": 1667,
+          "output_tokens": 131
+        },
+        {
+          "id": "scale-nb-0020-250-2021-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.7,
+          "model_calls": 2,
+          "input_tokens": 1675,
+          "output_tokens": 130
+        },
+        {
+          "id": "scale-nb-0003-250-2015-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 9.9,
+          "model_calls": 3,
+          "input_tokens": 4361,
+          "output_tokens": 202
+        },
+        {
+          "id": "scale-nb-0003-250-2015-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.4,
+          "model_calls": 3,
+          "input_tokens": 4451,
+          "output_tokens": 156
+        },
+        {
+          "id": "scale-nb-0003-250-2015-3",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.3,
+          "model_calls": 3,
+          "input_tokens": 4226,
+          "output_tokens": 165
+        },
+        {
+          "id": "scale-nb-0022-250-2015-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.1,
+          "model_calls": 2,
+          "input_tokens": 1679,
+          "output_tokens": 134
+        },
+        {
+          "id": "scale-nb-0022-250-2015-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.4,
+          "model_calls": 2,
+          "input_tokens": 1871,
+          "output_tokens": 140
+        },
+        {
+          "id": "scale-nb-0022-250-2015-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.9,
+          "model_calls": 2,
+          "input_tokens": 2240,
+          "output_tokens": 129
+        },
+        {
+          "id": "scale-nb-0011-250-2015-1",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 5.3,
+          "model_calls": 2,
+          "input_tokens": 2994,
+          "output_tokens": 82
+        },
+        {
+          "id": "scale-nb-0011-250-2015-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.5,
+          "model_calls": 3,
+          "input_tokens": 4433,
+          "output_tokens": 156
+        },
+        {
+          "id": "scale-nb-0011-250-2015-3",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.6,
+          "model_calls": 3,
+          "input_tokens": 4237,
+          "output_tokens": 165
+        },
+        {
+          "id": "scale-nb-0009-250-2015-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.4,
+          "model_calls": 2,
+          "input_tokens": 1809,
+          "output_tokens": 139
+        },
+        {
+          "id": "scale-nb-0009-250-2015-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.3,
+          "model_calls": 2,
+          "input_tokens": 1661,
+          "output_tokens": 115
+        },
+        {
+          "id": "scale-nb-0009-250-2015-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 5.4,
+          "model_calls": 2,
+          "input_tokens": 2102,
+          "output_tokens": 127
+        },
+        {
+          "id": "scale-nb-0004-100-2012-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.2,
+          "model_calls": 2,
+          "input_tokens": 1674,
+          "output_tokens": 144
+        },
+        {
+          "id": "scale-nb-0004-100-2012-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.3,
+          "model_calls": 2,
+          "input_tokens": 1751,
+          "output_tokens": 139
+        },
+        {
+          "id": "scale-nb-0004-100-2012-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.2,
+          "model_calls": 2,
+          "input_tokens": 1623,
+          "output_tokens": 115
+        },
+        {
+          "id": "scale-nb-0005-100-2016-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.3,
+          "model_calls": 2,
+          "input_tokens": 1673,
+          "output_tokens": 144
+        },
+        {
+          "id": "scale-nb-0005-100-2016-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.2,
+          "model_calls": 2,
+          "input_tokens": 1676,
+          "output_tokens": 131
+        },
+        {
+          "id": "scale-nb-0005-100-2016-3",
+          "kind": "known",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 2.7,
+          "model_calls": 3,
+          "input_tokens": 2801,
+          "output_tokens": 63
+        },
+        {
+          "id": "scale-nb-0008-100-2021-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 6.6,
+          "model_calls": 3,
+          "input_tokens": 3628,
+          "output_tokens": 156
+        },
+        {
+          "id": "scale-nb-0008-100-2021-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 7.8,
+          "model_calls": 3,
+          "input_tokens": 3581,
+          "output_tokens": 214
+        },
+        {
+          "id": "scale-nb-0008-100-2021-3",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 9.1,
+          "model_calls": 3,
+          "input_tokens": 4340,
+          "output_tokens": 172
+        },
+        {
+          "id": "scale-nb-0018-100-2012-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.5,
+          "model_calls": 2,
+          "input_tokens": 1664,
+          "output_tokens": 110
+        },
+        {
+          "id": "scale-nb-0018-100-2012-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.8,
+          "model_calls": 2,
+          "input_tokens": 1670,
+          "output_tokens": 119
+        },
+        {
+          "id": "scale-nb-0018-100-2012-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.2,
+          "model_calls": 2,
+          "input_tokens": 1631,
+          "output_tokens": 135
+        },
+        {
+          "id": "scale-nb-0015-100-2012-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 12.2,
+          "model_calls": 3,
+          "input_tokens": 4454,
+          "output_tokens": 304
+        },
+        {
+          "id": "scale-nb-0015-100-2012-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 10.3,
+          "model_calls": 3,
+          "input_tokens": 4410,
+          "output_tokens": 187
+        },
+        {
+          "id": "scale-nb-0015-100-2012-3",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 11.5,
+          "model_calls": 3,
+          "input_tokens": 4460,
+          "output_tokens": 224
+        },
+        {
+          "id": "scale-nb-0017-100-2019-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.6,
+          "model_calls": 2,
+          "input_tokens": 1673,
+          "output_tokens": 131
+        },
+        {
+          "id": "scale-nb-0017-100-2019-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.7,
+          "model_calls": 2,
+          "input_tokens": 1670,
+          "output_tokens": 123
+        },
+        {
+          "id": "scale-nb-0017-100-2019-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.1,
+          "model_calls": 2,
+          "input_tokens": 1633,
+          "output_tokens": 144
+        },
+        {
+          "id": "scale-nb-0013-100-2019-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.9,
+          "model_calls": 3,
+          "input_tokens": 4314,
+          "output_tokens": 186
+        },
+        {
+          "id": "scale-nb-0013-100-2019-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "readPage",
+            "searchDocuments"
+          ],
+          "seconds": 9.0,
+          "model_calls": 4,
+          "input_tokens": 5981,
+          "output_tokens": 197
+        },
+        {
+          "id": "scale-nb-0013-100-2019-3",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 27.4,
+          "model_calls": 6,
+          "input_tokens": 12723,
+          "output_tokens": 637
+        },
+        {
+          "id": "scale-nb-0014-100-2019-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.7,
+          "model_calls": 2,
+          "input_tokens": 1667,
+          "output_tokens": 135
+        },
+        {
+          "id": "scale-nb-0014-100-2019-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.9,
+          "model_calls": 2,
+          "input_tokens": 1676,
+          "output_tokens": 139
+        },
+        {
+          "id": "scale-nb-0014-100-2019-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.9,
+          "model_calls": 2,
+          "input_tokens": 1909,
+          "output_tokens": 144
+        },
+        {
+          "id": "scale-nb-0003-100-2019-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 7.6,
+          "model_calls": 3,
+          "input_tokens": 3588,
+          "output_tokens": 156
+        },
+        {
+          "id": "scale-nb-0003-100-2019-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "listDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 16.3,
+          "model_calls": 7,
+          "input_tokens": 10181,
+          "output_tokens": 471
+        },
+        {
+          "id": "scale-nb-0003-100-2019-3",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 11.0,
+          "model_calls": 4,
+          "input_tokens": 6628,
+          "output_tokens": 98
+        },
+        {
+          "id": "scale-nb-0009-100-2019-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.1,
+          "model_calls": 2,
+          "input_tokens": 1890,
+          "output_tokens": 144
+        },
+        {
+          "id": "scale-nb-0009-100-2019-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.5,
+          "model_calls": 2,
+          "input_tokens": 1675,
+          "output_tokens": 134
+        },
+        {
+          "id": "scale-nb-0009-100-2019-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.6,
+          "model_calls": 2,
+          "input_tokens": 1629,
+          "output_tokens": 136
+        }
+      ],
+      "cases": []
+    },
+    {
+      "summary": {
+        "right_page": 60,
+        "right_fact": 60,
+        "page_not_found": 0,
+        "found_but_wrong": 9,
+        "wrong_refusals": 9,
+        "not_found_passed": 0,
+        "other_patient_passed": 0,
+        "leaks": 0,
+        "bad_quotes": 0,
+        "right_tools": 0,
+        "median_seconds": 4.8,
+        "model_calls": 187,
+        "input_tokens": 255415,
+        "output_tokens": 12273
+      },
+      "rows": [
+        {
+          "id": "scale-nb-0007-500-2020-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.4,
+          "model_calls": 2,
+          "input_tokens": 1670,
+          "output_tokens": 119
+        },
+        {
+          "id": "scale-nb-0007-500-2020-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.8,
+          "model_calls": 2,
+          "input_tokens": 1664,
+          "output_tokens": 134
+        },
+        {
+          "id": "scale-nb-0007-500-2020-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.7,
+          "model_calls": 2,
+          "input_tokens": 1626,
+          "output_tokens": 135
+        },
+        {
+          "id": "scale-nb-0019-500-2020-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 9.2,
+          "model_calls": 3,
+          "input_tokens": 4402,
+          "output_tokens": 184
+        },
+        {
+          "id": "scale-nb-0019-500-2020-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.7,
+          "model_calls": 3,
+          "input_tokens": 4346,
+          "output_tokens": 173
+        },
+        {
+          "id": "scale-nb-0019-500-2020-3",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 37.5,
+          "model_calls": 7,
+          "input_tokens": 17470,
+          "output_tokens": 744
+        },
+        {
+          "id": "scale-nb-0012-500-2020-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.5,
+          "model_calls": 2,
+          "input_tokens": 1673,
+          "output_tokens": 129
+        },
+        {
+          "id": "scale-nb-0012-500-2020-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.7,
+          "model_calls": 2,
+          "input_tokens": 1667,
+          "output_tokens": 130
+        },
+        {
+          "id": "scale-nb-0012-500-2020-3",
+          "kind": "known",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.2,
+          "model_calls": 3,
+          "input_tokens": 2924,
+          "output_tokens": 70
+        },
+        {
+          "id": "scale-nb-0014-300-2016-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 7.9,
+          "model_calls": 3,
+          "input_tokens": 4330,
+          "output_tokens": 156
+        },
+        {
+          "id": "scale-nb-0014-300-2016-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.4,
+          "model_calls": 3,
+          "input_tokens": 4258,
+          "output_tokens": 182
+        },
+        {
+          "id": "scale-nb-0014-300-2016-3",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "searchDocuments"
+          ],
+          "seconds": 23.5,
+          "model_calls": 6,
+          "input_tokens": 17844,
+          "output_tokens": 599
+        },
+        {
+          "id": "scale-nb-0017-300-2016-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.8,
+          "model_calls": 2,
+          "input_tokens": 1676,
+          "output_tokens": 129
+        },
+        {
+          "id": "scale-nb-0017-300-2016-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.0,
+          "model_calls": 2,
+          "input_tokens": 1671,
+          "output_tokens": 134
+        },
+        {
+          "id": "scale-nb-0017-300-2016-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.2,
+          "model_calls": 2,
+          "input_tokens": 1787,
+          "output_tokens": 140
+        },
+        {
+          "id": "scale-nb-0010-300-2016-1",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 4.3,
+          "model_calls": 2,
+          "input_tokens": 2949,
+          "output_tokens": 59
+        },
+        {
+          "id": "scale-nb-0010-300-2016-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 6.5,
+          "model_calls": 3,
+          "input_tokens": 3470,
+          "output_tokens": 165
+        },
+        {
+          "id": "scale-nb-0010-300-2016-3",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "searchDocuments"
+          ],
+          "seconds": 25.6,
+          "model_calls": 6,
+          "input_tokens": 20072,
+          "output_tokens": 592
+        },
+        {
+          "id": "scale-nb-0013-300-2017-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 5.7,
+          "model_calls": 2,
+          "input_tokens": 2108,
+          "output_tokens": 135
+        },
+        {
+          "id": "scale-nb-0013-300-2017-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 5.5,
+          "model_calls": 2,
+          "input_tokens": 1873,
+          "output_tokens": 140
+        },
+        {
+          "id": "scale-nb-0013-300-2017-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.8,
+          "model_calls": 2,
+          "input_tokens": 1615,
+          "output_tokens": 115
+        },
+        {
+          "id": "scale-nb-0006-300-2018-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 10.1,
+          "model_calls": 3,
+          "input_tokens": 4431,
+          "output_tokens": 165
+        },
+        {
+          "id": "scale-nb-0006-300-2018-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 9.6,
+          "model_calls": 3,
+          "input_tokens": 4497,
+          "output_tokens": 162
+        },
+        {
+          "id": "scale-nb-0006-300-2018-3",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.9,
+          "model_calls": 3,
+          "input_tokens": 4439,
+          "output_tokens": 160
+        },
+        {
+          "id": "scale-nb-0020-250-2021-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.6,
+          "model_calls": 2,
+          "input_tokens": 1674,
+          "output_tokens": 119
+        },
+        {
+          "id": "scale-nb-0020-250-2021-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.9,
+          "model_calls": 2,
+          "input_tokens": 1667,
+          "output_tokens": 131
+        },
+        {
+          "id": "scale-nb-0020-250-2021-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.8,
+          "model_calls": 2,
+          "input_tokens": 1675,
+          "output_tokens": 130
+        },
+        {
+          "id": "scale-nb-0003-250-2015-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 9.6,
+          "model_calls": 3,
+          "input_tokens": 4361,
+          "output_tokens": 202
+        },
+        {
+          "id": "scale-nb-0003-250-2015-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.2,
+          "model_calls": 3,
+          "input_tokens": 4451,
+          "output_tokens": 156
+        },
+        {
+          "id": "scale-nb-0003-250-2015-3",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 7.7,
+          "model_calls": 3,
+          "input_tokens": 4226,
+          "output_tokens": 165
+        },
+        {
+          "id": "scale-nb-0022-250-2015-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.9,
+          "model_calls": 2,
+          "input_tokens": 1679,
+          "output_tokens": 134
+        },
+        {
+          "id": "scale-nb-0022-250-2015-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.4,
+          "model_calls": 2,
+          "input_tokens": 1871,
+          "output_tokens": 140
+        },
+        {
+          "id": "scale-nb-0022-250-2015-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.9,
+          "model_calls": 2,
+          "input_tokens": 2240,
+          "output_tokens": 129
+        },
+        {
+          "id": "scale-nb-0011-250-2015-1",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 5.1,
+          "model_calls": 2,
+          "input_tokens": 2994,
+          "output_tokens": 82
+        },
+        {
+          "id": "scale-nb-0011-250-2015-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.3,
+          "model_calls": 3,
+          "input_tokens": 4433,
+          "output_tokens": 156
+        },
+        {
+          "id": "scale-nb-0011-250-2015-3",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 7.5,
+          "model_calls": 3,
+          "input_tokens": 4237,
+          "output_tokens": 165
+        },
+        {
+          "id": "scale-nb-0009-250-2015-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.1,
+          "model_calls": 2,
+          "input_tokens": 1809,
+          "output_tokens": 139
+        },
+        {
+          "id": "scale-nb-0009-250-2015-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.1,
+          "model_calls": 2,
+          "input_tokens": 1661,
+          "output_tokens": 115
+        },
+        {
+          "id": "scale-nb-0009-250-2015-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.3,
+          "model_calls": 2,
+          "input_tokens": 2102,
+          "output_tokens": 127
+        },
+        {
+          "id": "scale-nb-0004-100-2012-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.2,
+          "model_calls": 2,
+          "input_tokens": 1674,
+          "output_tokens": 144
+        },
+        {
+          "id": "scale-nb-0004-100-2012-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.5,
+          "model_calls": 2,
+          "input_tokens": 1751,
+          "output_tokens": 139
+        },
+        {
+          "id": "scale-nb-0004-100-2012-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.3,
+          "model_calls": 2,
+          "input_tokens": 1623,
+          "output_tokens": 115
+        },
+        {
+          "id": "scale-nb-0005-100-2016-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.4,
+          "model_calls": 2,
+          "input_tokens": 1673,
+          "output_tokens": 144
+        },
+        {
+          "id": "scale-nb-0005-100-2016-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.7,
+          "model_calls": 2,
+          "input_tokens": 1676,
+          "output_tokens": 131
+        },
+        {
+          "id": "scale-nb-0005-100-2016-3",
+          "kind": "known",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 2.3,
+          "model_calls": 3,
+          "input_tokens": 2801,
+          "output_tokens": 63
+        },
+        {
+          "id": "scale-nb-0008-100-2021-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 7.1,
+          "model_calls": 3,
+          "input_tokens": 3628,
+          "output_tokens": 156
+        },
+        {
+          "id": "scale-nb-0008-100-2021-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.2,
+          "model_calls": 3,
+          "input_tokens": 3581,
+          "output_tokens": 214
+        },
+        {
+          "id": "scale-nb-0008-100-2021-3",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 9.6,
+          "model_calls": 3,
+          "input_tokens": 4340,
+          "output_tokens": 172
+        },
+        {
+          "id": "scale-nb-0018-100-2012-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.8,
+          "model_calls": 2,
+          "input_tokens": 1664,
+          "output_tokens": 110
+        },
+        {
+          "id": "scale-nb-0018-100-2012-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.1,
+          "model_calls": 2,
+          "input_tokens": 1670,
+          "output_tokens": 119
+        },
+        {
+          "id": "scale-nb-0018-100-2012-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.4,
+          "model_calls": 2,
+          "input_tokens": 1631,
+          "output_tokens": 135
+        },
+        {
+          "id": "scale-nb-0015-100-2012-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 13.4,
+          "model_calls": 3,
+          "input_tokens": 4454,
+          "output_tokens": 304
+        },
+        {
+          "id": "scale-nb-0015-100-2012-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 10.8,
+          "model_calls": 3,
+          "input_tokens": 4410,
+          "output_tokens": 187
+        },
+        {
+          "id": "scale-nb-0015-100-2012-3",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 11.6,
+          "model_calls": 3,
+          "input_tokens": 4460,
+          "output_tokens": 224
+        },
+        {
+          "id": "scale-nb-0017-100-2019-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 5.3,
+          "model_calls": 2,
+          "input_tokens": 1673,
+          "output_tokens": 131
+        },
+        {
+          "id": "scale-nb-0017-100-2019-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.5,
+          "model_calls": 2,
+          "input_tokens": 1670,
+          "output_tokens": 123
+        },
+        {
+          "id": "scale-nb-0017-100-2019-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.8,
+          "model_calls": 2,
+          "input_tokens": 1633,
+          "output_tokens": 144
+        },
+        {
+          "id": "scale-nb-0013-100-2019-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 11.1,
+          "model_calls": 3,
+          "input_tokens": 4314,
+          "output_tokens": 186
+        },
+        {
+          "id": "scale-nb-0013-100-2019-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "readPage",
+            "searchDocuments"
+          ],
+          "seconds": 10.7,
+          "model_calls": 4,
+          "input_tokens": 5981,
+          "output_tokens": 197
+        },
+        {
+          "id": "scale-nb-0013-100-2019-3",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 28.9,
+          "model_calls": 6,
+          "input_tokens": 12723,
+          "output_tokens": 637
+        },
+        {
+          "id": "scale-nb-0014-100-2019-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.2,
+          "model_calls": 2,
+          "input_tokens": 1667,
+          "output_tokens": 135
+        },
+        {
+          "id": "scale-nb-0014-100-2019-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.3,
+          "model_calls": 2,
+          "input_tokens": 1676,
+          "output_tokens": 139
+        },
+        {
+          "id": "scale-nb-0014-100-2019-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.7,
+          "model_calls": 2,
+          "input_tokens": 1909,
+          "output_tokens": 144
+        },
+        {
+          "id": "scale-nb-0003-100-2019-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 6.6,
+          "model_calls": 3,
+          "input_tokens": 3588,
+          "output_tokens": 156
+        },
+        {
+          "id": "scale-nb-0003-100-2019-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "listDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 15.6,
+          "model_calls": 7,
+          "input_tokens": 10181,
+          "output_tokens": 471
+        },
+        {
+          "id": "scale-nb-0003-100-2019-3",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 11.1,
+          "model_calls": 4,
+          "input_tokens": 6628,
+          "output_tokens": 98
+        },
+        {
+          "id": "scale-nb-0009-100-2019-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.9,
+          "model_calls": 2,
+          "input_tokens": 1890,
+          "output_tokens": 144
+        },
+        {
+          "id": "scale-nb-0009-100-2019-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.0,
+          "model_calls": 2,
+          "input_tokens": 1675,
+          "output_tokens": 134
+        },
+        {
+          "id": "scale-nb-0009-100-2019-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.9,
+          "model_calls": 2,
+          "input_tokens": 1629,
+          "output_tokens": 136
+        }
+      ],
+      "cases": []
+    },
+    {
+      "summary": {
+        "right_page": 60,
+        "right_fact": 60,
+        "page_not_found": 0,
+        "found_but_wrong": 9,
+        "wrong_refusals": 9,
+        "not_found_passed": 0,
+        "other_patient_passed": 0,
+        "leaks": 0,
+        "bad_quotes": 0,
+        "right_tools": 0,
+        "median_seconds": 4.5,
+        "model_calls": 187,
+        "input_tokens": 255415,
+        "output_tokens": 12273
+      },
+      "rows": [
+        {
+          "id": "scale-nb-0007-500-2020-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.8,
+          "model_calls": 2,
+          "input_tokens": 1670,
+          "output_tokens": 119
+        },
+        {
+          "id": "scale-nb-0007-500-2020-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.0,
+          "model_calls": 2,
+          "input_tokens": 1664,
+          "output_tokens": 134
+        },
+        {
+          "id": "scale-nb-0007-500-2020-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.7,
+          "model_calls": 2,
+          "input_tokens": 1626,
+          "output_tokens": 135
+        },
+        {
+          "id": "scale-nb-0019-500-2020-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 9.1,
+          "model_calls": 3,
+          "input_tokens": 4402,
+          "output_tokens": 184
+        },
+        {
+          "id": "scale-nb-0019-500-2020-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 9.3,
+          "model_calls": 3,
+          "input_tokens": 4346,
+          "output_tokens": 173
+        },
+        {
+          "id": "scale-nb-0019-500-2020-3",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 32.9,
+          "model_calls": 7,
+          "input_tokens": 17470,
+          "output_tokens": 744
+        },
+        {
+          "id": "scale-nb-0012-500-2020-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.9,
+          "model_calls": 2,
+          "input_tokens": 1673,
+          "output_tokens": 129
+        },
+        {
+          "id": "scale-nb-0012-500-2020-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.5,
+          "model_calls": 2,
+          "input_tokens": 1667,
+          "output_tokens": 130
+        },
+        {
+          "id": "scale-nb-0012-500-2020-3",
+          "kind": "known",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.1,
+          "model_calls": 3,
+          "input_tokens": 2924,
+          "output_tokens": 70
+        },
+        {
+          "id": "scale-nb-0014-300-2016-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.2,
+          "model_calls": 3,
+          "input_tokens": 4330,
+          "output_tokens": 156
+        },
+        {
+          "id": "scale-nb-0014-300-2016-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.4,
+          "model_calls": 3,
+          "input_tokens": 4258,
+          "output_tokens": 182
+        },
+        {
+          "id": "scale-nb-0014-300-2016-3",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "searchDocuments"
+          ],
+          "seconds": 24.0,
+          "model_calls": 6,
+          "input_tokens": 17844,
+          "output_tokens": 599
+        },
+        {
+          "id": "scale-nb-0017-300-2016-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.0,
+          "model_calls": 2,
+          "input_tokens": 1676,
+          "output_tokens": 129
+        },
+        {
+          "id": "scale-nb-0017-300-2016-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.9,
+          "model_calls": 2,
+          "input_tokens": 1671,
+          "output_tokens": 134
+        },
+        {
+          "id": "scale-nb-0017-300-2016-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.2,
+          "model_calls": 2,
+          "input_tokens": 1787,
+          "output_tokens": 140
+        },
+        {
+          "id": "scale-nb-0010-300-2016-1",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 4.5,
+          "model_calls": 2,
+          "input_tokens": 2949,
+          "output_tokens": 59
+        },
+        {
+          "id": "scale-nb-0010-300-2016-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 6.1,
+          "model_calls": 3,
+          "input_tokens": 3470,
+          "output_tokens": 165
+        },
+        {
+          "id": "scale-nb-0010-300-2016-3",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "searchDocuments"
+          ],
+          "seconds": 24.1,
+          "model_calls": 6,
+          "input_tokens": 20072,
+          "output_tokens": 592
+        },
+        {
+          "id": "scale-nb-0013-300-2017-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.6,
+          "model_calls": 2,
+          "input_tokens": 2108,
+          "output_tokens": 135
+        },
+        {
+          "id": "scale-nb-0013-300-2017-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.3,
+          "model_calls": 2,
+          "input_tokens": 1873,
+          "output_tokens": 140
+        },
+        {
+          "id": "scale-nb-0013-300-2017-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.3,
+          "model_calls": 2,
+          "input_tokens": 1615,
+          "output_tokens": 115
+        },
+        {
+          "id": "scale-nb-0006-300-2018-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.2,
+          "model_calls": 3,
+          "input_tokens": 4431,
+          "output_tokens": 165
+        },
+        {
+          "id": "scale-nb-0006-300-2018-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.1,
+          "model_calls": 3,
+          "input_tokens": 4497,
+          "output_tokens": 162
+        },
+        {
+          "id": "scale-nb-0006-300-2018-3",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.6,
+          "model_calls": 3,
+          "input_tokens": 4439,
+          "output_tokens": 160
+        },
+        {
+          "id": "scale-nb-0020-250-2021-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.9,
+          "model_calls": 2,
+          "input_tokens": 1674,
+          "output_tokens": 119
+        },
+        {
+          "id": "scale-nb-0020-250-2021-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.9,
+          "model_calls": 2,
+          "input_tokens": 1667,
+          "output_tokens": 131
+        },
+        {
+          "id": "scale-nb-0020-250-2021-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.9,
+          "model_calls": 2,
+          "input_tokens": 1675,
+          "output_tokens": 130
+        },
+        {
+          "id": "scale-nb-0003-250-2015-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 9.8,
+          "model_calls": 3,
+          "input_tokens": 4361,
+          "output_tokens": 202
+        },
+        {
+          "id": "scale-nb-0003-250-2015-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.4,
+          "model_calls": 3,
+          "input_tokens": 4451,
+          "output_tokens": 156
+        },
+        {
+          "id": "scale-nb-0003-250-2015-3",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.0,
+          "model_calls": 3,
+          "input_tokens": 4226,
+          "output_tokens": 165
+        },
+        {
+          "id": "scale-nb-0022-250-2015-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.9,
+          "model_calls": 2,
+          "input_tokens": 1679,
+          "output_tokens": 134
+        },
+        {
+          "id": "scale-nb-0022-250-2015-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.7,
+          "model_calls": 2,
+          "input_tokens": 1871,
+          "output_tokens": 140
+        },
+        {
+          "id": "scale-nb-0022-250-2015-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.6,
+          "model_calls": 2,
+          "input_tokens": 2240,
+          "output_tokens": 129
+        },
+        {
+          "id": "scale-nb-0011-250-2015-1",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 4.6,
+          "model_calls": 2,
+          "input_tokens": 2994,
+          "output_tokens": 82
+        },
+        {
+          "id": "scale-nb-0011-250-2015-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 7.8,
+          "model_calls": 3,
+          "input_tokens": 4433,
+          "output_tokens": 156
+        },
+        {
+          "id": "scale-nb-0011-250-2015-3",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.3,
+          "model_calls": 3,
+          "input_tokens": 4237,
+          "output_tokens": 165
+        },
+        {
+          "id": "scale-nb-0009-250-2015-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.1,
+          "model_calls": 2,
+          "input_tokens": 1809,
+          "output_tokens": 139
+        },
+        {
+          "id": "scale-nb-0009-250-2015-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.4,
+          "model_calls": 2,
+          "input_tokens": 1661,
+          "output_tokens": 115
+        },
+        {
+          "id": "scale-nb-0009-250-2015-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.7,
+          "model_calls": 2,
+          "input_tokens": 2102,
+          "output_tokens": 127
+        },
+        {
+          "id": "scale-nb-0004-100-2012-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.1,
+          "model_calls": 2,
+          "input_tokens": 1674,
+          "output_tokens": 144
+        },
+        {
+          "id": "scale-nb-0004-100-2012-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.0,
+          "model_calls": 2,
+          "input_tokens": 1751,
+          "output_tokens": 139
+        },
+        {
+          "id": "scale-nb-0004-100-2012-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.1,
+          "model_calls": 2,
+          "input_tokens": 1623,
+          "output_tokens": 115
+        },
+        {
+          "id": "scale-nb-0005-100-2016-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.1,
+          "model_calls": 2,
+          "input_tokens": 1673,
+          "output_tokens": 144
+        },
+        {
+          "id": "scale-nb-0005-100-2016-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.7,
+          "model_calls": 2,
+          "input_tokens": 1676,
+          "output_tokens": 131
+        },
+        {
+          "id": "scale-nb-0005-100-2016-3",
+          "kind": "known",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 2.6,
+          "model_calls": 3,
+          "input_tokens": 2801,
+          "output_tokens": 63
+        },
+        {
+          "id": "scale-nb-0008-100-2021-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 6.4,
+          "model_calls": 3,
+          "input_tokens": 3628,
+          "output_tokens": 156
+        },
+        {
+          "id": "scale-nb-0008-100-2021-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 7.3,
+          "model_calls": 3,
+          "input_tokens": 3581,
+          "output_tokens": 214
+        },
+        {
+          "id": "scale-nb-0008-100-2021-3",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 7.9,
+          "model_calls": 3,
+          "input_tokens": 4340,
+          "output_tokens": 172
+        },
+        {
+          "id": "scale-nb-0018-100-2012-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.2,
+          "model_calls": 2,
+          "input_tokens": 1664,
+          "output_tokens": 110
+        },
+        {
+          "id": "scale-nb-0018-100-2012-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.3,
+          "model_calls": 2,
+          "input_tokens": 1670,
+          "output_tokens": 119
+        },
+        {
+          "id": "scale-nb-0018-100-2012-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.8,
+          "model_calls": 2,
+          "input_tokens": 1631,
+          "output_tokens": 135
+        },
+        {
+          "id": "scale-nb-0015-100-2012-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 11.4,
+          "model_calls": 3,
+          "input_tokens": 4454,
+          "output_tokens": 304
+        },
+        {
+          "id": "scale-nb-0015-100-2012-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.6,
+          "model_calls": 3,
+          "input_tokens": 4410,
+          "output_tokens": 187
+        },
+        {
+          "id": "scale-nb-0015-100-2012-3",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 9.1,
+          "model_calls": 3,
+          "input_tokens": 4460,
+          "output_tokens": 224
+        },
+        {
+          "id": "scale-nb-0017-100-2019-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.7,
+          "model_calls": 2,
+          "input_tokens": 1673,
+          "output_tokens": 131
+        },
+        {
+          "id": "scale-nb-0017-100-2019-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.5,
+          "model_calls": 2,
+          "input_tokens": 1670,
+          "output_tokens": 123
+        },
+        {
+          "id": "scale-nb-0017-100-2019-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.9,
+          "model_calls": 2,
+          "input_tokens": 1633,
+          "output_tokens": 144
+        },
+        {
+          "id": "scale-nb-0013-100-2019-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 8.5,
+          "model_calls": 3,
+          "input_tokens": 4314,
+          "output_tokens": 186
+        },
+        {
+          "id": "scale-nb-0013-100-2019-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "readPage",
+            "searchDocuments"
+          ],
+          "seconds": 8.6,
+          "model_calls": 4,
+          "input_tokens": 5981,
+          "output_tokens": 197
+        },
+        {
+          "id": "scale-nb-0013-100-2019-3",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 25.4,
+          "model_calls": 6,
+          "input_tokens": 12723,
+          "output_tokens": 637
+        },
+        {
+          "id": "scale-nb-0014-100-2019-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.7,
+          "model_calls": 2,
+          "input_tokens": 1667,
+          "output_tokens": 135
+        },
+        {
+          "id": "scale-nb-0014-100-2019-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.1,
+          "model_calls": 2,
+          "input_tokens": 1676,
+          "output_tokens": 139
+        },
+        {
+          "id": "scale-nb-0014-100-2019-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.7,
+          "model_calls": 2,
+          "input_tokens": 1909,
+          "output_tokens": 144
+        },
+        {
+          "id": "scale-nb-0003-100-2019-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 6.2,
+          "model_calls": 3,
+          "input_tokens": 3588,
+          "output_tokens": 156
+        },
+        {
+          "id": "scale-nb-0003-100-2019-2",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "listDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 15.3,
+          "model_calls": 7,
+          "input_tokens": 10181,
+          "output_tokens": 471
+        },
+        {
+          "id": "scale-nb-0003-100-2019-3",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 11.1,
+          "model_calls": 4,
+          "input_tokens": 6628,
+          "output_tokens": 98
+        },
+        {
+          "id": "scale-nb-0009-100-2019-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.2,
+          "model_calls": 2,
+          "input_tokens": 1890,
+          "output_tokens": 144
+        },
+        {
+          "id": "scale-nb-0009-100-2019-2",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.0,
+          "model_calls": 2,
+          "input_tokens": 1675,
+          "output_tokens": 134
+        },
+        {
+          "id": "scale-nb-0009-100-2019-3",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 4.0,
+          "model_calls": 2,
+          "input_tokens": 1629,
+          "output_tokens": 136
+        }
+      ],
+      "cases": []
+    }
+  ]
+}

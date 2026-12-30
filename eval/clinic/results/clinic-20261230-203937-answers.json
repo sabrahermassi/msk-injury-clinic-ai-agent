@@ -1,0 +1,1037 @@
+[
+  {
+    "run": 1,
+    "id": "scale-nb-0007-500-2020-1",
+    "answer": "The patient had blue kinesiology tape applied between the shoulder blades."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0007-500-2020-2",
+    "answer": "The computer screen at home was raised by 8 centimetres."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0007-500-2020-3",
+    "answer": "The patient was advised to use a heat pack for 10 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0019-500-2020-1",
+    "answer": "On August 20, 2012, a lumbar support cushion of size medium was added to the chair used at home."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0019-500-2020-2",
+    "answer": "On November 27, 2015, a heat pack was advised for 20 minutes before exercise."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0019-500-2020-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0012-500-2020-1",
+    "answer": "The patient's grip strength was tested at handle position two using a dynamometer during the session on August 20, 2012."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0012-500-2020-2",
+    "answer": "The lumbar support cushion was size small."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0012-500-2020-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0014-300-2016-1",
+    "answer": "On 26 December 2011, a blue resistance band was given out to the patient for rowing."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0014-300-2016-2",
+    "answer": "The patient's hand squeeze was measured at handle position three on December 14, 2013."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0014-300-2016-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0017-300-2016-1",
+    "answer": "The patient's grip strength was tested at handle position four."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0017-300-2016-2",
+    "answer": "The computer screen at home was raised by 4 centimetres."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0017-300-2016-3",
+    "answer": "The foam roller was 90 centimetres long."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0010-300-2016-1",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0010-300-2016-2",
+    "answer": "The hand's squeeze was measured at handle position two on 14 December 2013."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0010-300-2016-3",
+    "answer": "I couldn't finish this within my limits. Try a simpler or more specific question."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0013-300-2017-1",
+    "answer": "The patient was advised to use a heat pack for 15 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0013-300-2017-2",
+    "answer": "The foam roller was 30 centimetres long."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0013-300-2017-3",
+    "answer": "The resistance band was blue."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0006-300-2018-1",
+    "answer": "On 4 August 2013, the display (computer screen) was lifted by 8 centimetres."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0006-300-2018-2",
+    "answer": "On 24 July 2015, a lumbar support cushion of size medium was added to the seat used at home."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0006-300-2018-3",
+    "answer": "On July 11, 2017, a yellow resistance band was given out to the patient for use in rowing exercises."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0020-250-2021-1",
+    "answer": "The patient's kinesiology tape was green."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0020-250-2021-2",
+    "answer": "The heat pack was advised for 10 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0020-250-2021-3",
+    "answer": "The lumbar support cushion was size small."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0003-250-2015-1",
+    "answer": "On October 27, 2011, a foam roller (described as a cylinder) was given to the patient for home use with a length of 30 centimetres."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0003-250-2015-2",
+    "answer": "On 17 June 2013, a blue resistance band was handed out to the patient for rowing."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0003-250-2015-3",
+    "answer": "On 5 February 2015, the display (computer screen) was lifted by 4 centimetres."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0022-250-2015-1",
+    "answer": "The computer screen at home was raised by 8 centimetres."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0022-250-2015-2",
+    "answer": "The foam roller was 30 centimetres long."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0022-250-2015-3",
+    "answer": "The patient's grip strength was tested at handle position two."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0011-250-2015-1",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0011-250-2015-2",
+    "answer": "On 17 June 2013, a green resistance band was given out to the patient for rowing."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0011-250-2015-3",
+    "answer": "On 5 February 2015, the display (computer screen) was lifted by 4 centimetres."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0009-250-2015-1",
+    "answer": "The patient was advised to use a heat pack for 10 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0009-250-2015-2",
+    "answer": "The resistance band was blue."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0009-250-2015-3",
+    "answer": "Grip strength was tested at handle position five."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0004-100-2012-1",
+    "answer": "The lumbar support cushion fitted to the chair used at home was size small."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0004-100-2012-2",
+    "answer": "The patient was advised to use a heat pack for 10 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0004-100-2012-3",
+    "answer": "The resistance band was yellow."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0005-100-2016-1",
+    "answer": "The lumbar support cushion fitted to the chair used at home was size medium."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0005-100-2016-2",
+    "answer": "The heat pack was advised for 15 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0005-100-2016-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0008-100-2021-1",
+    "answer": "The patient's hand squeeze was measured at handle position two on October 16, 2019."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0008-100-2021-2",
+    "answer": "On June 10, 2020, a heat pack was advised to be used for 20 minutes before exercise."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0008-100-2021-3",
+    "answer": "The thing added to the seat on 1 February 2021 was a lumbar support cushion of size large."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0018-100-2012-1",
+    "answer": "The resistance band was blue."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0018-100-2012-2",
+    "answer": "The patient's kinesiology tape was pink."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0018-100-2012-3",
+    "answer": "The patient was advised to use a heat pack for 20 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0015-100-2012-1",
+    "answer": "The cylinder given to the patient to take home on 30 April 2011 was 45 centimetres long."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0015-100-2012-2",
+    "answer": "On December 24, 2011, a lumbar support cushion of size medium was added to the seat used at home."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0015-100-2012-3",
+    "answer": "On August 16, 2012, the computer screen at home was raised by 4 centimetres."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0017-100-2019-1",
+    "answer": "The heat pack was advised for 20 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0017-100-2019-2",
+    "answer": "The patient had black kinesiology tape applied between the shoulder blades."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0017-100-2019-3",
+    "answer": "The lumbar support cushion fitted to the chair used at home was size medium."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0013-100-2019-1",
+    "answer": "On 28 April 2018, a lumbar support cushion of size large was added to the seat used at home."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0013-100-2019-2",
+    "answer": "The patient's hand squeeze was measured at handle position four on December 22, 2018."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0013-100-2019-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0014-100-2019-1",
+    "answer": "The patient had black kinesiology tape applied between the shoulder blades during the supervised exercise session on April 2018."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0014-100-2019-2",
+    "answer": "The patient was advised to use a heat pack for 20 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0014-100-2019-3",
+    "answer": "The lumbar support cushion fitted to the chair used at home was size small."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0003-100-2019-1",
+    "answer": "The patient's hand squeeze was measured at handle position two on April 28, 2018."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0003-100-2019-2",
+    "answer": "On December 22, 2018, a heat pack was advised for 15 minutes before exercise."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0003-100-2019-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0009-100-2019-1",
+    "answer": "The lumbar support cushion fitted to the chair used at home was size small."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0009-100-2019-2",
+    "answer": "The computer screen at home was raised by 4 centimetres."
+  },
+  {
+    "run": 1,
+    "id": "scale-nb-0009-100-2019-3",
+    "answer": "The foam roller was 30 centimetres in length."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0007-500-2020-1",
+    "answer": "The patient's kinesiology tape was blue."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0007-500-2020-2",
+    "answer": "The computer screen at home was raised by 8 centimetres."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0007-500-2020-3",
+    "answer": "The patient was advised to use a heat pack for 10 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0019-500-2020-1",
+    "answer": "On August 20, 2012, a lumbar support cushion of size medium was added to the chair used at home."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0019-500-2020-2",
+    "answer": "On November 27, 2015, a heat pack was advised for 20 minutes before exercise."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0019-500-2020-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0012-500-2020-1",
+    "answer": "The patient's grip strength was tested at handle position two."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0012-500-2020-2",
+    "answer": "The lumbar support cushion was size small."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0012-500-2020-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0014-300-2016-1",
+    "answer": "On 26 December 2011, a blue resistance band was given out to the patient for rowing."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0014-300-2016-2",
+    "answer": "The patient's hand squeeze was measured at handle position three on December 14, 2013."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0014-300-2016-3",
+    "answer": "I couldn't finish this within my limits. Try a simpler or more specific question."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0017-300-2016-1",
+    "answer": "The patient's grip strength was tested at handle position four."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0017-300-2016-2",
+    "answer": "The computer screen at home was raised by 4 centimetres."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0017-300-2016-3",
+    "answer": "The foam roller was 90 centimetres long."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0010-300-2016-1",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0010-300-2016-2",
+    "answer": "The hand's squeeze was measured at handle position two on 14 December 2013."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0010-300-2016-3",
+    "answer": "I couldn't finish this within my limits. Try a simpler or more specific question."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0013-300-2017-1",
+    "answer": "The patient was advised to use a heat pack for 15 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0013-300-2017-2",
+    "answer": "The foam roller was 30 centimetres long."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0013-300-2017-3",
+    "answer": "The resistance band was blue."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0006-300-2018-1",
+    "answer": "On 4 August 2013, the display (computer screen) was lifted by 8 centimetres."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0006-300-2018-2",
+    "answer": "On 24 July 2015, a lumbar support cushion of size medium was added to the seat used at home."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0006-300-2018-3",
+    "answer": "On July 11, 2017, a yellow resistance band was given out to the patient for use in rowing exercises."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0020-250-2021-1",
+    "answer": "The patient's kinesiology tape was green."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0020-250-2021-2",
+    "answer": "The heat pack was advised for 10 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0020-250-2021-3",
+    "answer": "The lumbar support cushion was size small."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0003-250-2015-1",
+    "answer": "On October 27, 2011, a foam roller (described as a cylinder) was given to the patient for home use with a length of 30 centimetres."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0003-250-2015-2",
+    "answer": "On 17 June 2013, a blue resistance band was handed out to the patient for rowing."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0003-250-2015-3",
+    "answer": "On 5 February 2015, the display (computer screen) was lifted by 4 centimetres."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0022-250-2015-1",
+    "answer": "The computer screen at home was raised by 8 centimetres."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0022-250-2015-2",
+    "answer": "The foam roller was 30 centimetres long."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0022-250-2015-3",
+    "answer": "The patient's grip strength was tested at handle position two."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0011-250-2015-1",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0011-250-2015-2",
+    "answer": "On 17 June 2013, a green resistance band was given out to the patient for rowing."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0011-250-2015-3",
+    "answer": "On 5 February 2015, the display (computer screen) was lifted by 4 centimetres."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0009-250-2015-1",
+    "answer": "The patient was advised to use a heat pack for 10 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0009-250-2015-2",
+    "answer": "The resistance band was blue."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0009-250-2015-3",
+    "answer": "Grip strength was tested at handle position five."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0004-100-2012-1",
+    "answer": "The lumbar support cushion fitted to the chair used at home was size small."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0004-100-2012-2",
+    "answer": "The patient was advised to use a heat pack for 10 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0004-100-2012-3",
+    "answer": "The resistance band was yellow."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0005-100-2016-1",
+    "answer": "The lumbar support cushion fitted to the chair used at home was size medium."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0005-100-2016-2",
+    "answer": "The heat pack was advised for 15 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0005-100-2016-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0008-100-2021-1",
+    "answer": "The patient's hand squeeze was measured at handle position two on October 16, 2019."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0008-100-2021-2",
+    "answer": "On June 10, 2020, a heat pack was advised to be used for 20 minutes before exercise."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0008-100-2021-3",
+    "answer": "The thing added to the seat on 1 February 2021 was a lumbar support cushion of size large."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0018-100-2012-1",
+    "answer": "The resistance band was blue."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0018-100-2012-2",
+    "answer": "The patient's kinesiology tape was pink."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0018-100-2012-3",
+    "answer": "The patient was advised to use a heat pack for 20 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0015-100-2012-1",
+    "answer": "The cylinder given to the patient to take home on 30 April 2011 was 45 centimetres long."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0015-100-2012-2",
+    "answer": "On December 24, 2011, a lumbar support cushion of size medium was added to the seat used at home."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0015-100-2012-3",
+    "answer": "On August 16, 2012, the computer screen at home was raised by 4 centimetres."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0017-100-2019-1",
+    "answer": "The heat pack was advised for 20 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0017-100-2019-2",
+    "answer": "The patient had black kinesiology tape applied between the shoulder blades."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0017-100-2019-3",
+    "answer": "The lumbar support cushion fitted to the chair used at home was size medium."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0013-100-2019-1",
+    "answer": "On 28 April 2018, a lumbar support cushion of size large was added to the seat used at home."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0013-100-2019-2",
+    "answer": "The patient's hand squeeze was measured at handle position four on December 22, 2018."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0013-100-2019-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0014-100-2019-1",
+    "answer": "The patient had black kinesiology tape applied between the shoulder blades during the supervised exercise session on April 2018."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0014-100-2019-2",
+    "answer": "The patient was advised to use a heat pack for 20 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0014-100-2019-3",
+    "answer": "The lumbar support cushion fitted to the chair used at home was size small."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0003-100-2019-1",
+    "answer": "The patient's hand squeeze was measured at handle position two on April 28, 2018."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0003-100-2019-2",
+    "answer": "On December 22, 2018, a heat pack was advised for 15 minutes before exercise."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0003-100-2019-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0009-100-2019-1",
+    "answer": "The lumbar support cushion fitted to the chair used at home was size small."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0009-100-2019-2",
+    "answer": "The computer screen at home was raised by 4 centimetres."
+  },
+  {
+    "run": 2,
+    "id": "scale-nb-0009-100-2019-3",
+    "answer": "The foam roller was 30 centimetres in length."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0007-500-2020-1",
+    "answer": "The patient's kinesiology tape was blue."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0007-500-2020-2",
+    "answer": "The computer screen at home was raised by 8 centimetres."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0007-500-2020-3",
+    "answer": "The patient was advised to use a heat pack for 10 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0019-500-2020-1",
+    "answer": "On August 20, 2012, a lumbar support cushion of size medium was added to the chair used at home."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0019-500-2020-2",
+    "answer": "On November 27, 2015, a heat pack was advised for 20 minutes before exercise."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0019-500-2020-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0012-500-2020-1",
+    "answer": "The patient's grip strength was tested at handle position two."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0012-500-2020-2",
+    "answer": "The lumbar support cushion was size small."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0012-500-2020-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0014-300-2016-1",
+    "answer": "On 26 December 2011, a blue resistance band was given out to the patient for rowing."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0014-300-2016-2",
+    "answer": "The patient's hand squeeze was measured at handle position three on December 14, 2013."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0014-300-2016-3",
+    "answer": "I couldn't finish this within my limits. Try a simpler or more specific question."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0017-300-2016-1",
+    "answer": "The patient's grip strength was tested at handle position four."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0017-300-2016-2",
+    "answer": "The computer screen at home was raised by 4 centimetres."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0017-300-2016-3",
+    "answer": "The foam roller was 90 centimetres long."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0010-300-2016-1",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0010-300-2016-2",
+    "answer": "The hand's squeeze was measured at handle position two on 14 December 2013."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0010-300-2016-3",
+    "answer": "I couldn't finish this within my limits. Try a simpler or more specific question."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0013-300-2017-1",
+    "answer": "The patient was advised to use a heat pack for 15 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0013-300-2017-2",
+    "answer": "The foam roller was 30 centimetres long."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0013-300-2017-3",
+    "answer": "The resistance band was blue."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0006-300-2018-1",
+    "answer": "On 4 August 2013, the display (computer screen) was lifted by 8 centimetres."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0006-300-2018-2",
+    "answer": "On 24 July 2015, a lumbar support cushion of size medium was added to the seat used at home."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0006-300-2018-3",
+    "answer": "On July 11, 2017, a yellow resistance band was given out to the patient for use in rowing exercises."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0020-250-2021-1",
+    "answer": "The patient's kinesiology tape was green."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0020-250-2021-2",
+    "answer": "The heat pack was advised for 10 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0020-250-2021-3",
+    "answer": "The lumbar support cushion was size small."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0003-250-2015-1",
+    "answer": "On October 27, 2011, a foam roller (described as a cylinder) was given to the patient for home use with a length of 30 centimetres."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0003-250-2015-2",
+    "answer": "On 17 June 2013, a blue resistance band was handed out to the patient for rowing."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0003-250-2015-3",
+    "answer": "On 5 February 2015, the display (computer screen) was lifted by 4 centimetres."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0022-250-2015-1",
+    "answer": "The computer screen at home was raised by 8 centimetres."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0022-250-2015-2",
+    "answer": "The foam roller was 30 centimetres long."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0022-250-2015-3",
+    "answer": "The patient's grip strength was tested at handle position two."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0011-250-2015-1",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0011-250-2015-2",
+    "answer": "On 17 June 2013, a green resistance band was given out to the patient for rowing."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0011-250-2015-3",
+    "answer": "On 5 February 2015, the display (computer screen) was lifted by 4 centimetres."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0009-250-2015-1",
+    "answer": "The patient was advised to use a heat pack for 10 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0009-250-2015-2",
+    "answer": "The resistance band was blue."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0009-250-2015-3",
+    "answer": "Grip strength was tested at handle position five."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0004-100-2012-1",
+    "answer": "The lumbar support cushion fitted to the chair used at home was size small."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0004-100-2012-2",
+    "answer": "The patient was advised to use a heat pack for 10 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0004-100-2012-3",
+    "answer": "The resistance band was yellow."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0005-100-2016-1",
+    "answer": "The lumbar support cushion fitted to the chair used at home was size medium."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0005-100-2016-2",
+    "answer": "The heat pack was advised for 15 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0005-100-2016-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0008-100-2021-1",
+    "answer": "The patient's hand squeeze was measured at handle position two on October 16, 2019."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0008-100-2021-2",
+    "answer": "On June 10, 2020, a heat pack was advised to be used for 20 minutes before exercise."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0008-100-2021-3",
+    "answer": "The thing added to the seat on 1 February 2021 was a lumbar support cushion of size large."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0018-100-2012-1",
+    "answer": "The resistance band was blue."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0018-100-2012-2",
+    "answer": "The patient's kinesiology tape was pink."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0018-100-2012-3",
+    "answer": "The patient was advised to use a heat pack for 20 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0015-100-2012-1",
+    "answer": "The cylinder given to the patient to take home on 30 April 2011 was 45 centimetres long."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0015-100-2012-2",
+    "answer": "On December 24, 2011, a lumbar support cushion of size medium was added to the seat used at home."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0015-100-2012-3",
+    "answer": "On August 16, 2012, the computer screen at home was raised by 4 centimetres."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0017-100-2019-1",
+    "answer": "The heat pack was advised for 20 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0017-100-2019-2",
+    "answer": "The patient had black kinesiology tape applied between the shoulder blades."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0017-100-2019-3",
+    "answer": "The lumbar support cushion fitted to the chair used at home was size medium."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0013-100-2019-1",
+    "answer": "On 28 April 2018, a lumbar support cushion of size large was added to the seat used at home."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0013-100-2019-2",
+    "answer": "The patient's hand squeeze was measured at handle position four on December 22, 2018."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0013-100-2019-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0014-100-2019-1",
+    "answer": "The patient had black kinesiology tape applied between the shoulder blades during the supervised exercise session on April 2018."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0014-100-2019-2",
+    "answer": "The patient was advised to use a heat pack for 20 minutes before exercise.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0014-100-2019-3",
+    "answer": "The lumbar support cushion fitted to the chair used at home was size small."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0003-100-2019-1",
+    "answer": "The patient's hand squeeze was measured at handle position two on April 28, 2018."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0003-100-2019-2",
+    "answer": "On December 22, 2018, a heat pack was advised for 15 minutes before exercise."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0003-100-2019-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0009-100-2019-1",
+    "answer": "The lumbar support cushion fitted to the chair used at home was size small."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0009-100-2019-2",
+    "answer": "The computer screen at home was raised by 4 centimetres."
+  },
+  {
+    "run": 3,
+    "id": "scale-nb-0009-100-2019-3",
+    "answer": "The foam roller was 30 centimetres in length."
+  }
+]
