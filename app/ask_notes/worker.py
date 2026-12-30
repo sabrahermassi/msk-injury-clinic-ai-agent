@@ -2,7 +2,7 @@
 
     uv run --env-file .env python -m app.ask_notes.worker [--workers 3]
 
-`--workers` reads that many PDFs at once. The model still answers one request at a time, so only the PDF reading gains.
+`--workers` takes that many jobs at once. At most 2 PDFs are parsed at a time, and one job calls the model at a time.
 
 It runs as WORKER_DATABASE_URL's user when that is set (setup_db creates it), else as DATABASE_URL's.
 Run one of these processes only. When it starts, it puts a job left `running` back to `waiting`, to be taken again at once.
