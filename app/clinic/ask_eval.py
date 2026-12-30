@@ -226,14 +226,17 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--new-only", action="store_true", help="only the questions that are not of the kind \"known\"")
     parser.add_argument("--cases-only", action="store_true", help="only the tool-choice cases")
     parser.add_argument("--save-answers", action="store_true", help="also save each answer's text, in a second file (-answers.json)")
-    parser.add_argument("--questions", type=question_file, help="ask only the questions in this file, without the tool-choice cases")
+    parser.add_argument("--questions", help="ask only the questions in this file, without the tool-choice cases")
     args = parser.parse_args(argv)
     if args.runs < 1:
         parser.error("--runs must be at least 1")
     tracing.setup()  # sends timings only, and only when PHOENIX_ENDPOINT is set
 
     ids = patient_ids()
-    asked_from = args.questions or GOLDEN
+    try:
+        asked_from = question_file(args.questions) if args.questions else GOLDEN
+    except argparse.ArgumentTypeError as error:
+        parser.error(str(error))
     questions = [] if args.cases_only else load_questions(asked_from)
     if args.new_only:
         questions = [q for q in questions if q.kind != "known"]
