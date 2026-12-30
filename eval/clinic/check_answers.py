@@ -18,8 +18,9 @@ def pages(path: Path) -> list[str]:
 
 
 def main() -> None:
-    known = [q for name in ("golden.json", "sub_golden.json") for q in json.loads((FOLDER / name).read_text(encoding="utf-8"))]
-    known = [question for question in known if "quote" in question]  # the others have no answer in the PDFs
+    asked = [q for name in ("primary_golden.json", "long_pdf_golden.json")
+             for q in json.loads((FOLDER / name).read_text(encoding="utf-8"))]
+    known = [question for question in asked if "quote" in question]
     read: dict[Path, list[str]] = {}
     wrong = 0
     for answer in known:
@@ -32,7 +33,18 @@ def main() -> None:
             wrong += 1
             print(f"{answer['question']} -> page {answer['page']} of {answer['document']}, quote is on {found or 'no page'}")
     print(f"{len(known) - wrong} of {len(known)} known answers are on their page")
-    sys.exit(1 if wrong or not known else 0)
+    missing = 0
+    for question in asked:
+        named = [(question["document"], question["page"])] if question.get("document") else []
+        for document, page in [*named, *question.get("also", []), *question.get("second", [])]:
+            path = FOLDER / "patients" / question["patient"] / f"{document}.pdf"
+            if path.is_file() and path not in read:
+                read[path] = pages(path)
+            if not 0 < page <= len(read.get(path, [])):
+                missing += 1
+                print(f"{question['id']}: no page {page} in {document}")
+    print(f"{missing} listed pages are missing")
+    sys.exit(1 if wrong or missing or not known else 0)
 
 
 if __name__ == "__main__":

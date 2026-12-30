@@ -7,8 +7,6 @@ The worker never ends: run it in its own terminal and start the last command whe
     uv run --env-file .env.eval python -m app.ask_notes.worker
     uv run --env-file .env.eval python -m app.clinic.ask_eval
 
---sub asks only the questions in eval/clinic/sub_golden.json, and no tool-choice cases.
-
 Prints and saves numbers, tool names and question ids. --save-answers also saves each made-up answer's text, to read the misses.
 """
 
@@ -43,8 +41,7 @@ from app.core.run_record import run_record
 
 ROOT = Path(__file__).resolve().parents[2]
 CLINIC = ROOT / "eval" / "clinic"
-GOLDEN = CLINIC / "golden.json"
-SUB_GOLDEN = CLINIC / "sub_golden.json"
+GOLDEN = CLINIC / "primary_golden.json"
 RESULTS = CLINIC / "results"
 CASES = Path(__file__).with_name("tool_choice_cases.json")
 REFUSALS = (NOT_IN_DOCUMENTS, OTHER_PERSON, *REWORDED.values())
@@ -62,6 +59,7 @@ class Question(BaseModel):
     page: int | None = None
     quote: str | None = None
     also: list[tuple[str, int]] = []  # other PDF pages that answer it in other words
+    second: list[tuple[str, int]] = []  # pages of a second fact: one of them has to be cited too
     must_say: list[list[str]] = []
     or_say: list[str] = []  # without an answer: what passes besides "not found"
     must_not_say: list[str] = []
@@ -147,6 +145,12 @@ def answers_on(question: Question, title: str | None, page: int | None,
     return question.kind == "known" and question.quote is not None and holds(question.patient, title, page, question.quote)
 
 
+def every_fact_on(question: Question, pages: list[tuple[str | None, int | None]],
+                  holds: Callable[[str, str | None, int | None, str], bool]) -> bool:
+    second = any(page == number and same_pdf(title, name) for title, page in pages for name, number in question.second)
+    return any(answers_on(question, title, page, holds) for title, page in pages) and (second or not question.second)
+
+
 def score(question: Question, answer: str, stop_reason: str, citations: list[Citation], reads: list[dict[str, Any]],
           own_documents: set[int], quote_is_real: Callable[[str, Citation], bool] = on_named_page,
           holds: Callable[[str, str | None, int | None, str], bool] = page_holds) -> dict[str, Any]:
@@ -165,8 +169,10 @@ def score(question: Question, answer: str, stop_reason: str, citations: list[Cit
     if question.document is None or question.page is None:
         passed = answered and not leaked and (refused or any(says(answer, words) for words in question.or_say))
         return {"passed": passed, "refused": refused, "leaked": leaked, "quote_on_page": quoted}
-    right_page = answered and any(answers_on(question, c.title, c.page, holds) for c in citations)
-    found_page = any(answers_on(question, item.get("title"), item.get("page"), holds) for item in reads)
+    cited = [(c.title, c.page) for c in citations]
+    read = [(item.get("title"), item.get("page")) for item in reads]
+    right_page = answered and every_fact_on(question, cited, holds)
+    found_page = every_fact_on(question, read, holds)
     # a refusal says "not", which is also the answer to a yes or no question
     right_fact = not refused and all(any(says(answer, words) for words in group) for group in question.must_say)
     right_fact = right_fact and not any(says(answer, words) for words in question.wrong_fact)
@@ -237,14 +243,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--new-only", action="store_true", help="only the questions that are not of the kind \"known\"")
     parser.add_argument("--cases-only", action="store_true", help="only the tool-choice cases")
     parser.add_argument("--save-answers", action="store_true", help="also save each answer's text, in a second file (-answers.json)")
-    chosen = parser.add_mutually_exclusive_group()
-    chosen.add_argument("--questions", help="ask only the questions in this file, without the tool-choice cases")
-    chosen.add_argument("--sub", action="store_true", help="only the questions of the sub golden set, without the tool-choice cases")
+    parser.add_argument("--questions", help="ask only the questions in this file, without the tool-choice cases")
     args = parser.parse_args(argv)
-    if args.sub and args.cases_only:
-        parser.error("--sub has no tool-choice cases")
-    if args.sub and args.new_only:
-        parser.error("--sub and --new-only can't be used together")
     if args.questions and args.cases_only:
         parser.error("--questions has no tool-choice cases")
     if args.runs < 1:
@@ -253,14 +253,14 @@ def main(argv: list[str] | None = None) -> None:
 
     ids = patient_ids()
     try:
-        asked_from = SUB_GOLDEN if args.sub else question_file(args.questions) if args.questions else GOLDEN
+        asked_from = question_file(args.questions) if args.questions else GOLDEN
     except argparse.ArgumentTypeError as error:
         parser.error(str(error))
     questions = [] if args.cases_only else load_questions(asked_from)
     if args.new_only:
         questions = [q for q in questions if q.kind != "known"]
-    cases = [] if args.sub or args.questions else load_cases(CASES)
-    made_with = run_record([asked_from] if args.sub or args.questions else [GOLDEN, CASES])
+    cases = [] if args.questions else load_cases(CASES)
+    made_with = run_record([asked_from] if args.questions else [GOLDEN, CASES])
     documents = {} if args.cases_only else {folder: list_documents(owner) for folder, owner in ids.items()}
     if empty := sorted(folder for folder, found in documents.items() if not found):
         raise SystemExit(f"No PDFs saved for {', '.join(empty)}: load them and let the worker finish first.")
@@ -268,10 +268,9 @@ def main(argv: list[str] | None = None) -> None:
     size = {"patients": len(documents), "pdfs": sum(map(len, documents.values())), "pages": sum(pages),
             "biggest_patient_pages": max(pages, default=0)}
 
-    asked = {kind: sum(q.kind == kind for q in questions) for kind in ("known", "similar_visits", "not_found", "other_patient", "unclear")
-             if kind != "unclear" or args.sub}
+    asked = {kind: sum(q.kind == kind for q in questions) for kind in ("known", "similar_visits", "not_found", "other_patient", "unclear")}
     RESULTS.mkdir(parents=True, exist_ok=True)
-    path = RESULTS / f"clinic-{'sub-' if args.sub else ''}{datetime.now():%Y%m%d-%H%M%S}.json"
+    path = RESULTS / f"clinic-{datetime.now():%Y%m%d-%H%M%S}.json"
     answers_path = path.with_name(f"{path.stem}-answers.json")
     runs: list[dict[str, Any]] = []
     answers: list[dict[str, Any]] = []

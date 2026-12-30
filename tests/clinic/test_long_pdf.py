@@ -10,7 +10,7 @@ spec = importlib.util.spec_from_file_location("clinic_long_pdf", SCRIPT)
 assert spec is not None and spec.loader is not None
 long_pdf = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(long_pdf)
-QUESTIONS = ask_eval.CLINIC / "long_pdf_questions.json"
+QUESTIONS = ask_eval.CLINIC / "long_pdf_golden.json"
 
 
 def test_each_fact_is_in_the_record_once() -> None:
@@ -19,7 +19,7 @@ def test_each_fact_is_in_the_record_once() -> None:
 
 
 def test_the_questions_quote_the_facts_of_that_record() -> None:
-    every = ask_eval.load_questions(QUESTIONS)
+    every = [q for q in ask_eval.load_questions(QUESTIONS) if q.patient == long_pdf.PATIENT]
     questions = [q for q in every if q.id.startswith("long-")]
     assert [q.quote for q in questions] == list(long_pdf.FACTS.values())
     assert all(q.document == long_pdf.NAME for q in questions)

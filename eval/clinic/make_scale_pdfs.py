@@ -1,24 +1,21 @@
-"""Build long made-up records of 100 to 500 pages for randomly chosen patients, and the questions about them.
+"""Build long made-up records of 100 to 500 pages for randomly chosen patients; long_pdf_golden.json asks about them.
 
     python3 eval/clinic/make_pdfs.py
     uv run python eval/clinic/make_scale_pdfs.py
 
 The choice is the same on every run. Run it after make_pdfs.py, which removes the PDFs; load_fake then loads them.
-An "easy" record says each fact once, and is asked about in its own words. A "hard" one says each thing twice, with
-another value at a second date, and is asked in other words about one date. Every record is a pain-free exercise
+An "easy" record says each fact once. A "hard" one says each thing twice, with another value at a second date. Every record is a pain-free exercise
 programme, so it cannot contradict the patient's own injury records, and it ends before them.
 """
 
 import datetime as dt
 import importlib
-import json
 import random
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 FOLDER = Path(__file__).parent
-QUESTIONS = FOLDER / "scale_questions.json"
 SEED = 7
 # pages: how many records, and how many sessions give about that many pages
 SIZES = {100: (10, 590), 250: (5, 1492), 300: (5, 1792), 500: (3, 2980)}
@@ -48,44 +45,14 @@ sys.path.insert(0, str(FOLDER))
 long_pdf = importlib.import_module("make_long_pdf")
 
 
-CM = ("{} cm", "{}cm", "{}-cm", "{} centimetres", "{} centimeters", "{} centimetre", "{} centimeter", "{}-centimetre",
-      "{}-centimeter")
-MINUTES = ("{} minutes", "{} minute", "{}-minute", "{} min", "{} mins")
-SETTING = ("position {}", "position of {}", "position: {}", "setting {}", "setting of {}", "level {}")
-WORD = {"two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "eight": "8", "ten": "10", "fifteen": "15",
-        "twenty": "20", "thirty": "30", "forty-five": "45", "ninety": "90"}
-
-
-@dataclass(frozen=True)
-class Kind:
-    sentence: str  # what the record says
-    asked: str  # in the record's words
-    reworded: str  # in other words, about one session's date
-    values: tuple[str, ...]
-    units: tuple[str, ...] = ("{}",)  # a bare number would also match a date
-
-    def phrases(self, value: str) -> list[str]:
-        """The ways an answer can give this value, in digits and in words."""
-        word = next((word for word, digits in WORD.items() if digits == value), value)
-        forms = dict.fromkeys((value, word, WORD.get(value, value)))
-        return [unit.format(form).lower() for unit in self.units for form in forms]
-
-
-KINDS = (
-    Kind("A lumbar support cushion was fitted to the chair used at home, size {}.", "What size was the lumbar support cushion?",
-         "What size was the thing added to the seat on {}?", ("small", "medium", "large")),
-    Kind("{} kinesiology tape was applied between the shoulder blades.", "What colour was the kinesiology tape?",
-         "Which colour was stuck on the upper back on {}?", ("Blue", "Black", "Pink", "Green")),
-    Kind("Grip was tested with the dynamometer at handle position {}.", "At which handle position was grip strength tested?",
-         "At which setting was the hand's squeeze measured on {}?", ("two", "three", "four", "five"), SETTING),
-    Kind("A foam roller was issued for home use, length {} centimetres.", "How long was the foam roller?",
-         "How long was the cylinder given to take home on {}?", ("30", "45", "90"), CM),
-    Kind("A heat pack was advised for {} minutes before exercise.", "For how many minutes was the heat pack advised?",
-         "How long should warmth be used before training, as said on {}?", ("10", "15", "20"), MINUTES),
-    Kind("The computer screen at home was raised by {} centimetres.", "By how much was the computer screen raised?",
-         "How far was the display lifted on {}?", ("4", "6", "8"), CM),
-    Kind("A {} resistance band was handed out for rowing.", "What colour was the resistance band?",
-         "Which colour of elastic was given out on {}?", ("yellow", "red", "green", "blue")),
+KINDS = (  # what a record says, and the values it can give
+    ("A lumbar support cushion was fitted to the chair used at home, size {}.", ("small", "medium", "large")),
+    ("{} kinesiology tape was applied between the shoulder blades.", ("Blue", "Black", "Pink", "Green")),
+    ("Grip was tested with the dynamometer at handle position {}.", ("two", "three", "four", "five")),
+    ("A foam roller was issued for home use, length {} centimetres.", ("30", "45", "90")),
+    ("A heat pack was advised for {} minutes before exercise.", ("10", "15", "20")),
+    ("The computer screen at home was raised by {} centimetres.", ("4", "6", "8")),
+    ("A {} resistance band was handed out for rowing.", ("yellow", "red", "green", "blue")),
 )
 
 
@@ -97,7 +64,7 @@ class Record:
     first_day: dt.date
     hard: bool
     facts: dict[int, str]
-    asks: tuple[tuple[int, str, str, int, str, str], ...]  # session, question, quote, kind, value, the other value
+    asks: tuple[tuple[int, str, int, str, str], ...]  # session, quote, kind, value, the other value
 
     @property
     def written(self) -> dt.date:
@@ -150,19 +117,16 @@ def plan() -> list[Record]:
         hard = not twin and index % 2 == 1
         facts, asks = {}, []
         for turn, k in enumerate(picked):
-            kind = KINDS[k]
-            value, other = chance.sample(kind.values, 2)
+            said, values = KINDS[k]
+            value, other = chance.sample(values, 2)
             if twin:  # the two Jonas Bergs get different answers to the same questions
-                value, other = kind.values[folder == SAME_NAME[1]], kind.values[2]
+                value, other = values[folder == SAME_NAME[1]], values[2]
             number = count * (2 * turn + 1) // 6 + turn
-            sentence = kind.sentence.format(value)
+            sentence = said.format(value)
             facts[number] = sentence
             if hard:  # before or after, so taking the latest value is not enough
-                facts[number + chance.choice((-1, 1)) * (count // 8)] = kind.sentence.format(other)
-                question = kind.reworded.format(long_pdf.story.long_date(long_pdf.day_of(number, first_day)))
-            else:
-                question = kind.asked
-            asks.append((number, question, sentence, k, value, other))
+                facts[number + chance.choice((-1, 1)) * (count // 8)] = said.format(other)
+            asks.append((number, sentence, k, value, other))
         found.append(Record(folder, pages, count, first_day, hard, facts, tuple(asks)))
     return found
 
@@ -175,40 +139,15 @@ def html(one: Record) -> str:
         header=HEADER)
 
 
-def question(one: Record, turn: int, page: int) -> dict[str, object]:
-    _, asked, quote, k, value, other = one.asks[turn]
-    found: dict[str, object] = {"id": f"scale-{one.folder}-{one.pages}-{one.written.year}-{turn + 1}",
-            "kind": "similar_visits" if one.hard else "known", "patient": one.folder, "question": asked,
-            "document": one.name, "page": page, "quote": quote,
-            "must_say": [KINDS[k].phrases(value)]}
-    if one.hard:
-        found["wrong_fact"] = KINDS[k].phrases(other)
-    return found
-
-
 def main() -> None:
-    import pdfplumber
-
     long_pdf.prepare()
-    questions = []
     for one in plan():
         folder = long_pdf.make_pdfs.PATIENTS / one.folder
         if not folder.is_dir():
             raise SystemExit("No patient PDFs yet. Build them first: python3 eval/clinic/make_pdfs.py")
         long_pdf.templates.shared.OUT = folder
         long_pdf.templates.shared.pdf(one.name, html(one))
-        with pdfplumber.open(folder / f"{one.name}.pdf") as pdf:
-            texts = [" ".join((page.extract_text() or "").split()) for page in pdf.pages]
-        for turn, (number, _, quote, *_) in enumerate(one.asks):
-            header = f"Session {long_pdf.story.long_date(long_pdf.day_of(number, one.first_day))}"
-            page = next(n for n, text in enumerate(texts, 1) if header in text)
-            if quote not in texts[page - 1]:
-                page += 1
-            assert quote in texts[page - 1], (one.name, quote)
-            questions.append(question(one, turn, page))
-        print(f"  {one.folder} {'hard' if one.hard else 'easy'} {len(texts)} pages", flush=True)
-    QUESTIONS.write_text("[\n" + ",\n".join("  " + json.dumps(q) for q in questions) + "\n]\n", encoding="utf-8")
-    print(f"{len(questions)} questions in {QUESTIONS.name}")
+        print(f"  {one.folder} {'hard' if one.hard else 'easy'}", flush=True)
 
 
 if __name__ == "__main__":

@@ -202,14 +202,18 @@ test data, not real medicine.
 
 ```bash
 python3 eval/clinic/make_pdfs.py
+python3 eval/clinic/make_long_pdf.py
+uv run python eval/clinic/make_scale_pdfs.py
 uv run python eval/clinic/check_answers.py
 uv run --env-file .env python -m app.clinic.load_fake
 ```
 
 - The first builds the blank templates (`docs/clinic/templates/`) and each patient's PDFs (`eval/clinic/patients/`, not in git).
   It needs macOS with Google Chrome.
-- The second checks that each known answer (`eval/clinic/golden.json` and `sub_golden.json`) is on the page it names.
-- The third adds the made-up patients and queues their PDFs for the worker. Each patient's id comes from their folder, and a
+- The next two build the long records.
+- Then `check_answers.py` checks that each known answer (`eval/clinic/primary_golden.json` and `long_pdf_golden.json`) is on the
+  page it names, and that the other listed pages exist.
+- The last adds the made-up patients and queues their PDFs for the worker. Each patient's id comes from their folder, and a
   PDF is found by its file name, so running it twice adds nothing. To load rebuilt PDFs, remove the patient first.
   Staff still have to be assigned to them (`app.clinic.manage assign`).
 
@@ -223,19 +227,16 @@ uv run --env-file .env.eval python -m app.ask_notes.worker
 uv run --env-file .env.eval python -m app.clinic.ask_eval
 ```
 
-The last asks the clinic's golden set (`eval/clinic/golden.json`) and the cases in
+The last asks the clinic's golden set (`eval/clinic/primary_golden.json`) and the cases in
 `app/clinic/tool_choice_cases.json`, three times. The numbers to compare with are in the [baseline](baseline.md), with the command for its search and latency tables.
 
-`--sub` on that command asks only the 16 extra questions in `eval/clinic/sub_golden.json`, without the tool-choice
-cases, and saves them as `clinic-sub-*.json`. An unclear question passes when the agent asks which scan or operation is
-meant, or answers for all of them. Word matching can pass a reversed answer to `differ-1`, so read that one with
-`--save-answers`.
-`--sub` can't be used with `--new-only`, `--cases-only` or `--questions`.
+The set has 75 questions. An unclear question passes when the agent asks which scan or operation is meant, or answers
+for all of them. Word matching can pass a reversed answer to `differ-1`, so read that one with `--save-answers`.
 
 | It reports | How code decides |
 | --- | --- |
-| Right page | The named page is cited. For a `known` question, any of the patient's pages with the same words counts, and so does a page listed under `also` |
-| Page found | The search returned that page, cited or not |
+| Right page | The named page is cited. For a `known` question, any of the patient's pages with the same words counts, and so does a page listed under `also`. A question with two facts also needs a page listed under `second` |
+| Page found | The search returned that page, or both pages of a two-fact question, cited or not |
 | Right fact | The answer holds the question's required words (`must_say`) and none of its wrong ones (`wrong_fact`) |
 | Real quote | Each quote is on its page in the PDF file itself |
 | Not found, wrong refusals | Where the PDFs hold no answer, a refusal or a listed reply (`or_say`) passes; anywhere else a refusal is a miss |
@@ -260,18 +261,20 @@ A word check is strict and simple: a right answer in other words counts as a mis
 
 Does search still find a fact in a record of 485 pages? `make_long_pdf.py` adds such a physiotherapy record to one
 made-up patient (`nb-0021`), with one fact near the start, the middle and the end, and an older right elbow problem
-to be mistaken for the left one in the other PDFs. Run it after `make_pdfs.py`, which removes it, then load it and ask
-its questions:
+to be mistaken for the left one in the other PDFs. Its questions are in `long_pdf_golden.json` with those of the
+[other long records](#many-long-records-and-a-medium-patient), so build both, then load them and ask:
 
 ```bash
 python3 eval/clinic/make_long_pdf.py
+uv run python eval/clinic/make_scale_pdfs.py
 uv run --env-file .env.eval python -m app.clinic.load_fake
 uv run --env-file .env.eval python -m app.ask_notes.worker
-uv run --env-file .env.eval python -m app.clinic.ask_eval --questions eval/clinic/long_pdf_questions.json --runs 1
+uv run --env-file .env.eval python -m app.clinic.ask_eval --questions eval/clinic/long_pdf_golden.json --runs 1
 ```
 
-While it is loaded, that patient's golden question runs against the long record too. Before a golden run that is
-compared with the baseline, take the record out again (`patients` shows the id to remove):
+While they are loaded, those patients' golden questions run against the long records too. Before a golden run that is
+compared with the baseline, take them out again: rebuild the PDFs, remove each patient who had a long record
+(`patients` shows the ids), and load again:
 
 ```bash
 python3 eval/clinic/make_pdfs.py
@@ -298,12 +301,18 @@ uv run python eval/clinic/make_medium_patient.py
 ```
 
 - `make_scale_pdfs.py` adds 23 records of about 100, 250, 300 and 500 pages to randomly chosen patients, the two with one
-  name among them, and writes their 69 questions to `scale_questions.json` (ask them with `--questions`). Each record is a
+  name among them, whose 63 questions are in `long_pdf_golden.json`. Each record is a
   pain-free exercise programme that ends before the patient's own records, so it cannot contradict them. Half of the
-  records also give another value on a second date and are asked about one date.
+  records also give another value on a second date.
 - `make_medium_patient.py` gives Sara 46 more PDFs (60 in all): two of about 400 and 500 pages and 44 of up to 50, all
   older wrist care. It adds no questions: Sara's golden questions show whether more PDFs hide the right page.
-- A golden run with these loaded is not comparable with the baseline. None of the 69 questions has been asked yet, and
+- `long_pdf_golden.json` holds 85 questions about the patients with long records: 29 easy, 28 medium, 15 hard (two facts in one
+  question, or a fact behind other wording) and 13 very hard (both values of a changed fact, two dates, or a body part the record never names). Six ask about two
+  patients' injury records, not the long ones. The
+  levels are a judgement, not a measurement. A question with two facts needs a citation for each. An answer that also gives the
+  other date's value fails. Word matching passes swapped answers to `hard-2`, so read that one with
+  `--save-answers`.
+- A golden run with these loaded is not comparable with the baseline. The 85 questions have not been run in their current form, and
   the golden questions have not been run with Sara's extra PDFs.
 
 ## Limits
