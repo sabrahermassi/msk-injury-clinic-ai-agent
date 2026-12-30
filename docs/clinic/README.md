@@ -133,6 +133,8 @@ Uploading the same file twice for one patient saves it once. The same file for t
    When an answer is "not found" within 12 seconds, code reads once more with the next best passages added; a doctor or
    date named in the question still limits it. That second try gets one attempt and replaces the first "not found" only if
    it answers. The agent can't turn a "not found" into a question back, and it does not pick a PDF or dates for the answer.
+   For a patient, the model first lists each fact that answers the question, with its sentence, then writes the answer.
+   Code does not check that list.
 4. The answer check keeps only quotes found word for word on the named page. A wrong quote beside good ones is dropped,
    and the other checks judge the answer on what is left. When the question names one day that has its own visit entry, the
    passages of that day are put last in what the model reads, and a quote from another day's entry is rejected unless it

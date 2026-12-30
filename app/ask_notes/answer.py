@@ -73,8 +73,18 @@ A passage from a diary or log is split into <entry date="..."> blocks. A line be
 the document's date, is when it happened."""
 
 
-# The same rules for clinic staff: the reader is not the patient
+# Clinic rules. The fact list: the small model often gave half of a two-part answer.
+# No "asked what helped" example: it answered that instead of the question asked.
 PATIENT_SYSTEM = SYSTEM.replace(
+    "Answer what was asked: asked when, give the date; asked what helped, say what made it better, not what caused it.",
+    "Answer what was asked.",
+).replace(
+    'Otherwise return JSON: {"found": true, "quotes"',
+    "Otherwise, before you write the answer, extract each fact that directly answers the question, one entry per fact, "
+    "with the passage number and the exact sentence that supports it. Leave out facts that only give background. "
+    "The answer must contain every extracted fact.\n"
+    'Return JSON: {"found": true, "facts": [{"fact": "...", "chunkId": 1, "text": "..."}], "quotes"',
+).replace(
     "You answer questions about the user's own injury notes.",
     "You answer clinic staff's questions about one patient, from that patient's documents.",
 ).replace(

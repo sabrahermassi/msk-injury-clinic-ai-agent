@@ -12,6 +12,8 @@ Since then that tool also skips the cutoff when a named doctor or date narrows t
 Saved scores: `eval/clinic/results/clinic-20261230-115646.json`.
 Since these runs the golden set accepts two more pages for `q17` (a later letter and the history that state the operation),
 and a PDF line that only looks like a heading is saved as text. Both can change a result without any change to the answering.
+The clinic answer prompt has also changed: it asks for a list of facts first and no longer gives the "what helped" example.
+These numbers are from the old prompt.
 
 ## 1. Real application run
 
