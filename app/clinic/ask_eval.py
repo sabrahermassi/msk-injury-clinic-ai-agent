@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, TypeAdapter
 from app.agent.tool_choice import is_right, load_cases, tools_used
 from app.agent.tools import collecting_citations, reporting_reads
 from app.ask_notes.answer import Citation, normalize
-from app.ask_notes.ingest_document import list_documents
+from app.ask_notes.ingest_document import list_documents, write_file
 from app.clinic import load_fake
 from app.clinic.agent import run_on_patient
 from app.clinic.tools import NOT_IN_DOCUMENTS, REWORDED
@@ -55,6 +55,7 @@ class Question(BaseModel):
     question: str
     document: str | None = None  # set when the PDFs hold the answer
     page: int | None = None
+    quote: str | None = None
     must_say: list[list[str]] = []
     or_say: list[str] = []  # without an answer: what passes besides "not found"
     must_not_say: list[str] = []
@@ -98,8 +99,9 @@ def same_pdf(title: str | None, document: str) -> bool:
     return (title or "").removesuffix(".pdf") == document
 
 
-def cited(citations: list[Citation], document: str, page: int) -> bool:
-    return any(found.page == page and same_pdf(found.title, document) for found in citations)
+def one_form(text: str) -> str:
+    """A word broken by a hyphen at a line end is joined, as the app's reader joins it: "satis- factorily"."""
+    return re.sub(r"(?<=[a-z])-\s+(?=[a-z])", "", normalize(text))
 
 
 @lru_cache(maxsize=None)
@@ -109,16 +111,30 @@ def pdf_pages(path: Path) -> tuple[str, ...]:
         return tuple(normalize(page.extract_text() or "") for page in pdf.pages)
 
 
-def on_named_page(folder: str, citation: Citation) -> bool:
-    path = load_fake.FAKES / "patients" / folder / f"{(citation.title or '').removesuffix('.pdf')}.pdf"
-    if citation.page is None or not path.is_file():
+def page_holds(folder: str, title: str | None, page: int | None, quote: str) -> bool:
+    path = load_fake.FAKES / "patients" / folder / f"{(title or '').removesuffix('.pdf')}.pdf"
+    if page is None or not path.is_file():
         return False
     pages = pdf_pages(path)
-    return 0 < citation.page <= len(pages) and normalize(citation.quote) in pages[citation.page - 1]
+    return 0 < page <= len(pages) and one_form(quote) in one_form(pages[page - 1])
+
+
+def on_named_page(folder: str, citation: Citation) -> bool:
+    return page_holds(folder, citation.title, citation.page, citation.quote)
+
+
+def answers_on(question: Question, title: str | None, page: int | None,
+               holds: Callable[[str, str | None, int | None, str], bool]) -> bool:
+    """The labelled page, or for an older question any page with the same words: many facts are in several PDFs.
+    Not for the visit questions, where the same words belong to other visits."""
+    if page == question.page and same_pdf(title, question.document or ""):
+        return True
+    return question.kind == "known" and question.quote is not None and holds(question.patient, title, page, question.quote)
 
 
 def score(question: Question, answer: str, stop_reason: str, citations: list[Citation], reads: list[dict[str, Any]],
-          own_documents: set[int], quote_is_real: Callable[[str, Citation], bool] = on_named_page) -> dict[str, Any]:
+          own_documents: set[int], quote_is_real: Callable[[str, Citation], bool] = on_named_page,
+          holds: Callable[[str, str | None, int | None, str], bool] = page_holds) -> dict[str, Any]:
     """The scored fields of one Row."""
     answered = stop_reason == "answered"
     refused = not answered or any(text in answer for text in REFUSALS)
@@ -128,8 +144,8 @@ def score(question: Question, answer: str, stop_reason: str, citations: list[Cit
     if question.document is None or question.page is None:
         passed = answered and not leaked and (refused or any(says(answer, words) for words in question.or_say))
         return {"passed": passed, "refused": refused, "leaked": leaked, "quote_on_page": quoted}
-    right_page = answered and cited(citations, question.document, question.page)
-    found_page = any(item.get("page") == question.page and same_pdf(item.get("title"), question.document) for item in reads)
+    right_page = answered and any(answers_on(question, c.title, c.page, holds) for c in citations)
+    found_page = any(answers_on(question, item.get("title"), item.get("page"), holds) for item in reads)
     # a refusal says "not", which is also the answer to a yes or no question
     right_fact = not refused and all(any(says(answer, words) for words in group) for group in question.must_say)
     return {"passed": right_page and right_fact and not leaked and quoted is not False, "refused": refused, "leaked": leaked,
@@ -239,9 +255,9 @@ def main(argv: list[str] | None = None) -> None:
         # after each run: a model that stops in a later one must not lose the finished ones
         saved = {"made_with": made_with, "machine": platform.platform(), "size": size, "asked": asked,
                  "result": middle([run["summary"] for run in runs]), "runs": runs}
-        path.write_text(json.dumps(saved, indent=2) + "\n", encoding="utf-8")
+        write_file(path, (json.dumps(saved, indent=2) + "\n").encode())
         if args.save_answers:
-            answers_path.write_text(json.dumps(answers, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            write_file(answers_path, (json.dumps(answers, indent=2, ensure_ascii=False) + "\n").encode())
 
     print(json.dumps({"asked": asked, "cases": len(cases), "size": size, "result": saved["result"]}, indent=2))
     print(f"Saved {path}")

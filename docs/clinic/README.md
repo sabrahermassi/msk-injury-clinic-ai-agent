@@ -218,7 +218,7 @@ The last asks the clinic's golden set (`eval/clinic/golden.json`) and the cases 
 
 | It reports | How code decides |
 | --- | --- |
-| Right page | The named page of the named PDF is cited |
+| Right page | The named page is cited. For a `known` question, any of the patient's pages with the same words counts |
 | Page found | The search returned that page, cited or not |
 | Right fact | The answer holds the question's required words (`must_say`) |
 | Real quote | Each quote is on its page in the PDF file itself |

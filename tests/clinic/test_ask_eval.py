@@ -89,6 +89,7 @@ def fake_run(monkeypatch: pytest.MonkeyPatch, folder: Path, documents: list[Any]
     monkeypatch.setattr(ask_eval, "patient_ids", lambda: {"p": "pat_x", "sara": "pat_y"})
     monkeypatch.setattr(ask_eval, "list_documents", lambda owner: documents)
     monkeypatch.setattr(ask_eval, "load_questions", lambda: [NONE])
+    monkeypatch.setattr(ask_eval, "run_record", lambda files: {})  # it would ask Ollama for the models' digests
 
 
 def test_it_stops_when_a_patient_has_no_pdfs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -133,3 +134,21 @@ def test_a_stray_not_does_not_answer_a_yes_or_no_question() -> None:
         if question.id in yes_or_no:
             wrong = "Yes, right. The report does not say more."
             assert not all(any(ask_eval.says(wrong, w) for w in group) for group in question.must_say), question.id
+
+
+def test_an_older_question_takes_any_page_with_the_same_words_and_a_visit_question_does_not() -> None:
+    older = YES.model_copy(update={"kind": "known", "quote": "made up"})
+    elsewhere = [QUOTE.model_copy(update={"page": 9})]
+    reads = [{**READ[0], "page": 9}]
+    for question, expected in ((older, True), (older.model_copy(update={"kind": "similar_visits"}), False)):
+        found = score(question, "No.", "answered", elsewhere, reads, {1}, lambda f, c: True, lambda f, t, p, q: True)
+        assert (found["right_page"], found["found_page"]) == (expected, expected)
+
+
+def test_a_word_split_over_two_lines_still_matches(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    pdf = tmp_path / "patients" / "p" / "history.pdf"
+    pdf.parent.mkdir(parents=True)
+    pdf.touch()
+    monkeypatch.setattr("app.clinic.load_fake.FAKES", tmp_path)
+    monkeypatch.setattr(ask_eval, "pdf_pages", lambda path: ("he recovered satis- factorily",))
+    assert ask_eval.page_holds("p", "history.pdf", 1, "recovered satisfactorily")

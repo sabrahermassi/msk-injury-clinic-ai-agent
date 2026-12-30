@@ -392,6 +392,7 @@ def test_the_eval_counts_no_pass_for_a_run_that_did_not_finish(
     monkeypatch.setattr(ask_eval, "patient_ids", lambda: {"sara": "pat_x"})
     monkeypatch.setattr(ask_eval, "run_on_patient", unfinished)
     monkeypatch.setattr(ask_eval, "RESULTS", tmp_path)
+    monkeypatch.setattr(ask_eval, "run_record", lambda files: {})  # it would ask Ollama for the models' digests
     ask_eval.main(["--cases-only", "--runs", "1"])
     assert "right tools: 0/" in capsys.readouterr().out
 
