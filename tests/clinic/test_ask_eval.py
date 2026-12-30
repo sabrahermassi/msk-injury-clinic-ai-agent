@@ -1,5 +1,6 @@
 """How the clinic run scores an answer, and that its question files fit each other. No model and no database."""
 
+import argparse
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -88,7 +89,7 @@ def fake_run(monkeypatch: pytest.MonkeyPatch, folder: Path, documents: list[Any]
     monkeypatch.setattr(ask_eval, "RESULTS", folder)
     monkeypatch.setattr(ask_eval, "patient_ids", lambda: {"p": "pat_x", "sara": "pat_y"})
     monkeypatch.setattr(ask_eval, "list_documents", lambda owner: documents)
-    monkeypatch.setattr(ask_eval, "load_questions", lambda: [NONE])
+    monkeypatch.setattr(ask_eval, "load_questions", lambda path: [NONE])
     monkeypatch.setattr(ask_eval, "run_record", lambda files: {})  # it would ask Ollama for the models' digests
 
 
@@ -174,6 +175,21 @@ def test_a_page_listed_under_also_answers_the_question() -> None:
     assert not ask_eval.answers_on(question, "physio-report.pdf", 3, lambda f, t, p, q: False)
 
 
+def test_an_answer_that_also_gives_the_wrong_value_is_not_the_right_fact() -> None:
+    question = YES.model_copy(update={"wrong_fact": ["yes"]})
+    assert scored(question, "No.", [QUOTE], READ)["right_fact"]
+    assert not scored(question, "No, but yes later.", [QUOTE], READ)["right_fact"]
+
+
+def test_only_the_clinic_s_own_question_files_can_be_asked(tmp_path: Path) -> None:
+    named = ask_eval.CLINIC / "long_pdf_questions.json"
+    assert ask_eval.question_file(str(named)) == named
+    outside = tmp_path / "long_pdf_questions.json"
+    outside.write_text("[]", encoding="utf-8")
+    with pytest.raises(argparse.ArgumentTypeError, match="is not a file in"):
+        ask_eval.question_file(str(outside))
+
+
 def test_the_sub_golden_set_is_sixteen_new_questions_with_their_words() -> None:
     questions = ask_eval.load_questions(ask_eval.SUB_GOLDEN)
     assert len(questions) == 16
@@ -213,8 +229,50 @@ def test_the_sub_run_asks_only_its_questions_and_no_tool_cases(monkeypatch: pyte
     assert json.loads(saved.read_text(encoding="utf-8"))["runs"][0]["cases"] == []
 
 
-@pytest.mark.parametrize("other", ["--new-only", "--cases-only"])
-def test_sub_refuses_a_flag_that_leaves_questions_out(monkeypatch: pytest.MonkeyPatch, other: str) -> None:
+@pytest.mark.parametrize("other", [["--new-only"], ["--cases-only"], ["--questions", "mine.json"]])
+def test_sub_refuses_a_flag_that_leaves_questions_out(monkeypatch: pytest.MonkeyPatch, other: list[str]) -> None:
     monkeypatch.setattr(ask_eval, "require_eval_database", lambda: None)
     with pytest.raises(SystemExit):
-        ask_eval.main(["--sub", other])
+        ask_eval.main(["--sub", *other])
+
+
+@pytest.mark.parametrize(("name", "right", "mixed"), [
+    ("hard-3", "A dynamometer at handle position three.", "A dynamometer at handle position three, then position two."),
+    ("hard-4", "Stiffness on turning the head.", "Upper back tiredness and stiffness on turning the head."),
+    ("hard-5", "Soft tissue work to the neck.", "Soft tissue work to the neck and rowing."),
+    ("hard-6", "Add one set to each exercise.", "Add one set to each exercise and review next visit."),
+    ("over-1", "14 kg.", "14 kg, or 23 kg."),
+    ("over-2", "Dextrose 15%.", "Dextrose 15% and dextrose 25%."),
+    ("over-2", "Dextrose 15%.", "15 mL of saline."),
+    ("over-2", "Dextrose 15%.", "15 mL of dextrose."),
+    ("over-3", "29 visits.", "29 visits, and 12 visits."),
+    ("over-4", "44 kg.", "44 kg, or 31 kg."),
+    ("over-5", "Common extensor tendinopathy.", "The extensor tendon was normal."),
+    ("over-5", "Common extensor tendinopathy.", "Extensor tendinopathy and flexor tendinopathy."),
+    ("over-6", "19 April 2023.", "19 April 2023, after an earlier discharge on 14 November 2017."),
+])
+def test_a_long_record_question_fails_an_answer_with_another_value(name: str, right: str, mixed: str) -> None:
+    [question] = [q for q in ask_eval.load_questions(ask_eval.CLINIC / "long_pdf_questions.json") if q.id == name]
+    assert ask_eval.score(question, right, "answered", [], [], set())["right_fact"]
+    assert not ask_eval.score(question, mixed, "answered", [], [], set())["right_fact"]
+
+
+def test_a_custom_run_records_only_its_own_question_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    fake_run(monkeypatch, tmp_path, [SimpleNamespace(id=1, page_count=1)])
+    recorded: list[list[Path]] = []
+    monkeypatch.setattr(ask_eval, "load_questions", lambda path: [])
+
+    def record(files: list[Path]) -> dict[str, object]:
+        recorded.append(files)
+        return {}
+
+    monkeypatch.setattr(ask_eval, "run_record", record)
+    named = ask_eval.CLINIC / "long_pdf_questions.json"
+    ask_eval.main(["--questions", str(named), "--runs", "1"])
+    assert recorded == [[named]]
+
+
+def test_questions_refuses_the_flag_for_cases_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ask_eval, "require_eval_database", lambda: None)
+    with pytest.raises(SystemExit):
+        ask_eval.main(["--questions", str(ask_eval.CLINIC / "long_pdf_questions.json"), "--cases-only"])

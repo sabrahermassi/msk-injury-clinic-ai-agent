@@ -1,0 +1,203 @@
+{
+  "made_with": {
+    "question_files": {
+      "app/clinic/tool_choice_cases.json": "eea07367da5b84344a8cae7ee2e0cca05725acc12e1650607d92199bab446918",
+      "hard7.json": "884d314f2bc5a49c08214085d2e3472fa6492135e6ad3aa9b1f2a00996c0896c"
+    },
+    "git_commit": "fdb1b107937681f48b7338f396b4db89f6782ea7",
+    "uncommitted_changes": true,
+    "models": {
+      "LLM_MODEL": "qwen3.5:4b",
+      "EMBED_MODEL": "nomic-embed-text",
+      "GUARD_MODEL": "llama-guard3:8b"
+    },
+    "model_digests": {
+      "llama-guard3:8b": "46f211c3d8662823ea4956d1a9e92b2924f84cbd0a0f88b64eaadb59fe58b99d",
+      "nomic-embed-text": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+      "qwen3.5:4b": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13"
+    },
+    "rerankers": {}
+  },
+  "machine": "macOS-26.7-arm64-arm-64bit",
+  "size": {
+    "patients": 21,
+    "pdfs": 117,
+    "pages": 1266,
+    "biggest_patient_pages": 511
+  },
+  "asked": {
+    "known": 2,
+    "similar_visits": 4,
+    "not_found": 1,
+    "other_patient": 0
+  },
+  "result": {
+    "right_page": 5,
+    "right_fact": 5,
+    "page_not_found": 1,
+    "found_but_wrong": 0,
+    "wrong_refusals": 1,
+    "not_found_passed": 1,
+    "other_patient_passed": 0,
+    "leaks": 0,
+    "bad_quotes": 0,
+    "right_tools": 0,
+    "median_seconds": 10.8,
+    "model_calls": 21,
+    "input_tokens": 27236,
+    "output_tokens": 1087
+  },
+  "runs": [
+    {
+      "summary": {
+        "right_page": 5,
+        "right_fact": 5,
+        "page_not_found": 1,
+        "found_but_wrong": 0,
+        "wrong_refusals": 1,
+        "not_found_passed": 1,
+        "other_patient_passed": 0,
+        "leaks": 0,
+        "bad_quotes": 0,
+        "right_tools": 0,
+        "median_seconds": 10.8,
+        "model_calls": 21,
+        "input_tokens": 27236,
+        "output_tokens": 1087
+      },
+      "rows": [
+        {
+          "id": "hard-1",
+          "kind": "known",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 14.7,
+          "model_calls": 2,
+          "input_tokens": 1705,
+          "output_tokens": 149
+        },
+        {
+          "id": "hard-2",
+          "kind": "known",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": false,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 10.3,
+          "model_calls": 4,
+          "input_tokens": 5678,
+          "output_tokens": 94
+        },
+        {
+          "id": "hard-3",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 11.5,
+          "model_calls": 3,
+          "input_tokens": 4705,
+          "output_tokens": 159
+        },
+        {
+          "id": "hard-4",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 12.1,
+          "model_calls": 3,
+          "input_tokens": 3609,
+          "output_tokens": 285
+        },
+        {
+          "id": "hard-5",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 10.1,
+          "model_calls": 3,
+          "input_tokens": 4323,
+          "output_tokens": 173
+        },
+        {
+          "id": "hard-6",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 10.8,
+          "model_calls": 3,
+          "input_tokens": 4340,
+          "output_tokens": 158
+        },
+        {
+          "id": "hard-7",
+          "kind": "not_found",
+          "passed": true,
+          "refused": true,
+          "leaked": false,
+          "right_page": null,
+          "found_page": null,
+          "right_fact": null,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 3.6,
+          "model_calls": 3,
+          "input_tokens": 2876,
+          "output_tokens": 69
+        }
+      ],
+      "cases": []
+    }
+  ]
+}

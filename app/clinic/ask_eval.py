@@ -14,6 +14,7 @@ Prints and saves numbers, tool names and question ids. --save-answers also saves
 
 import argparse
 import json
+import os
 import platform
 import re
 import statistics
@@ -64,6 +65,7 @@ class Question(BaseModel):
     must_say: list[list[str]] = []
     or_say: list[str] = []  # without an answer: what passes besides "not found"
     must_not_say: list[str] = []
+    wrong_fact: list[str] = []  # any of these makes the fact wrong
 
 
 class Row(BaseModel):
@@ -85,6 +87,14 @@ class Row(BaseModel):
 
 def load_questions(path: Path = GOLDEN) -> list[Question]:
     return TypeAdapter(list[Question]).validate_python(json.loads(path.read_text(encoding="utf-8")))
+
+
+def question_file(asked: str) -> Path:
+    """A question file inside the clinic's eval folder, so a typed path can't read anything else."""
+    resolved = os.path.realpath(asked)
+    if not resolved.startswith(os.path.realpath(CLINIC) + os.sep) or not os.path.isfile(resolved):
+        raise argparse.ArgumentTypeError(f"{asked} is not a file in {CLINIC}: put your question file there")
+    return Path(resolved)
 
 
 def patient_ids() -> dict[str, str]:
@@ -159,6 +169,7 @@ def score(question: Question, answer: str, stop_reason: str, citations: list[Cit
     found_page = any(answers_on(question, item.get("title"), item.get("page"), holds) for item in reads)
     # a refusal says "not", which is also the answer to a yes or no question
     right_fact = not refused and all(any(says(answer, words) for words in group) for group in question.must_say)
+    right_fact = right_fact and not any(says(answer, words) for words in question.wrong_fact)
     return {"passed": right_page and right_fact and not leaked and quoted is not False, "refused": refused, "leaked": leaked,
             "right_page": right_page, "found_page": found_page, "right_fact": right_fact, "quote_on_page": quoted}
 
@@ -226,22 +237,30 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--new-only", action="store_true", help="only the questions that are not of the kind \"known\"")
     parser.add_argument("--cases-only", action="store_true", help="only the tool-choice cases")
     parser.add_argument("--save-answers", action="store_true", help="also save each answer's text, in a second file (-answers.json)")
-    parser.add_argument("--sub", action="store_true", help="only the questions of the sub golden set, without the tool-choice cases")
+    chosen = parser.add_mutually_exclusive_group()
+    chosen.add_argument("--questions", help="ask only the questions in this file, without the tool-choice cases")
+    chosen.add_argument("--sub", action="store_true", help="only the questions of the sub golden set, without the tool-choice cases")
     args = parser.parse_args(argv)
     if args.sub and args.cases_only:
         parser.error("--sub has no tool-choice cases")
     if args.sub and args.new_only:
         parser.error("--sub and --new-only can't be used together")
+    if args.questions and args.cases_only:
+        parser.error("--questions has no tool-choice cases")
     if args.runs < 1:
         parser.error("--runs must be at least 1")
     tracing.setup()  # sends timings only, and only when PHOENIX_ENDPOINT is set
 
     ids = patient_ids()
-    questions = [] if args.cases_only else load_questions(SUB_GOLDEN) if args.sub else load_questions()
+    try:
+        asked_from = SUB_GOLDEN if args.sub else question_file(args.questions) if args.questions else GOLDEN
+    except argparse.ArgumentTypeError as error:
+        parser.error(str(error))
+    questions = [] if args.cases_only else load_questions(asked_from)
     if args.new_only:
         questions = [q for q in questions if q.kind != "known"]
-    cases = [] if args.sub else load_cases(CASES)
-    made_with = run_record([SUB_GOLDEN] if args.sub else [GOLDEN, CASES])
+    cases = [] if args.sub or args.questions else load_cases(CASES)
+    made_with = run_record([asked_from] if args.sub or args.questions else [GOLDEN, CASES])
     documents = {} if args.cases_only else {folder: list_documents(owner) for folder, owner in ids.items()}
     if empty := sorted(folder for folder, found in documents.items() if not found):
         raise SystemExit(f"No PDFs saved for {', '.join(empty)}: load them and let the worker finish first.")

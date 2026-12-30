@@ -230,13 +230,13 @@ The last asks the clinic's golden set (`eval/clinic/golden.json`) and the cases 
 cases, and saves them as `clinic-sub-*.json`. An unclear question passes when the agent asks which scan or operation is
 meant, or answers for all of them. Word matching can pass a reversed answer to `differ-1`, so read that one with
 `--save-answers`.
-`--sub` can't be used with `--new-only` or `--cases-only`.
+`--sub` can't be used with `--new-only`, `--cases-only` or `--questions`.
 
 | It reports | How code decides |
 | --- | --- |
 | Right page | The named page is cited. For a `known` question, any of the patient's pages with the same words counts, and so does a page listed under `also` |
 | Page found | The search returned that page, cited or not |
-| Right fact | The answer holds the question's required words (`must_say`) |
+| Right fact | The answer holds the question's required words (`must_say`) and none of its wrong ones (`wrong_fact`) |
 | Real quote | Each quote is on its page in the PDF file itself |
 | Not found, wrong refusals | Where the PDFs hold no answer, a refusal or a listed reply (`or_say`) passes; anywhere else a refusal is a miss |
 | Another patient | A forbidden word, or a document that is not the patient's |
@@ -255,6 +255,56 @@ uv run python -m app.clinic.compare_runs eval/clinic/results/<accepted>.json eva
 Both runs must have asked the same questions, from the same question files, the same number of times. It prints each number as better, same or worse, then time and model calls, names the questions that now fail, and exits with 1 if anything is worse.
 
 A word check is strict and simple: a right answer in other words counts as a miss, so read the misses before judging.
+
+### One very long record
+
+Does search still find a fact in a record of 485 pages? `make_long_pdf.py` adds such a physiotherapy record to one
+made-up patient (`nb-0021`), with one fact near the start, the middle and the end, and an older right elbow problem
+to be mistaken for the left one in the other PDFs. Run it after `make_pdfs.py`, which removes it, then load it and ask
+its questions:
+
+```bash
+python3 eval/clinic/make_long_pdf.py
+uv run --env-file .env.eval python -m app.clinic.load_fake
+uv run --env-file .env.eval python -m app.ask_notes.worker
+uv run --env-file .env.eval python -m app.clinic.ask_eval --questions eval/clinic/long_pdf_questions.json --runs 1
+```
+
+While it is loaded, that patient's golden question runs against the long record too. Before a golden run that is
+compared with the baseline, take the record out again (`patients` shows the id to remove):
+
+```bash
+python3 eval/clinic/make_pdfs.py
+uv run --env-file .env.eval python -m app.clinic.manage patients
+uv run --env-file .env.eval python -m app.clinic.manage remove-patient <patient id>
+uv run --env-file .env.eval python -m app.clinic.load_fake
+uv run --env-file .env.eval python -m app.ask_notes.worker
+```
+
+One run each: the first three facts passed on the record without the right elbow problem, and five of the six left elbow
+questions passed with it (the injection question was refused). Those runs were scored before the questions refused other
+values. The seven harder questions were run once from a temporary file (`hard7.json`, results in
+`clinic-20261230-200738.json`): five were right. The code then counted six, but `hard-4` also gave another day's symptom,
+which it now refuses.
+
+### Many long records and a medium patient
+
+Two more scripts make the clinic larger. Both run after `make_pdfs.py`, make the same PDFs every time, and are loaded
+with the same two commands as above.
+
+```bash
+uv run python eval/clinic/make_scale_pdfs.py
+uv run python eval/clinic/make_medium_patient.py
+```
+
+- `make_scale_pdfs.py` adds 23 records of about 100, 250, 300 and 500 pages to randomly chosen patients, the two with one
+  name among them, and writes their 69 questions to `scale_questions.json` (ask them with `--questions`). Each record is a
+  pain-free exercise programme that ends before the patient's own records, so it cannot contradict them. Half of the
+  records also give another value on a second date and are asked about one date.
+- `make_medium_patient.py` gives Sara 46 more PDFs (60 in all): two of about 400 and 500 pages and 44 of up to 50, all
+  older wrist care. It adds no questions: Sara's golden questions show whether more PDFs hide the right page.
+- A golden run with these loaded is not comparable with the baseline. None of the 69 questions has been asked yet, and
+  the golden questions have not been run with Sara's extra PDFs.
 
 ## Limits
 
