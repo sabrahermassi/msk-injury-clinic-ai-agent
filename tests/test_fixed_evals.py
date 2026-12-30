@@ -17,9 +17,9 @@ ROOT = Path(__file__).parents[1]
 HASHES = ROOT / "tests" / "fixed_evals.sha256"
 TARGETS_LINE = "app/agent/golden_report.py:TARGETS+COST_LIMITS"
 NOT_FIXED = {".gitkeep", ".DS_Store", "make_pdfs.py"}
-# The clinic's folder is mostly the code that writes its made-up patients, and the PDFs built from it: only the answers and the
-# hidden advice sentences are fixed.
-CLINIC_FIXED = "eval/clinic/known_answers.json"
+# The clinic's folder is mostly the code that writes its made-up patients, and the PDFs built from it: only the golden set
+# and the hidden advice sentences are fixed.
+CLINIC_FIXED = "eval/clinic/golden.json"
 CLINIC_HIDDEN = "eval/clinic/advice_hidden.json"
 
 

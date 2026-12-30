@@ -162,9 +162,9 @@ def test_the_car_accident_case_has_two_operations_that_the_history_reports() -> 
 
 def test_each_known_answer_is_quoted_from_its_document() -> None:
     patients = everyone()
-    answers = json.loads((SCRIPT.parent / "known_answers.json").read_text(encoding="utf-8"))
+    answers = json.loads((SCRIPT.parent / "golden.json").read_text(encoding="utf-8"))
     assert answers
-    for known in answers:
+    for known in (question for question in answers if "quote" in question):
         text = re.sub(r"<[^>]+>", " ", patients[known["patient"]][known["document"]])
         assert " ".join(known["quote"].split()) in " ".join(text.split()), known["question"]
 

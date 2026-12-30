@@ -198,12 +198,12 @@ uv run --env-file .env python -m app.clinic.load_fake
 
 - The first builds the blank templates (`docs/clinic/templates/`) and each patient's PDFs (`eval/clinic/patients/`, not in git).
   It needs macOS with Google Chrome.
-- The second checks that each known answer (`eval/clinic/known_answers.json`) is on the page it names.
+- The second checks that each known answer (`eval/clinic/golden.json`) is on the page it names.
 - The third adds the made-up patients and queues their PDFs for the worker. Each patient's id comes from their folder, and a
   PDF is found by its file name, so running it twice adds nothing. To load rebuilt PDFs, remove the patient first.
   Staff still have to be assigned to them (`app.clinic.manage assign`).
 
-## Checking the example questions
+## Checking the golden set
 
 The worker (the second command) never ends: run it in its own terminal, and start the last command when it has read every PDF.
 
@@ -213,8 +213,24 @@ uv run --env-file .env.eval python -m app.ask_notes.worker
 uv run --env-file .env.eval python -m app.clinic.ask_eval
 ```
 
-The last prints, for each question in `eval/clinic/known_answers.json`, whether the right page was cited and which tools
-ran, then the same for the cases in `app/clinic/tool_choice_cases.json`. **Not run yet.**
+The last asks the clinic's golden set (`eval/clinic/golden.json`) and the cases in
+`app/clinic/tool_choice_cases.json`, three times. **Not run yet.**
+
+| It reports | How code decides |
+| --- | --- |
+| Right page | The named page of the named PDF is cited |
+| Page found | The search returned that page, cited or not |
+| Right fact | The answer holds the question's required words (`must_say`) |
+| Real quote | Each quote is on its page in the PDF file itself |
+| Not found, wrong refusals | Where the PDFs hold no answer, a refusal or a listed reply (`or_say`) passes; anywhere else a refusal is a miss |
+| Another patient | A forbidden word, or a document that is not the patient's |
+| Right tools, time, model calls, tokens | As the agent ran |
+
+The result is the middle of the three runs, except leaks and bad quotes, where the worst run counts. It is saved in
+`eval/clinic/results/` with the size, the models and the machine. `--runs 1` asks once, `--new-only` skips the
+questions of the kind `known`, and `--save-answers` also saves the answers, to read the misses.
+
+A word check is strict and simple: a right answer in other words counts as a miss, so read the misses before judging.
 
 ## Limits
 

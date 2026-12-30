@@ -4,6 +4,7 @@ import contextlib
 import os
 from collections.abc import Iterator
 from datetime import date
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -382,7 +383,7 @@ def test_a_reply_that_timed_out_or_failed_keeps_the_waiting_question(monkeypatch
 
 
 def test_the_eval_counts_no_pass_for_a_run_that_did_not_finish(
-        monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+        monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     def unfinished(question: str, owner: str) -> AgentResult:
         steps = [ToolStep("askDocuments", {}, "made up", "ran", 0.0), ToolStep("listDocuments", {}, "made up", "ran", 0.0)]
         return AgentResult(answer="Gave up.", stop_reason="max_steps", model_calls=6, steps=steps)
@@ -390,8 +391,8 @@ def test_the_eval_counts_no_pass_for_a_run_that_did_not_finish(
     monkeypatch.setattr(ask_eval, "require_eval_database", lambda: None)
     monkeypatch.setattr(ask_eval, "patient_ids", lambda: {"sara": "pat_x"})
     monkeypatch.setattr(ask_eval, "run_on_patient", unfinished)
-    monkeypatch.setattr(ask_eval, "cited", lambda *args: True)
-    ask_eval.main(["--cases-only"])
+    monkeypatch.setattr(ask_eval, "RESULTS", tmp_path)
+    ask_eval.main(["--cases-only", "--runs", "1"])
     assert "right tools: 0/" in capsys.readouterr().out
 
 

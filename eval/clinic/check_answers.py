@@ -18,7 +18,8 @@ def pages(path: Path) -> list[str]:
 
 
 def main() -> None:
-    known = json.loads((FOLDER / "known_answers.json").read_text(encoding="utf-8"))
+    known = json.loads((FOLDER / "golden.json").read_text(encoding="utf-8"))
+    known = [question for question in known if "quote" in question]  # the others have no answer in the PDFs
     read: dict[Path, list[str]] = {}
     wrong = 0
     for answer in known:

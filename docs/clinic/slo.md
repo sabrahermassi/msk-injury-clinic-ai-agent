@@ -26,13 +26,12 @@ The two zero targets and the quote check have no tolerance: one miss in one run 
 
 - **Data:** 21 made-up patients with several PDFs each, some with tables, and known answers. Patients share body parts and
   treatments, so a search that crosses patients gives a wrong answer that shows.
-- **Questions:** about 40, such as "when was the last cortisone injection?" and "what changed after
-  physiotherapy?", including ones for each clinic tool, then fresh ones for the final score.
+- **Questions:** the golden set (`eval/clinic/golden.json`), 56 so far and growing toward about 100, such as "what did
+  the lumbar MRI conclude?". Tool cases are in `app/clinic/tool_choice_cases.json`. Fresh ones give the final score.
   A "last" or "how many" question counts like any other, and a miss is written down as the
   [known limit](README.md#what-the-agent-has-today-that-the-clinic-chat-must-not-use).
-- **Reused checks:** the [PDF run](../../app/ask_notes/evaluation/pdf_golden_run.py) already reports whether search
-  found the page and the answer cited it. The [tool check](../../app/agent/tool_choice.py) already scores the tool
-  picked. Both need clinic questions.
+- **The run:** [`app/clinic/ask_eval.py`](../../app/clinic/ask_eval.py) asks them and scores them by code
+  ([what it reports](README.md#checking-the-golden-set)).
 - **Leak tests:** for every route and tool, a clinician without the patient, other staff and an admin are refused.
 - **Sizes:** hundreds of pages first, then thousands. Each result records the size, the model and the machine.
 - **Runs:** 3 runs of each, and the median is kept, except the zero targets and the quote check, which every run must pass.
