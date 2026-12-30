@@ -30,6 +30,14 @@ FACTS = {
     SESSIONS // 2: "Blue kinesiology tape was applied between the shoulder blades.",
     SESSIONS - 40: "Grip was tested with the dynamometer at handle position three.",
 }
+# An older right elbow problem, to be mistaken for the left one in the other PDFs: other side, year and values.
+EPISODE = {
+    1600: ("Pain on the outer right elbow.", "Grip strength (right): 23 kg.", "Manual therapy: elbow mobilisation."),
+    1620: ("Right elbow ache.", "Ultrasound of the right elbow: Right common flexor tendinopathy.", "Home: wrist holds."),
+    1640: ("Right elbow ache.", "Tender over the right elbow.", "Right elbow prolotherapy, session 1: dextrose 25%."),
+    1780: ("Right elbow settled.", "Grip strength (right): 31 kg.",
+           "Discharged from right elbow care after 12 visits of manual therapy and exercise."),
+}
 SYMPTOMS = ("Stiff neck after a long day at the desk.", "Aching upper back in the afternoon.", "Tight shoulders in the morning.",
             "Mild neck ache after driving.", "Upper back tired after screen work.", "Stiffness on turning the head.",
             "Ache between the shoulders when sitting.")
@@ -49,9 +57,11 @@ def sessions() -> list[str]:
         treatment = TREATMENTS[number % len(TREATMENTS)]
         if number in FACTS:
             treatment = f"{treatment} {FACTS[number]}"
+        symptoms, examination = SYMPTOMS[number % len(SYMPTOMS)], EXAMINATIONS[number % len(EXAMINATIONS)]
+        symptoms, examination, treatment = EPISODE.get(number, (symptoms, examination, treatment))
         found.append(templates.session(
-            story.long_date(FIRST_DAY + dt.timedelta(days=number * 6 // 5)), SYMPTOMS[number % len(SYMPTOMS)],
-            EXAMINATIONS[number % len(EXAMINATIONS)], treatment, RESPONSES[number % len(RESPONSES)], PLANS[number % len(PLANS)]))
+            story.long_date(FIRST_DAY + dt.timedelta(days=number * 6 // 5)), symptoms, examination, treatment,
+            RESPONSES[number % len(RESPONSES)], PLANS[number % len(PLANS)]))
     return found
 
 

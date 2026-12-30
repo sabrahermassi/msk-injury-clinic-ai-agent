@@ -253,8 +253,9 @@ A word check is strict and simple: a right answer in other words counts as a mis
 ### One very long record
 
 Does search still find a fact in a record of 485 pages? `make_long_pdf.py` adds such a physiotherapy record to one
-made-up patient (`nb-0021`), with one fact near the start, the middle and the end. Run it after `make_pdfs.py`, which
-removes it, then load it and ask its three questions:
+made-up patient (`nb-0021`), with one fact near the start, the middle and the end, and an older right elbow problem
+to be mistaken for the left one in the other PDFs. Run it after `make_pdfs.py`, which removes it, then load it and ask
+its questions:
 
 ```bash
 python3 eval/clinic/make_long_pdf.py
@@ -264,7 +265,8 @@ uv run --env-file .env.eval python -m app.clinic.ask_eval --questions eval/clini
 ```
 
 While it is loaded, that patient's golden question runs against the long record too, so remove the patient before a
-golden run that is compared with the baseline. No results yet.
+golden run that is compared with the baseline. One run each: the first three facts passed on the record without the right elbow problem, and five of the six left elbow
+questions passed with it (the injection question was refused). The other questions have not been run.
 
 ## Limits
 

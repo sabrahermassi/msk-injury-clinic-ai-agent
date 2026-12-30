@@ -19,13 +19,22 @@ def test_each_fact_is_in_the_record_once() -> None:
 
 
 def test_the_questions_quote_the_facts_of_that_record() -> None:
-    questions = ask_eval.load_questions(QUESTIONS)
+    every = ask_eval.load_questions(QUESTIONS)
+    questions = [q for q in every if q.id.startswith("long-")]
     assert [q.quote for q in questions] == list(long_pdf.FACTS.values())
-    assert all(q.document == long_pdf.NAME and q.patient == long_pdf.PATIENT for q in questions)
-    assert all(q.page for q in questions)  # without a page the run can't score the answer
+    assert all(q.document == long_pdf.NAME for q in questions)
+    assert all(q.patient == long_pdf.PATIENT for q in every)
+    assert all(q.page for q in every if q.document)  # without a page the run can't score the answer
 
 
 def test_every_session_is_before_the_record_is_written() -> None:
     last = long_pdf.story.long_date(long_pdf.FIRST_DAY + long_pdf.dt.timedelta(days=(long_pdf.SESSIONS - 1) * 6 // 5))
     assert f"Session {last}" in long_pdf.record()
     assert (long_pdf.FIRST_DAY + long_pdf.dt.timedelta(days=(long_pdf.SESSIONS - 1) * 6 // 5)).isoformat() < long_pdf.NAME[:10]
+
+
+def test_the_right_elbow_episode_is_in_the_record_without_left_elbow_words() -> None:
+    record = long_pdf.record()
+    texts = [" ".join(parts) for parts in long_pdf.EPISODE.values()]
+    assert all(part in record for parts in long_pdf.EPISODE.values() for part in parts)
+    assert not any("left" in text.lower() for text in texts)
