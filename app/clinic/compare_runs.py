@@ -75,7 +75,7 @@ def compare(before: Saved, after: Saved) -> tuple[list[str], bool]:
         lines.append("Warning: the two runs read different documents.")
     worse = False
     for name in (*MORE_IS_BETTER, *LESS_IS_BETTER):
-        if name not in before.result:  # only a set with unclear questions has their count
+        if name == "unclear_passed" and name not in before.result:  # only a set with unclear questions has it
             continue
         old, new = before.result[name], after.result[name]
         found = verdict(name, old, new)

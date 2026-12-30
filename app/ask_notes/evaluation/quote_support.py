@@ -20,6 +20,7 @@ from app.ask_notes.evaluation.judge_check import as_chunks
 from app.ask_notes.ingest_document import write_file
 from app.core.env import require_env
 from app.core.run_record import run_record
+from app.rag_evals.harness import new_run_id
 from app.rag_evals.judge import judge
 
 PAIRS = Path("eval/ask_notes/quote_support.json")
@@ -103,7 +104,7 @@ def main() -> None:
     summary = summarise(rows, model)
     print(json.dumps(summary.model_dump(), indent=2))
     RESULTS.mkdir(parents=True, exist_ok=True)
-    path = RESULTS / f"quote-support-{model.replace(':', '-').replace('/', '-')}-{time.strftime('%Y%m%d-%H%M')}.json"
+    path = RESULTS / f"{new_run_id('quote-support-' + model.replace(':', '-').replace('/', '-'))}.json"
     saved = {**made_with, "summary": summary.model_dump(), "rows": [r.model_dump() for r in rows]}
     write_file(path, (json.dumps(saved, indent=2) + "\n").encode())
     print(f"Saved {path}")

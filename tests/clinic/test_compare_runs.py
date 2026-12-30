@@ -59,3 +59,12 @@ def test_runs_of_a_different_length_are_not_compared(tmp_path: Path) -> None:
 def test_only_files_in_the_results_folder_are_read(tmp_path: Path) -> None:
     saved(tmp_path, "a", 1, 0, [True])
     compare_runs.main(["/somewhere/else/a.json", "../a.json"])
+
+
+def test_a_saved_run_missing_a_number_is_not_compared(tmp_path: Path) -> None:
+    before = Path(saved(tmp_path, "a", 1, 0, [True]))
+    content = json.loads(before.read_text(encoding="utf-8"))
+    del content["result"]["leaks"]
+    before.write_text(json.dumps(content), encoding="utf-8")
+    with pytest.raises(KeyError, match="leaks"):
+        compare_runs.main([str(before), saved(tmp_path, "b", 1, 1, [True])])

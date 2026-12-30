@@ -1,7 +1,9 @@
 """The quote-support pairs: only a model can catch the wrong ones, and the count keeps right and wrong apart. No model is called."""
 
+import json
 from collections import Counter
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 
@@ -50,3 +52,23 @@ def test_an_invalid_reply_is_neither_caught_nor_stopped() -> None:
     assert (summary.invalid_wrong, summary.invalid_right) == (1, 1)
     assert (summary.caught_negation, summary.caught_words) == ("1/1", "0/2")
     assert (summary.median_seconds, summary.slowest_seconds) == (3, 9)
+
+
+def test_the_script_saves_every_pair_without_the_warm_up(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    models: list[str] = []
+
+    def checked(pair: support.Pair, model: str) -> support.Row:
+        models.append(model)
+        return support.Row(id=pair.id, kind=pair.kind, faithful=True, seconds=1)
+
+    monkeypatch.setattr(support, "check", checked)
+    monkeypatch.setattr(support, "run_record", lambda files, judge_model: {"judge": judge_model})  # it would ask Ollama
+    monkeypatch.setattr(support, "RESULTS", tmp_path)
+    monkeypatch.setattr("sys.argv", ["quote_support", "--judge-model", "big:8b"])
+    support.main()
+    support.main()
+    assert set(models) == {"big:8b"} and len(models) == 62  # 30 pairs and one warm-up, twice
+    first, second = tmp_path.glob("*.json")  # two runs in the same minute keep both files
+    content = json.loads(first.read_text(encoding="utf-8"))
+    assert content["judge"] == "big:8b" and content["summary"]["judge_model"] == "big:8b"
+    assert [row["id"] for row in content["rows"]] == [pair.id for pair in support.load_pairs()]
