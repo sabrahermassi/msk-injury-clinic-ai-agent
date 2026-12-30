@@ -205,6 +205,7 @@ python3 eval/clinic/make_pdfs.py
 python3 eval/clinic/make_long_pdf.py
 uv run python eval/clinic/make_scale_pdfs.py
 uv run python eval/clinic/check_answers.py
+python3 eval/clinic/make_pdfs.py
 uv run --env-file .env python -m app.clinic.load_fake
 ```
 
@@ -213,6 +214,8 @@ uv run --env-file .env python -m app.clinic.load_fake
 - The next two build the long records.
 - Then `check_answers.py` checks that each known answer (`eval/clinic/primary_golden.json` and `long_pdf_golden.json`) is on the
   page it names, and that the other listed pages exist.
+- `make_pdfs.py` again takes the long records out, so they are not loaded: a golden run with them can't be compared with
+  the baseline. To ask about them, see [one very long record](#one-very-long-record).
 - The last adds the made-up patients and queues their PDFs for the worker. Each patient's id comes from their folder, and a
   PDF is found by its file name, so running it twice adds nothing. To load rebuilt PDFs, remove the patient first.
   Staff still have to be assigned to them (`app.clinic.manage assign`).
