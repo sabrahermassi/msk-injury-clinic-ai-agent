@@ -245,6 +245,8 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("--sub has no tool-choice cases")
     if args.sub and args.new_only:
         parser.error("--sub and --new-only can't be used together")
+    if args.questions and args.cases_only:
+        parser.error("--questions has no tool-choice cases")
     if args.runs < 1:
         parser.error("--runs must be at least 1")
     tracing.setup()  # sends timings only, and only when PHOENIX_ENDPOINT is set
@@ -258,7 +260,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.new_only:
         questions = [q for q in questions if q.kind != "known"]
     cases = [] if args.sub or args.questions else load_cases(CASES)
-    made_with = run_record([SUB_GOLDEN] if args.sub else [asked_from, CASES])
+    made_with = run_record([asked_from] if args.sub or args.questions else [GOLDEN, CASES])
     documents = {} if args.cases_only else {folder: list_documents(owner) for folder, owner in ids.items()}
     if empty := sorted(folder for folder, found in documents.items() if not found):
         raise SystemExit(f"No PDFs saved for {', '.join(empty)}: load them and let the worker finish first.")

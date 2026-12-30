@@ -270,9 +270,22 @@ uv run --env-file .env.eval python -m app.ask_notes.worker
 uv run --env-file .env.eval python -m app.clinic.ask_eval --questions eval/clinic/long_pdf_questions.json --runs 1
 ```
 
-While it is loaded, that patient's golden question runs against the long record too, so remove the patient before a
-golden run that is compared with the baseline. One run each: the first three facts passed on the record without the right elbow problem, and five of the six left elbow
-questions passed with it (the injection question was refused). The other questions have not been run.
+While it is loaded, that patient's golden question runs against the long record too. Before a golden run that is
+compared with the baseline, take the record out again (`patients` shows the id to remove):
+
+```bash
+python3 eval/clinic/make_pdfs.py
+uv run --env-file .env.eval python -m app.clinic.manage patients
+uv run --env-file .env.eval python -m app.clinic.manage remove-patient <patient id>
+uv run --env-file .env.eval python -m app.clinic.load_fake
+uv run --env-file .env.eval python -m app.ask_notes.worker
+```
+
+One run each: the first three facts passed on the record without the right elbow problem, and five of the six left elbow
+questions passed with it (the injection question was refused). Those runs were scored before the questions refused other
+values. The seven harder questions were run once from a temporary file (`hard7.json`, results in
+`clinic-20261230-200738.json`): five were right. The code then counted six, but `hard-4` also gave another day's symptom,
+which it now refuses.
 
 ### Many long records and a medium patient
 

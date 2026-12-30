@@ -1,5 +1,6 @@
 """Sara's extra records: how many, how long, and that they stay before and apart from Sara's own story. No Chrome."""
 
+import datetime as dt
 import importlib.util
 import re
 from pathlib import Path
@@ -16,7 +17,7 @@ def test_two_long_records_and_the_rest_of_up_to_fifty_pages_make_sixty_pdfs() ->
     assert len(found) == 46 and len({name for name, _, _ in found}) == 46
     assert [count for _, _, count in found[:2]] == list(medium.LONG)
     assert all(3 <= count <= 50 * medium.PER_PAGE for _, _, count in found[2:])
-    assert all(written <= medium.LAST_DAY for _, written, _ in found)
+    assert all(written < dt.date(2018, 3, 14) for _, written, _ in found)  # the first visit of Sara's story
 
 
 def test_they_say_nothing_about_the_back_hip_or_pelvis() -> None:

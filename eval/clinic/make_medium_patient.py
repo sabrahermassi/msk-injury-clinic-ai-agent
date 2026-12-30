@@ -18,7 +18,7 @@ SEED = 11
 LONG = (2900, 2380)  # sessions: about 485 and 400 pages
 SHORT = 44
 PER_PAGE = 6  # sessions
-LAST_DAY = dt.date(2018, 8, 1)  # Sara's own story starts after this
+LAST_DAY = dt.date(2018, 3, 1)  # Sara's own story starts on 14 March 2018
 
 sys.path.insert(0, str(FOLDER))
 long_pdf = importlib.import_module("make_long_pdf")

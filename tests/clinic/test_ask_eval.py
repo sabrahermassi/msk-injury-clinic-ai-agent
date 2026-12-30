@@ -234,3 +234,44 @@ def test_sub_refuses_a_flag_that_leaves_questions_out(monkeypatch: pytest.Monkey
     monkeypatch.setattr(ask_eval, "require_eval_database", lambda: None)
     with pytest.raises(SystemExit):
         ask_eval.main(["--sub", *other])
+
+
+@pytest.mark.parametrize(("name", "right", "mixed"), [
+    ("hard-3", "A dynamometer at handle position three.", "A dynamometer at handle position three, then position two."),
+    ("hard-4", "Stiffness on turning the head.", "Upper back tiredness and stiffness on turning the head."),
+    ("hard-5", "Soft tissue work to the neck.", "Soft tissue work to the neck and rowing."),
+    ("hard-6", "Add one set to each exercise.", "Add one set to each exercise and review next visit."),
+    ("over-1", "14 kg.", "14 kg, or 23 kg."),
+    ("over-2", "Dextrose 15%.", "Dextrose 15% and dextrose 25%."),
+    ("over-2", "Dextrose 15%.", "15 mL of saline."),
+    ("over-3", "29 visits.", "29 visits, and 12 visits."),
+    ("over-4", "44 kg.", "44 kg, or 31 kg."),
+    ("over-5", "Common extensor tendinopathy.", "The extensor tendon was normal."),
+    ("over-5", "Common extensor tendinopathy.", "Extensor tendinopathy and flexor tendinopathy."),
+    ("over-6", "19 April 2023.", "19 April 2023, after an earlier discharge on 14 November 2017."),
+])
+def test_a_long_record_question_fails_an_answer_with_another_value(name: str, right: str, mixed: str) -> None:
+    [question] = [q for q in ask_eval.load_questions(ask_eval.CLINIC / "long_pdf_questions.json") if q.id == name]
+    assert ask_eval.score(question, right, "answered", [], [], set())["right_fact"]
+    assert not ask_eval.score(question, mixed, "answered", [], [], set())["right_fact"]
+
+
+def test_a_custom_run_records_only_its_own_question_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    fake_run(monkeypatch, tmp_path, [SimpleNamespace(id=1, page_count=1)])
+    recorded: list[list[Path]] = []
+    monkeypatch.setattr(ask_eval, "load_questions", lambda path: [])
+
+    def record(files: list[Path]) -> dict[str, object]:
+        recorded.append(files)
+        return {}
+
+    monkeypatch.setattr(ask_eval, "run_record", record)
+    named = ask_eval.CLINIC / "long_pdf_questions.json"
+    ask_eval.main(["--questions", str(named), "--runs", "1"])
+    assert recorded == [[named]]
+
+
+def test_questions_refuses_the_flag_for_cases_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ask_eval, "require_eval_database", lambda: None)
+    with pytest.raises(SystemExit):
+        ask_eval.main(["--questions", str(ask_eval.CLINIC / "long_pdf_questions.json"), "--cases-only"])
