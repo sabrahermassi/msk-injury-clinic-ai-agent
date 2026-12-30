@@ -99,6 +99,8 @@ def test_the_prompt_names_the_patient_and_the_journals_stays() -> None:
     with about_a_patient():
         assert build_messages("q", [])[0]["content"] == PATIENT_SYSTEM
     assert "user's own" not in PATIENT_SYSTEM and 'as "you"' not in PATIENT_SYSTEM and '"the patient"' in PATIENT_SYSTEM
+    assert '"facts"' in PATIENT_SYSTEM and "extract each fact" in PATIENT_SYSTEM
+    assert "asked what helped" not in PATIENT_SYSTEM and "Answer what was asked." in PATIENT_SYSTEM
 
 
 @pytest.mark.parametrize("reply", [NOT_FOUND, ADVICE, ADVICE_IN_ANSWER, WHICH_ONE])
