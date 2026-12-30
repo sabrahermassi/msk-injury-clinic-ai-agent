@@ -22,6 +22,7 @@ def test_the_questions_quote_the_facts_of_that_record() -> None:
     questions = ask_eval.load_questions(QUESTIONS)
     assert [q.quote for q in questions] == list(long_pdf.FACTS.values())
     assert all(q.document == long_pdf.NAME and q.patient == long_pdf.PATIENT for q in questions)
+    assert all(q.page for q in questions)  # without a page the run can't score the answer
 
 
 def test_every_session_is_before_the_record_is_written() -> None:
