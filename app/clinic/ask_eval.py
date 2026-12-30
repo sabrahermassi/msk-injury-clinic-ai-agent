@@ -60,6 +60,7 @@ class Question(BaseModel):
     quote: str | None = None
     also: list[tuple[str, int]] = []  # other PDF pages that answer it in other words
     second: list[tuple[str, int]] = []  # pages of a second fact: one of them has to be cited too
+    further: list[list[tuple[str, int]]] = []  # the same for a third fact and more, one group each
     must_say: list[list[str]] = []
     or_say: list[str] = []  # without an answer: what passes besides "not found"
     must_not_say: list[str] = []
@@ -147,8 +148,9 @@ def answers_on(question: Question, title: str | None, page: int | None,
 
 def every_fact_on(question: Question, pages: list[tuple[str | None, int | None]],
                   holds: Callable[[str, str | None, int | None, str], bool]) -> bool:
-    second = any(page == number and same_pdf(title, name) for title, page in pages for name, number in question.second)
-    return any(answers_on(question, title, page, holds) for title, page in pages) and (second or not question.second)
+    others = all(any(page == number and same_pdf(title, name) for title, page in pages for name, number in fact)
+                 for fact in (question.second, *question.further) if fact)
+    return others and any(answers_on(question, title, page, holds) for title, page in pages)
 
 
 def score(question: Question, answer: str, stop_reason: str, citations: list[Citation], reads: list[dict[str, Any]],

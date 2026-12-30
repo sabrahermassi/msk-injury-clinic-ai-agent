@@ -204,6 +204,7 @@ test data, not real medicine.
 python3 eval/clinic/make_pdfs.py
 python3 eval/clinic/make_long_pdf.py
 uv run python eval/clinic/make_scale_pdfs.py
+uv run python eval/clinic/maya.py
 uv run python eval/clinic/check_answers.py
 python3 eval/clinic/make_pdfs.py
 uv run --env-file .env python -m app.clinic.load_fake
@@ -211,9 +212,9 @@ uv run --env-file .env python -m app.clinic.load_fake
 
 - The first builds the blank templates (`docs/clinic/templates/`) and each patient's PDFs (`eval/clinic/patients/`, not in git).
   It needs macOS with Google Chrome.
-- The next two build the long records.
-- Then `check_answers.py` checks that each known answer (`eval/clinic/primary_golden.json` and `long_pdf_golden.json`) is on the
-  page it names, and that the other listed pages exist.
+- The next two build the long records, and `maya.py` builds [Maya's PDFs](#a-patient-with-a-ten-year-history).
+- Then `check_answers.py` checks that each known answer (`primary_golden.json`, `long_pdf_golden.json` and Maya's set) is on
+  the page it names, and that the other listed pages exist.
 - `make_pdfs.py` again takes the long records out, so they are not loaded: a golden run with them can't be compared with
   the baseline. To ask about them, see [one very long record](#one-very-long-record).
 - The last adds the made-up patients and queues their PDFs for the worker. Each patient's id comes from their folder, and a
@@ -238,7 +239,7 @@ for all of them. Word matching can pass a reversed answer to `differ-1`, so read
 
 | It reports | How code decides |
 | --- | --- |
-| Right page | The named page is cited. For a `known` question, any of the patient's pages with the same words counts, and so does a page listed under `also`. A question with two facts also needs a page listed under `second` |
+| Right page | The named page is cited. For a `known` question, any of the patient's pages with the same words counts, and so does a page listed under `also`. A question with two or more facts also needs a page listed under `second` and under each group in `further` |
 | Page found | The search returned that page, or both pages of a two-fact question, cited or not |
 | Right fact | The answer holds the question's required words (`must_say`) and none of its wrong ones (`wrong_fact`) |
 | Real quote | Each quote is on its page in the PDF file itself |
@@ -317,6 +318,27 @@ uv run python eval/clinic/make_medium_patient.py
   `--save-answers`.
 - A golden run with these loaded is not comparable with the baseline. The 85 questions have not been run in their current form, and
   the golden questions have not been run with Sara's extra PDFs.
+
+### A patient with a ten-year history
+
+Maya Thornfield is a made-up patient with 100 PDFs about one hip, groin and back injury, 2016 to 2026: scans, operations,
+injections, letters, prescriptions, blood tests and physio diaries of up to about 500 pages. Build them after
+`make_pdfs.py`:
+
+```bash
+uv run python eval/clinic/maya.py
+```
+
+- The PDFs go to `eval/clinic/patients/maya/`. `load_fake` does not load her yet, so her questions cannot be asked.
+- `eval/clinic/multi_document_patient_golden_set.json` holds 47 questions about searching across her PDFs: rare facts,
+  repeated procedures, connections, order, change, listing, counting, conflicts, missing information, tiny details in
+  the long diaries, facts spread over many documents, and the first, latest or one day's value. A question with
+  several facts needs a citation for each. None has been run. The set is not locked in `tests/fixed_evals.sha256`.
+- When documents are added for 500 or 1,000, they must not add or change an operation, scan, injection, medicine or blood
+  test, or the counting and listing answers change.
+- Pain, limits, medicines and operations come from dated tables in `maya.py`, and "earlier scans" from the scans
+  themselves. A later document takes them from its own date; extend the tables before writing past December 2026.
+- `tests/clinic/test_maya.py` checks that the documents agree with each other.
 
 ## Limits
 
