@@ -18,8 +18,9 @@ from app.agent.tools import MAX_QUESTION_CHARS
 from app.api import app
 from app.ask_notes import jobs, worker
 from app.ask_notes.answer import NOT_FOUND, AskResult, Citation
+from app.ask_notes.best_search import RERANK_CUTOFF
 from app.ask_notes.ingest_document import list_documents
-from app.ask_notes.retrieve import DocumentFilters, retrieve
+from app.ask_notes.retrieve import DocumentFilters, RetrievedChunk, retrieve
 from app.clinic import agent, ask, manage, tools
 from app.clinic import ask_eval, load_fake
 from app.core import embed
@@ -114,6 +115,23 @@ def loaded(patients: tuple[str, str], models: Models, monkeypatch: pytest.Monkey
     while worker.run_next(MODEL):
         pass
     yield one, two, list_documents(one)[0].id
+
+
+def test_search_drops_passages_under_the_rerank_cutoff(monkeypatch: pytest.MonkeyPatch) -> None:
+    def found(score: float, text: str) -> RetrievedChunk:
+        return RetrievedChunk(chunk_id=1, document_id=1, page=1, position=0, text=text, score=score, title="made-up.pdf",
+                              body_part=None, severity=None, note_date=None)
+
+    chunks = [found(RERANK_CUTOFF, "kept"), found(RERANK_CUTOFF - 0.1, "dropped")]
+    monkeypatch.setattr(tools, "best_search", lambda *args: chunks)
+    monkeypatch.setattr(tools, "with_exact_filters", lambda question, filters, *rest: filters)
+    monkeypatch.setenv("EMBED_MODEL", MODEL)
+    text = tools.search_documents(tools.SearchArgs(query="knee"), "pat_x")
+    assert "kept" in text and "dropped" not in text
+    monkeypatch.setattr(tools, "best_search", lambda *args: chunks[1:])
+    assert tools.search_documents(tools.SearchArgs(query="knee"), "pat_x") == tools.NOTHING
+    monkeypatch.setattr(tools, "with_exact_filters", lambda *args: DocumentFilters(document_id=1))
+    assert "dropped" in tools.search_documents(tools.SearchArgs(query="knee on 9 March 2022"), "pat_x")
 
 
 def test_another_patients_document_id_finds_nothing(loaded: tuple[str, str, int]) -> None:

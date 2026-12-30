@@ -134,7 +134,7 @@ Uploading the same file twice for one patient saves it once. The same file for t
 | Tool | Does |
 | --- | --- |
 | List documents | The patient's PDFs: title, date, type, pages |
-| Search documents | BM25, vectors and the reranker, as today; may search again when the result is weak |
+| Search documents | BM25, vectors and the reranker; drops passages under the rerank cutoff unless a named doctor or date narrowed the search; may search again when the result is weak |
 | Read a page | The text of one page of one of those PDFs |
 | Ask documents | An answer with quotes from the found passages |
 | Calculator, ask the user | As today |
@@ -214,7 +214,7 @@ uv run --env-file .env.eval python -m app.clinic.ask_eval
 ```
 
 The last asks the clinic's golden set (`eval/clinic/golden.json`) and the cases in
-`app/clinic/tool_choice_cases.json`, three times. **Not run yet.**
+`app/clinic/tool_choice_cases.json`, three times. The numbers to compare with are in the [baseline](baseline.md), with the command for its search and latency tables.
 
 | It reports | How code decides |
 | --- | --- |

@@ -26,7 +26,8 @@ from app.agent.tools import (
     shown_sum,
 )
 from app.ask_notes.answer import NOT_FOUND, REFUSAL, AskResult, ask
-from app.ask_notes.best_search import best_search
+from app.ask_notes.best_search import RERANK_CUTOFF, best_search
+from app.ask_notes.exact_path import with_exact_filters
 from app.ask_notes.input_check import ADVICE, ADVICE_IN_ANSWER
 from app.ask_notes.ingest_document import list_documents
 from app.ask_notes.retrieve import DocumentFilters, RetrievedChunk
@@ -108,7 +109,11 @@ def passage(chunk: RetrievedChunk) -> str:
 
 
 def search_documents(args: SearchArgs, owner_id: str) -> str:
-    chunks = best_search(args.query, require_env("EMBED_MODEL"), args.filters(), FOUND, owner_id)
+    model, asked = require_env("EMBED_MODEL"), args.filters()
+    filters = with_exact_filters(args.query, asked, owner_id, model)
+    found = best_search(args.query, model, filters, FOUND, owner_id)
+    # as in askDocuments: after a named doctor or date narrowed the search, the right section often scores just under the cutoff
+    chunks = found if filters is not asked else [chunk for chunk in found if chunk.score >= RERANK_CUTOFF]
     report_found(chunks)
     return "\n\n".join(passage(chunk) for chunk in chunks) or NOTHING
 
