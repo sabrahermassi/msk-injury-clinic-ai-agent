@@ -47,6 +47,10 @@ SPELLED_NUMBER = re.compile(
     rf"\b(?:({'|'.join(TENS)})[-\s]({'|'.join(list(UNITS)[:9])})|({'|'.join(SPELLED)}))\b", re.IGNORECASE
 )
 CLAIMED_WORD = re.compile(rf"\b(?:{'|'.join(list(UNITS)[1:12])})\b", re.IGNORECASE)  # not "one": "the left one"
+# "three times a day" is a dose, and "the third week" counts nothing: neither may pass on an ordinal
+COUNT_OF_TIMES = re.compile(
+    rf"\b(\d{{1,2}}|{'|'.join(SPELLED)}) times\b(?!\s+(?:a|an|per|each|every|daily|weekly)\b)", re.IGNORECASE)
+NTH_EVENT = re.compile(rf"\b({'|'.join(ORDER_WORDS)})\b(?!\s+(?:day|week|month|year)s?\b)", re.IGNORECASE)
 # The 10 of a pain score is a scale, not a quantity: "pain 6/10" does not prove "10 days"
 OUT_OF_TEN = re.compile(r"(?<=[\da-z])\s*(?:/|\bout of\b)\s*(?:10|ten)\b(?![/\d])", re.IGNORECASE)
 
@@ -254,6 +258,8 @@ def unsupported(answer: str, source: str, check_numbers: bool = True) -> list[st
     if check_numbers:
         ordered = {d.day for d in known} | {ORDER_WORDS[m[0].lower()] for m in ORDER_WORD.finditer(source_rest)}
         rest = SLASH_PAIR.sub(lambda m: "" if any(date_supported(r, known, source_numbers) for r in slash_dates(m)) else m[0], rest)
+        nth = {ORDER_WORDS[m[1].lower()] for m in NTH_EVENT.finditer(source_rest)}  # "the third sprain": three times
+        rest = COUNT_OF_TIMES.sub(lambda m: "" if (int(m[1]) if m[1].isdigit() else SPELLED[m[1].lower()]) in nth else m[0], rest)
         rest = ORDINAL.sub(lambda m: "" if int(m[1]) in ordered else m[0], rest)  # "on the 14th", "the 2nd week"
         missing += [f"{n:g}" for n in sorted(numbers(rest) - source_numbers)]
         missing += [m[0] for m in SPELLED_NUMBER.finditer(rest) if (m[1] or CLAIMED_WORD.fullmatch(m[0]))

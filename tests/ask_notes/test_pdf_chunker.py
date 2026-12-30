@@ -558,3 +558,12 @@ def test_a_patients_name_in_a_heading_is_not_copied_into_the_joined_text() -> No
     chunks = [small(0, 1, "Patient: Alex Sample", "Seen today."), small(1, 1, "Plan", "Ice the knee.")]
     [joined] = join_small_chunks(chunks)
     assert "Alex" not in joined.text and "Seen today." in joined.text and "Plan" in joined.text
+
+
+@pytest.mark.parametrize("value", ["97 SEK", "1 EXAMPLE QUAY"])
+def test_a_value_that_only_looks_like_a_heading_stays_under_its_label(value: str) -> None:
+    layout: list[Item] = [line("Body.", 60), heading("Price", 170), line(value, 200), heading("Signature", 260), line("Dr Made Up.", 290)]
+
+    price = next(chunk for chunk in chunk_pdf(layout) if chunk.section_title == "Price")
+
+    assert price.text == value

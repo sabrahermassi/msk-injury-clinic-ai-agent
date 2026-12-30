@@ -124,6 +124,7 @@ class Section:
     # ("text", page, Paragraph) or ("table", page, Table), in reading order
     blocks: list[tuple[str, int, Paragraph | Table]]
     title_page: int | None = None
+    by_pattern: bool = False  # a title by its numbers or capitals alone, not by its font
 
 
 def sections_of(layout: list[Item]) -> list[Section]:
@@ -169,7 +170,7 @@ def sections_of(layout: list[Item]) -> list[Section]:
             if wraps and sections[-1].title:  # a long heading in a narrow column wraps: one title, not two sections
                 sections[-1].title = f"{sections[-1].title} {item.text}"
             else:
-                sections.append(Section(item.text, [], item.page))
+                sections.append(Section(item.text, [], item.page, not (item.bold or item.size > body_size + 0.5)))
             last_heading = item
             continue
         last_heading = None
@@ -177,7 +178,15 @@ def sections_of(layout: list[Item]) -> list[Section]:
             end_paragraph()
         paragraph.append(item)
     end_paragraph()
-    return [section for section in sections if section.blocks]
+    kept_sections = [sections[0]]
+    for section in sections[1:]:
+        if section.blocks or not section.by_pattern:
+            kept_sections.append(section)
+            continue
+        # "97 SEK" or a street address with nothing under it is a value, not a title: dropping it lost the price.
+        assert section.title is not None and section.title_page is not None
+        kept_sections[-1].blocks.append(("text", section.title_page, Paragraph(section.title, section.title_page)))
+    return [section for section in kept_sections if section.blocks]
 
 
 def join_decimals(text: str, spans: list[tuple[int, int]]) -> list[tuple[int, int]]:

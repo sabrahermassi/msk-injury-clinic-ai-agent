@@ -135,7 +135,8 @@ def ask_documents(args: AskArgs, owner_id: str) -> Answered:
     known = [document.body_part for document in list_documents(owner_id) if document.body_part]
     body_parts = parts_named(args.question, [*known, *parts_said(args.question)])
     result = ask(args.question, require_env("EMBED_MODEL"), user_id=owner_id, on_found=report_found,
-                 body_parts=body_parts, hand_over=True, second_look=True)
+                 body_parts=body_parts, hand_over=True, second_look=True,
+                 keep_good_quotes=True)
     if result.calc is not None:  # a sum the passages don't state: code works it out, so the model never writes the number
         call = calculator_call(result.calc)
         result = result.model_copy(update={"answer": shown_sum(call, calculate(CalculatorArgs.model_validate(call)))})

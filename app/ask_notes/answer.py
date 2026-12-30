@@ -742,12 +742,14 @@ def ask(
     body_parts: Sequence[str] = (),
     hand_over: bool = False,
     second_look: bool = False,
+    keep_good_quotes: bool = False,
 ) -> AskResult:
     """Check the question, retrieve passages, ask the model, check every quote. Retry once, then refuse.
 
     body_parts: the ones the question names; passages about another one are left out.
     hand_over: for a sum the passages don't state, return the values to work out instead of refusing.
     second_look: after "not found", read once more with the next best passages added. Only that second result is returned.
+    keep_good_quotes: a wrong quote beside good ones is dropped, and the other checks use the good ones.
     model: the model for the scope check and the answer (default LLM_MODEL), so an eval can compare two."""
     started = time.monotonic()
     forget_last_call()
@@ -771,7 +773,8 @@ def ask(
             return log_result(AskResult(answer=NOT_FOUND, citations=[], refused=True))
         if on_found:  # before the model writes: the page can say what is being read
             on_found(passages)
-        return answer_from_chunks(question, passages, stream, model, hand_over, attempts=attempts)
+        return answer_from_chunks(
+            question, passages, stream, model, hand_over, attempts=attempts, keep_good_quotes=keep_good_quotes)
 
     result = read(chunks)
     if second_look and result.refused and result.answer == NOT_FOUND and time.monotonic() - started < SECOND_LOOK_WITHIN:
@@ -806,7 +809,7 @@ def generate(messages: list[dict[str, str]], stream: AnswerStream | None, model:
 @logged
 def answer_from_chunks(
     question: str, chunks: list[RetrievedChunk], stream: AnswerStream | None = None, model: str | None = None,
-    hand_over: bool = False, attempts: int = 2,
+    hand_over: bool = False, attempts: int = 2, keep_good_quotes: bool = False,
 ) -> AskResult:
     """Ask the model to answer from these chunks, check every quote, that the answer's numbers, dates, sides and doctors are in the
     quoted passages, that they aren't about the other side from the one asked, and that it gives no medical advice of its own.
@@ -842,6 +845,9 @@ def answer_from_chunks(
                 return log_result(AskResult(answer=NOT_FOUND, citations=[], refused=True))
             result.quotes = place_quotes(result.quotes, chunks, fix_wrong_number=True)
             bad = find_bad_quotes(result.quotes, chunks)
+            if keep_good_quotes and 0 < len(bad) < len(result.quotes):  # the other checks judge the answer on the good ones
+                result.quotes = [quote for quote in result.quotes if quote not in bad]
+                bad = []
             warned = medical_warning_shown(question)
             stated = without_help_lines(result.answer) if warned else result.answer
             wrong = [] if bad else unsupported(without_pages(stated, result.quotes, chunks), proof(result.quotes, chunks))

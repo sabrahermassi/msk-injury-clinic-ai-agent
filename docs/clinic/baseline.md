@@ -10,6 +10,8 @@ Since then that tool also skips the cutoff when a named doctor or date narrows t
 - Reranker: MiniLM, with its cutoff on
 
 Saved scores: `eval/clinic/results/clinic-20261230-115646.json`.
+Since these runs the golden set accepts two more pages for `q17` (a later letter and the history that state the operation),
+and a PDF line that only looks like a heading is saved as text. Both can change a result without any change to the answering.
 
 ## 1. Real application run
 

@@ -18,6 +18,7 @@ from app.agent.tools import MAX_QUESTION_CHARS
 from app.api import app
 from app.ask_notes import jobs, worker
 from app.ask_notes import answer
+from app.ask_notes.agrees import unsupported
 from app.ask_notes.answer import NOT_FOUND, AskResult, Citation, carried_date
 from app.ask_notes.best_search import RERANK_CUTOFF
 from app.ask_notes.ingest_document import list_documents
@@ -563,3 +564,27 @@ def test_a_quote_from_another_visit_is_asked_again(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(answer, "generate", generate)
     result = answer.answer_from_chunks("What was the score on 9 March 2022?", [passage_of(1).model_copy(update={"text": text})])
     assert result.answer == "The score was 7." and "16 March 2022" in asked[1][-1]["content"]
+
+
+@pytest.mark.parametrize(("keep", "refused"), [(True, False), (False, True)])
+def test_a_wrong_quote_beside_a_good_one_is_dropped_only_when_asked(
+    monkeypatch: pytest.MonkeyPatch, keep: bool, refused: bool,
+) -> None:
+    reply = ('{"found": true, "quotes": [{"chunkId": 1, "text": "Made up line."}, {"chunkId": 1, "text": "Not there."}],'
+             ' "answer": "A made up line."}')
+    monkeypatch.setattr(answer, "generate", lambda *args: (reply, False))
+    chunk = passage_of(1).model_copy(update={"text": "Made up line."})
+    result = answer.answer_from_chunks("What is the line?", [chunk], keep_good_quotes=keep)
+    assert result.refused is refused and len(result.citations) == (0 if refused else 1)
+
+
+@pytest.mark.parametrize(("said", "missing"), [
+    ("It was sprained three times.", []), ("It was sprained 3 times.", []), ("It was sprained four times.", ["four"]),
+    ("It lasted three days.", ["three"]), ("Take it three times a day.", ["three"]),
+])
+def test_an_nth_time_in_the_quote_proves_a_count_of_times(said: str, missing: list[str]) -> None:
+    assert unsupported(said, "This was the third sprain on that side.") == missing
+
+
+def test_the_third_week_does_not_prove_three_times() -> None:
+    assert unsupported("It happened three times.", "Seen in the third week.") == ["three"]
