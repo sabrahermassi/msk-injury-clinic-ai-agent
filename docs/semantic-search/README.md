@@ -1,6 +1,6 @@
 # Project 1: Semantic search
 
-Search injury notes by meaning, and filter by the fields an LLM extracted from each note. Finished version: tag [p1-semantic-search](https://github.com/sabrahermassi/mskquery-ai/tree/p1-semantic-search).
+Search injury notes by meaning, and filter by the fields an LLM extracted from each note. Finished version: tag [p1-semantic-search](https://github.com/sabrahermassi/msk-injury-clinic-ai-agent/tree/p1-semantic-search).
 
 > **What is left of it:** the field extraction, which runs every time you save a note, and the benchmarks. The search, the JSON file it read, its routes and its indexing command are gone: the [Journal](../journal/README.md) browses the Postgres notes with the same filters, and [Ask Notes](../ask-notes/README.md) searches them. The old code is in the tag above.
 

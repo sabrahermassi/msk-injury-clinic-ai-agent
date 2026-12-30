@@ -3,7 +3,7 @@
 **Partly built:** roles, patients, the access check, the owner commands (`app/clinic/manage.py`), the web routes and
 the Patient files page, and questions about a patient on the Ask page. Clinic staff pick a patient and ask about that patient's PDFs. It builds on the
 [notes design](../redesign/system-design.md). Its targets are in [slo.md](slo.md), the work is tracked in
-[#336](https://github.com/sabrahermassi/mskquery-ai/issues/336).
+[#336](https://github.com/sabrahermassi/msk-injury-clinic-ai-agent/issues/336).
 
 ## What it is
 
@@ -25,7 +25,7 @@ the Patient files page, and questions about a patient on the Ask page. Clinic st
 
 - A patient can have several clinicians.
 - An account with no role keeps only its own notes: it sees no patients. The notes pages stay when old parts are removed
-  ([#347](https://github.com/sabrahermassi/mskquery-ai/issues/347)); the owner lists what goes.
+  ([#347](https://github.com/sabrahermassi/msk-injury-clinic-ai-agent/issues/347)); the owner lists what goes.
 
 ## The main choice: a patient owns their documents
 
@@ -176,14 +176,14 @@ part got none. Ask each part on its own.
 **Known limit: "last", "how many" and "what treatments".** Search gives the model 5 pieces of text, not every PDF. A patient
 with 8 injections across 8 PDFs may get 5 counted, or an older one named as the last. Until then, such an answer, and the
 answer to each ready-made question, says it covers only the passages found. The agent reads the [treatment timeline](#treatment-timeline) for these questions once
-[#345](https://github.com/sabrahermassi/mskquery-ai/issues/345) is built.
+[#345](https://github.com/sabrahermassi/msk-injury-clinic-ai-agent/issues/345) is built.
 
 ## Treatment timeline
 
 Built after the agent. A list per patient of injections, therapies (shockwave, manual and exercise therapy), MRI and
 X-ray scans, other treatments and visits, each linked to its PDF and page. It is read when the PDF is loaded and
 saved in its own table, designed in its ticket
-([#345](https://github.com/sabrahermassi/mskquery-ai/issues/345)).
+([#345](https://github.com/sabrahermassi/msk-injury-clinic-ai-agent/issues/345)).
 
 ## Fake data
 
@@ -286,7 +286,7 @@ The owner column is compared [above](#the-main-choice-a-patient-owns-their-docum
 ## Open questions
 
 - **Where the model runs in the live demo:** a free server or a free hosted model service. Decided with the demo
-  ([#238](https://github.com/sabrahermassi/mskquery-ai/issues/238)). A hosted service would receive the made-up text.
+  ([#238](https://github.com/sabrahermassi/msk-injury-clinic-ai-agent/issues/238)). A hosted service would receive the made-up text.
 - **One demo login is shared,** so all visitors share its question limit. Decided with the demo.
 - **PDF reader:** keep today's or change it, after comparing them on the same made-up PDFs with tables.
 - **Scale:** keyword search loads all of one patient's chunks into memory for each question. Measured before changed.

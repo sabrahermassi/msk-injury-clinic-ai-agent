@@ -49,8 +49,8 @@ The results on this page were measured with `qwen2.5:3b`; the commands below use
 3. Get the code and the models (several GB):
 
 ```bash
-git clone https://github.com/sabrahermassi/mskquery-ai.git
-cd mskquery-ai
+git clone https://github.com/sabrahermassi/msk-injury-clinic-ai-agent.git
+cd msk-injury-clinic-ai-agent
 ollama pull qwen3.5:4b
 ollama pull nomic-embed-text
 ollama pull llama-guard3:8b
