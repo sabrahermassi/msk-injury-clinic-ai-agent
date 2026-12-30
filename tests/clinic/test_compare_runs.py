@@ -8,6 +8,11 @@ import pytest
 from app.clinic import compare_runs
 
 
+@pytest.fixture(autouse=True)
+def results_folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(compare_runs, "RESULTS", tmp_path)
+
+
 def saved(folder: Path, name: str, right_fact: int, leaks: int, passed: list[bool], question: str = "q1") -> str:
     result = dict.fromkeys((*compare_runs.MORE_IS_BETTER, *compare_runs.LESS_IS_BETTER, *compare_runs.SHOWN_ONLY), 0)
     result.update(right_fact=right_fact, leaks=leaks)
@@ -37,3 +42,8 @@ def test_a_question_that_fails_in_most_runs_is_named(tmp_path: Path, capsys: pyt
 def test_runs_with_different_questions_are_not_compared(tmp_path: Path) -> None:
     with pytest.raises(SystemExit, match="q1, q2"):
         compare_runs.main([saved(tmp_path, "a", 1, 0, [True]), saved(tmp_path, "b", 2, 0, [True], question="q2")])
+
+
+def test_only_files_in_the_results_folder_are_read(tmp_path: Path) -> None:
+    saved(tmp_path, "a", 1, 0, [True])
+    compare_runs.main(["/somewhere/else/a.json", "../a.json"])

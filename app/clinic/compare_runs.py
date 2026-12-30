@@ -2,13 +2,15 @@
 
     uv run python -m app.clinic.compare_runs <accepted run>.json <new run>.json
 
-Exits with 1 when a number or a question is worse. It reads result files only: no database and no model.
+Both are file names in eval/clinic/results/. Exits with 1 when a number or a question is worse. It reads result files only: no database and no model.
 """
 
 import argparse
-from pathlib import Path
+import os
 
 from pydantic import BaseModel
+
+from app.clinic.ask_eval import RESULTS
 
 MORE_IS_BETTER = ("right_page", "right_fact", "not_found_passed", "other_patient_passed", "right_tools")
 LESS_IS_BETTER = ("page_not_found", "found_but_wrong", "wrong_refusals", "leaks", "bad_quotes")
@@ -77,10 +79,11 @@ def compare(before: Saved, after: Saved) -> tuple[list[str], bool]:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Compare two saved clinic runs.")
-    parser.add_argument("accepted", type=Path)
-    parser.add_argument("new", type=Path)
+    parser.add_argument("accepted")
+    parser.add_argument("new")
     args = parser.parse_args(argv)
-    lines, worse = compare(*(Saved.model_validate_json(path.read_text(encoding="utf-8")) for path in (args.accepted, args.new)))
+    paths = [RESULTS / os.path.basename(name) for name in (args.accepted, args.new)]  # nothing outside the results folder
+    lines, worse = compare(*(Saved.model_validate_json(path.read_text(encoding="utf-8")) for path in paths))
     print("\n".join(lines))
     if worse:
         raise SystemExit(1)
