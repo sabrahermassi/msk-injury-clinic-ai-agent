@@ -570,6 +570,13 @@ def test_an_empty_heading_stays_with_what_follows_it_not_with_the_section_before
     assert above not in chunks["History"] and chunks["Findings"].startswith(above)
 
 
+def test_a_value_in_two_lines_stays_under_its_title() -> None:
+    layout: list[Item] = [heading("Price", 60), line("USD", 130), line("97 USD", 200), heading("Signature", 270),
+                          line("Dr Made Up.", 300)]
+
+    assert {chunk.section_title: chunk.text for chunk in chunk_pdf(layout)}["Price"] == "USD\n97 USD"
+
+
 @pytest.mark.parametrize("value", ["97 SEK", "1 EXAMPLE QUAY"])
 def test_a_value_that_only_looks_like_a_heading_stays_under_its_label(value: str) -> None:
     layout: list[Item] = [line("Body.", 60), heading("Price", 170), line(value, 200), heading("Signature", 260), line("Dr Made Up.", 290)]

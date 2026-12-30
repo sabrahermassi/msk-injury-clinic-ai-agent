@@ -791,6 +791,8 @@ def ask(
         if more := next_chunks(question, embed_model, filters, chunks, body_parts, top_k, user_id):
             tracing.note(second_look=True)
             both = chunks + more  # together: an answer can need a passage from each
+            if llm.prompt_chars(build_messages(question, both)) > llm.MAX_PROMPT_CHARS:
+                both = more + chunks  # the last ones are cut to fit, and the new ones are why it reads again
             trace = query_log.current()
             if trace is not None:
                 trace.chunk_ids, trace.scores = [c.chunk_id for c in both], [c.score for c in both]

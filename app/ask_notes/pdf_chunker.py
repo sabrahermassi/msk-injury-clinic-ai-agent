@@ -191,6 +191,8 @@ def sections_of(layout: list[Item]) -> list[Section]:
             # "97 SEK" or a street address with nothing under it is a value, not a title: dropping it lost the price.
             # "RIGHT KNEE", a date or "L4-L5" goes forward: under the section before, it gave that one the wrong side or date.
             if section.title[0].isdigit() and not DOTTED_NUMBER.match(section.title) and not DATE_AFTER_NUMBER.match(section.title):
+                if not kept_sections[-1].blocks:  # "Price", "USD", "97 USD": all of it is the value under that title
+                    kept_sections[-1].blocks, above = above, []
                 kept_sections[-1].blocks.append(block)
             else:
                 above.append(block)

@@ -26,7 +26,7 @@ from app.ask_notes.retrieve import DocumentFilters, RetrievedChunk, retrieve
 from app.ask_notes.retrieve import RetrievedChunk
 from app.clinic import agent, ask, manage, tools
 from app.clinic import ask_eval, load_fake
-from app.core import embed
+from app.core import embed, llm
 from app.rag_evals.bm25 import BM25Retriever
 from tests.ask_notes.test_ingest_document import MODEL, Models, models, pdf  # noqa: F401
 from tests.clinic.test_access import account, audit_rows, patients, schema  # noqa: F401
@@ -609,6 +609,10 @@ def test_an_nth_time_in_the_quote_proves_a_count_of_times(said: str, missing: li
     ("He fractured it five times.", "Fifth metatarsal fracture.", ["five"]),
     ("He had surgery two times.", "A second opinion about surgery was advised.", ["two"]),
     ("It was sprained three times.", "This was the third sprain.", []),
+    ("He sprained his ankle three times.", "This was the third sprain.", []),
+    ("The patient fell three times.", "This was the third fall.", []),
+    ("The patient vomited three times after the fall.", "This was the third fall.", ["three"]),
+    ("After the fall the patient vomited three times.", "This was the third fall.", ["three"]),
 ])
 def test_an_ordinal_proves_only_a_count_of_the_same_event(said: str, source: str, missing: list[str]) -> None:
     assert unsupported(said, source) == missing
@@ -633,6 +637,24 @@ def test_the_second_look_filters_a_whole_short_pdf_by_body_part(monkeypatch: pyt
     monkeypatch.setattr(answer, "with_page_before", lambda chunks, *args: chunks)
     got = answer.next_chunks("made up?", MODEL, None, [], ["shoulder"], 5, "pat_x")
     assert [chunk.chunk_id for chunk in got] == [2]
+
+
+@pytest.mark.parametrize(("size", "order"), [(10, [1, 2]), (llm.MAX_PROMPT_CHARS, [2, 1])])
+def test_the_second_looks_new_passages_go_first_only_when_all_do_not_fit(
+    monkeypatch: pytest.MonkeyPatch, size: int, order: list[int],
+) -> None:
+    seen: list[list[int]] = []
+
+    def model(question: str, chunks: list[RetrievedChunk], *args: Any, **kwargs: Any) -> AskResult:
+        seen.append([chunk.chunk_id for chunk in chunks])
+        return AskResult(answer=NOT_FOUND, citations=[], refused=True)
+
+    first = passage_of(1).model_copy(update={"text": "a" * size})
+    monkeypatch.setattr(answer, "scoped_chunks", lambda *args: ("in_scope", [first]))
+    monkeypatch.setattr(answer, "next_chunks", lambda *args: [passage_of(2)])
+    monkeypatch.setattr(answer, "answer_from_chunks", model)
+    answer.ask("made up?", MODEL, user_id="pat_x", second_look=True)
+    assert seen[1] == order
 
 
 def test_the_third_week_does_not_prove_three_times() -> None:

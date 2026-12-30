@@ -72,8 +72,8 @@ def people_named(question: str) -> list[list[str]]:
         else:  # three or more capitalised words are a test or a place, not a person
             about_a_person = len(run) == 1 and (possessive or before in _PATIENT_TITLES
                                                 or (before in {"did", "does", "has"} and after in _AFTER_A_FIRST_NAME))
-        no_person = (after in _AFTER_AN_EPONYM and len(run) == 1 and before not in _PATIENT_TITLES
-                     or after in _AFTER_NO_PERSON and not possessive)
+        no_person = before not in _PATIENT_TITLES and (  # "Mr Lindgren practice his exercises" is about a person
+            after in _AFTER_AN_EPONYM and len(run) == 1 or after in _AFTER_NO_PERSON and not possessive)
         if about_a_person and before not in _DOCTOR_TITLES and not no_person:
             people.append([_plain(word) for word in run])
         start = end

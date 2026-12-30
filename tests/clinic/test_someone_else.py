@@ -12,7 +12,7 @@ DOCTORS = ["Dr. Nora Halloway"]
     "What surgery did Peter Lindgren have?", "What did Peter Lindgren's ankle X-ray show?", "Show me Peter's blood results.",
     "Did Karim have surgery?", "Tell me about Peter Lindgren.", "What is Anna Testperson allergic to?",
     "What medication is listed for Mr Lindgren?", "What was Anna Lindgren's test result?", "What did Mrs Lindgren's test show?",
-    "Summarise Maria Lindgren's visits.", "What did the MRI of Åsa Öberg's knee show?",
+    "Summarise Maria Lindgren's visits.", "Does Mr Lindgren practice his exercises?", "What did the MRI of Åsa Öberg's knee show?",
 ])
 def test_another_person_is_caught(question: str) -> None:
     assert any(is_other(person, PATIENT, DOCTORS) for person in people_named(question))
