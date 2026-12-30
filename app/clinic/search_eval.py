@@ -103,11 +103,11 @@ def step_times(spans: list[dict[str, Any]]) -> dict[str, list[float]]:
     return dict(times)
 
 
-def read_spans(phoenix: str, since: datetime) -> list[dict[str, Any]]:
+def read_spans(port: int, since: datetime) -> list[dict[str, Any]]:
     spans: list[dict[str, Any]] = []
     query: dict[str, Any] = {"limit": 1000, "start_time": since.isoformat()}
     while True:
-        url = f"{phoenix}/v1/projects/{tracing.PROJECT}/spans?{urllib.parse.urlencode(query)}"
+        url = f"http://127.0.0.1:{int(port)}/v1/projects/{tracing.PROJECT}/spans?{urllib.parse.urlencode(query)}"
         with urllib.request.urlopen(url, timeout=30) as response:
             page = json.load(response)
         spans += page["data"]
@@ -116,24 +116,24 @@ def read_spans(phoenix: str, since: datetime) -> list[dict[str, Any]]:
         query["cursor"] = page["next_cursor"]
 
 
-def local_phoenix(address: str) -> str:
-    """The address is rebuilt from its port alone, so a command can't send the script to another machine."""
+def local_phoenix(address: str) -> int:
+    """Only the port is kept, so a command can't send the script to another machine."""
     parts = urllib.parse.urlsplit(address)
     if parts.scheme != "http" or parts.hostname not in ("127.0.0.1", "localhost") or parts.port is None:
         raise argparse.ArgumentTypeError("use the Phoenix on this machine, for example http://127.0.0.1:6007")
-    return f"http://127.0.0.1:{int(parts.port)}"
+    return parts.port
 
 
-def run_report(path: Path, phoenix: str | None) -> None:
+def run_report(path: Path, port: int | None) -> None:
     rows = [row for run in json.loads(path.read_text(encoding="utf-8"))["runs"] for row in run["rows"]]
     print("\nper question")
     for key in ("seconds", "model_calls", "input_tokens", "output_tokens"):
         print(key, percentiles([row[key] for row in rows]))
-    if phoenix:
+    if port:
         # the file is named after the moment its run started, in local time
         since = datetime.strptime(path.stem.removeprefix("clinic-"), "%Y%m%d-%H%M%S").astimezone()
         print("\nseconds per step, in every run since this one started")
-        for name, values in step_times(read_spans(phoenix, since)).items():
+        for name, values in step_times(read_spans(port, since)).items():
             if len(values) > 1:
                 print(name, percentiles(values))
 

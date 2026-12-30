@@ -41,7 +41,7 @@ def test_step_times_keep_only_the_evals_traces() -> None:
 
 
 def test_traces_come_only_from_a_phoenix_on_this_machine() -> None:
-    assert search_eval.local_phoenix("http://localhost:6007/anything") == "http://127.0.0.1:6007"
+    assert search_eval.local_phoenix("http://localhost:6007/anything") == 6007
     for address in ("http://example.com:6007", "file:///etc/hosts", "http://127.0.0.1", "http://127.0.0.1@example.com:80"):
         with pytest.raises(argparse.ArgumentTypeError):
             search_eval.local_phoenix(address)
