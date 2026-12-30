@@ -186,5 +186,5 @@ def test_only_the_clinic_s_own_question_files_can_be_asked(tmp_path: Path) -> No
     assert ask_eval.question_file(str(named)) == named
     outside = tmp_path / "long_pdf_questions.json"
     outside.write_text("[]", encoding="utf-8")
-    with pytest.raises(argparse.ArgumentTypeError, match="is not in"):
+    with pytest.raises(argparse.ArgumentTypeError, match="is not a file in"):
         ask_eval.question_file(str(outside))

@@ -12,6 +12,7 @@ Prints and saves numbers, tool names and question ids. --save-answers also saves
 
 import argparse
 import json
+import os
 import platform
 import re
 import statistics
@@ -86,13 +87,11 @@ def load_questions(path: Path = GOLDEN) -> list[Question]:
 
 
 def question_file(asked: str) -> Path:
-    """One of the clinic's own question files: the path used comes from the folder's listing, not from what was typed."""
-    known = {path.resolve(): path for path in CLINIC.glob("*.json")}
-    found = known.get(Path(asked).resolve())
-    if found is None:
-        names = ", ".join(sorted(path.name for path in known.values()))
-        raise argparse.ArgumentTypeError(f"{asked} is not in {CLINIC}: put it there, or ask one of {names}")
-    return found
+    """A question file inside the clinic's eval folder, so a typed path can't read anything else."""
+    resolved = os.path.realpath(asked)
+    if not resolved.startswith(os.path.realpath(CLINIC) + os.sep) or not os.path.isfile(resolved):
+        raise argparse.ArgumentTypeError(f"{asked} is not a file in {CLINIC}: put your question file there")
+    return Path(resolved)
 
 
 def patient_ids() -> dict[str, str]:
