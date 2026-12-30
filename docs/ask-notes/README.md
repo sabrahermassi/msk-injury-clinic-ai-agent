@@ -176,6 +176,21 @@ One run on the eval database on 2026-12-23 (#163): 14/20 correct, 4/20 wrong, 2/
 uv run --env-file .env.eval python -m app.ask_notes.evaluation.answers
 ```
 
+**Does an answer agree with its quote?** `app/ask_notes/evaluation/quote_support.py` runs the Project 3 judge on 30 made-up pairs of quote and answer (`eval/ask_notes/quote_support.json`). 15 answers are right and 15 are wrong: 8 turn a negation around and 7 make a claim in words the quote does not make. The plain code checks (agreement and the advice phrase list) pass all 30. A model check is not in the app.
+
+| `qwen3.5:4b` as judge, one run on 2026-12-30 | Result |
+| -------------------------------------------- | ------ |
+| Wrong answers caught                         | 14 of 15 (negation 8 of 8, words 6 of 7) |
+| Right answers wrongly stopped                | 0 of 15 |
+| No verdict (reply in the wrong shape)        | 3: 2 right answers, 1 wrong one |
+| Seconds per check                            | 2.5 median, 4.6 slowest |
+
+A reply is rejected when the model lists a claim and leaves out whether it is supported. The quotes are one to four sentences long, so longer passages are not measured.
+
+```bash
+uv run --env-file .env.eval python -m app.ask_notes.evaluation.quote_support
+```
+
 ## Trade-offs
 
 | Choice                                              | Instead of                           | Why                                                                                                                                                             |

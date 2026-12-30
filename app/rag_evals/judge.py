@@ -21,6 +21,7 @@ import argparse
 import json
 import logging
 import random
+from collections.abc import Callable
 from pathlib import Path
 
 from pydantic import BaseModel, Field, ValidationError
@@ -95,17 +96,24 @@ def build_messages(question: str, chunks: list[RetrievedChunk], answer: str) -> 
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
 
 
-def judge(question: str, chunks: list[RetrievedChunk], answer: str, model: str | None = None) -> Verdict | None:
+def judge(
+    question: str, chunks: list[RetrievedChunk], answer: str, model: str | None = None,
+    on_invalid: Callable[[str], None] | None = None,
+) -> Verdict | None:
     """The judge's verdict, or None if its reply is not valid JSON in the right shape.
 
     The model checks claim by claim; plain code decides faithful = every claim supported. Asking a small
     model for one overall yes/no made it answer "not faithful" to every answer.
     model: the judge model (default LLM_MODEL). A bigger model than the one that wrote the answer is better.
+    on_invalid: told which fields of a rejected reply were wrong, never what they held.
     """
     try:
         reply = JudgeReply.model_validate_json(chat(build_messages(question, chunks, answer), model=model))
-    except ValidationError:
-        logger.warning("judge reply was invalid")
+    except ValidationError as error:
+        reason = "; ".join(f"{'.'.join(map(str, e['loc'])) or 'reply'}: {e['type']}" for e in error.errors())
+        logger.warning("judge reply was invalid: %s", reason)
+        if on_invalid:
+            on_invalid(reason)
         return None
     return Verdict(faithful=all(c.supported for c in reply.claims), relevant=reply.relevant)
 
