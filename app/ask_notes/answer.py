@@ -472,6 +472,7 @@ HEADING_LINE = re.compile(r"(?<=[.!?:]\n)[A-Z][^\W\d]*(?:[ -][^\W\d]+){0,3}[ \t]
 
 
 FROM_A_DAY = re.compile(r"\b(?:since|after|before|until|following)\b", re.IGNORECASE)
+COMPARES = re.compile(r"\b(?:compar\w*|versus|vs|previous|chang\w*|differ\w*)\b", re.IGNORECASE)
 POINTS_BACK = re.compile(r"\b(?:last|previous|prior|earlier) (?:session|visit|appointment|time)\b|\bsince then\b", re.IGNORECASE)
 
 
@@ -531,7 +532,7 @@ def other_visit(question: str, quotes: list[Quote], chunks: list[RetrievedChunk]
     """(the day asked about, the day quoted) when the question names one day that has its own entry and a quote is from
     another day's entry only and doesn't point back to it ("the massage of 25 May 2022 helped", "at the last session")."""
     first = one_day(question)
-    if first is None:
+    if first is None or COMPARES.search(question):  # a comparison needs the other visit too
         return None
     days = {day for chunk in chunks for _, _, day in entries(chunk) if first in dates_in(day)}
     if not days:
@@ -623,7 +624,8 @@ def next_chunks(
         chunks = [c for c in found if c.chunk_id not in seen and (narrowed or c.score >= RERANK_CUTOFF)
                   and (not body_parts or about(c, body_parts))][:top_k]
         chunks = with_page_before(with_whole_short_documents(chunks, embed_model, user_id), user_id)
-    return [chunk for chunk in chunks if chunk.chunk_id not in seen]
+    # filtered again: a whole short PDF brings back passages about other parts
+    return [chunk for chunk in chunks if chunk.chunk_id not in seen and (not body_parts or about(chunk, body_parts))]
 
 
 def notes_talk_about(question: str, embed_model: str, filters: SearchFilters | None, user_id: str) -> bool:
@@ -830,6 +832,8 @@ def answer_from_chunks(
             chunks = asked_day_last(question, ranked)
             messages = build_messages(question, chunks) + retry
             tracing.note(**{"prompt.shortened": True})
+        if trace := query_log.current():  # the log numbers the passages as the model got them
+            trace.chunk_ids, trace.scores = [c.chunk_id for c in chunks], [c.score for c in chunks]
         with query_log.timed("generation_ms"):
             raw, sent = generate(messages, stream, model)
         try:

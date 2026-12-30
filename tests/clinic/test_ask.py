@@ -340,6 +340,19 @@ def test_a_question_back_after_not_found_is_answered_not_found(monkeypatch: pyte
     assert (result.answer, result.stop_reason, result.paused) == (tools.NOT_IN_DOCUMENTS, "answered", None)
 
 
+def test_a_question_back_keeps_the_answers_already_checked(monkeypatch: pytest.MonkeyPatch) -> None:
+    checked = [AskResult(answer="Checked answer.", citations=[], refused=False),
+               AskResult(answer=tools.NOT_IN_DOCUMENTS, citations=[], refused=True)]
+    monkeypatch.setattr(tools, "ask", lambda *args, **kwargs: checked.pop(0))
+    monkeypatch.setattr(tools, "list_documents", lambda owner: [])
+    monkeypatch.setenv("EMBED_MODEL", MODEL)
+    monkeypatch.setattr(agent, "about_someone_else", lambda *args: False)
+    chat = Chat(says(tool="askDocuments", question="When is the follow-up?"),
+                says(tool="askDocuments", question="What graft was used?"), says(tool="askUser", question="Which document?"))
+    result = agent.run_on_patient("When is the follow-up, and what graft was used?", "pat_x", chat=chat)
+    assert result.answer.startswith("Checked answer.") and result.paused is None
+
+
 def test_only_the_answer_of_a_call_that_finished_is_shown() -> None:
     refused = AskResult(answer=tools.NOT_IN_DOCUMENTS, citations=[], refused=True)
     late = ToolStep("askDocuments", {"question": "q"}, "The askDocuments tool timed out.", "timed_out", 1.0)
@@ -584,6 +597,37 @@ def test_a_wrong_quote_beside_a_good_one_is_dropped_only_when_asked(
 ])
 def test_an_nth_time_in_the_quote_proves_a_count_of_times(said: str, missing: list[str]) -> None:
     assert unsupported(said, "This was the third sprain on that side.") == missing
+
+
+@pytest.mark.parametrize(("said", "source", "missing"), [
+    ("It was sprained three times.", "Pain over the third metatarsal.", ["three"]),
+    ("Sprained two times.", "Tender second toe.", ["two"]),
+    ("Used three times/day.", "This was the third refill.", ["three"]),
+    ("It was sprained three times.", "This was the twenty-third sprain.", ["three"]),
+    ("It was sprained twenty-three times.", "This was the third sprain.", ["twenty-three"]),
+    ("It was sprained three times.", "This was the third ankle sprain.", []),
+])
+def test_an_ordinal_proves_only_a_count_of_the_same_event(said: str, source: str, missing: list[str]) -> None:
+    assert unsupported(said, source) == missing
+
+
+def test_a_comparison_may_quote_the_other_visit() -> None:
+    chunks = [visit(1, "9 March 2022", "Score 7."), visit(2, "16 March 2022", "Score 8.")]
+    quote = answer.Quote(chunkId=1, text="Score 7.")
+    question = "Compared with the previous visit, how did the score change on 16 March 2022?"
+    assert answer.other_visit(question, [quote], chunks) is None
+
+
+def test_the_second_look_filters_a_whole_short_pdf_by_body_part(monkeypatch: pytest.MonkeyPatch) -> None:
+    def part(number: int, name: str) -> RetrievedChunk:
+        return passage_of(number).model_copy(update={"body_part": name, "text": f"The {name}.", "score": 9.0})
+
+    monkeypatch.setattr(answer, "with_exact_filters", lambda question, filters, *args: filters)
+    monkeypatch.setattr(answer, "best_search", lambda *args: [part(2, "shoulder")])
+    monkeypatch.setattr(answer, "with_whole_short_documents", lambda chunks, *args: [*chunks, part(3, "knee")])
+    monkeypatch.setattr(answer, "with_page_before", lambda chunks, *args: chunks)
+    got = answer.next_chunks("made up?", MODEL, None, [], ["shoulder"], 5, "pat_x")
+    assert [chunk.chunk_id for chunk in got] == [2]
 
 
 def test_the_third_week_does_not_prove_three_times() -> None:

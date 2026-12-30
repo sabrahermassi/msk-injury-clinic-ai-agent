@@ -41,6 +41,7 @@ PARAGRAPH_GAP = 0.8  # a gap between two lines of more than this many font sizes
 TITLE_FACTOR = 1.4  # a line this much larger than the body text is the document's title, not a section heading
 MAX_HEADING_CHARS = 80
 NUMBERED = re.compile(r"^\d+(\.\d+)*\.?\s+\S")  # 1. History, 2.1 Plan
+DOTTED_NUMBER = re.compile(r"^\d+(\.\d+)*\.\s")  # "2. Plan" is a title, "97 SEK" is not
 PAGE_NUMBER = re.compile(r"^(page\s+)?\d+(\s+(of|/)\s+\d+)?$", re.IGNORECASE)
 PAGE_COUNTER = re.compile(r"\bpage\s+\d+(\s+(of|/)\s+\d+)?$", re.IGNORECASE)  # "... Page 1 of 1" ends a footer
 
@@ -179,13 +180,22 @@ def sections_of(layout: list[Item]) -> list[Section]:
         paragraph.append(item)
     end_paragraph()
     kept_sections = [sections[0]]
+    above: list[tuple[str, int, Paragraph | Table]] = []  # empty headings, waiting for the section they stand over
     for section in sections[1:]:
-        if section.blocks or not section.by_pattern:
-            kept_sections.append(section)
+        if not section.blocks and section.by_pattern:
+            assert section.title is not None and section.title_page is not None
+            block = ("text", section.title_page, Paragraph(section.title, section.title_page))
+            # "97 SEK" or a street address with nothing under it is a value, not a title: dropping it lost the price.
+            # "RIGHT KNEE" goes forward: put under the section before, it gave that section the wrong side.
+            if any(c.isdigit() for c in section.title) and not DOTTED_NUMBER.match(section.title):
+                kept_sections[-1].blocks.append(block)
+            else:
+                above.append(block)
             continue
-        # "97 SEK" or a street address with nothing under it is a value, not a title: dropping it lost the price.
-        assert section.title is not None and section.title_page is not None
-        kept_sections[-1].blocks.append(("text", section.title_page, Paragraph(section.title, section.title_page)))
+        if section.blocks:
+            section.blocks[:0], above = above, []
+        kept_sections.append(section)
+    kept_sections[-1].blocks.extend(above)
     return [section for section in kept_sections if section.blocks]
 
 
