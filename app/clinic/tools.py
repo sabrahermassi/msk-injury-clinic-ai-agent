@@ -26,7 +26,8 @@ from app.agent.tools import (
     shown_sum,
 )
 from app.ask_notes.answer import NOT_FOUND, REFUSAL, AskResult, ask
-from app.ask_notes.best_search import best_search
+from app.ask_notes.best_search import RERANK_CUTOFF, best_search
+from app.ask_notes.exact_path import with_exact_filters
 from app.ask_notes.input_check import ADVICE, ADVICE_IN_ANSWER
 from app.ask_notes.ingest_document import list_documents
 from app.ask_notes.retrieve import DocumentFilters, RetrievedChunk
@@ -63,9 +64,10 @@ class Answered(str):
         return text
 
 
-class Narrowing(BaseModel):
+class SearchArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    query: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS, description="What to look for")
     document_id: int | None = Field(default=None, ge=1, description="Only this PDF, by its id from listDocuments or searchDocuments")
     date_from: date | None = Field(default=None, description="Only PDFs dated on or after this day, YYYY-MM-DD")
     date_to: date | None = Field(default=None, description="Only PDFs dated on or before this day, YYYY-MM-DD")
@@ -76,11 +78,10 @@ class Narrowing(BaseModel):
         return DocumentFilters(document_id=self.document_id, doc_date_from=self.date_from, doc_date_to=self.date_to)
 
 
-class SearchArgs(Narrowing):
-    query: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS, description="What to look for")
+class AskArgs(BaseModel):
+    # no document or date to pick: a PDF the model picked wrongly read as "not found"
+    model_config = ConfigDict(extra="ignore")
 
-
-class AskArgs(Narrowing):
     question: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS, description="The question, whole and in plain words")
 
 
@@ -108,7 +109,11 @@ def passage(chunk: RetrievedChunk) -> str:
 
 
 def search_documents(args: SearchArgs, owner_id: str) -> str:
-    chunks = best_search(args.query, require_env("EMBED_MODEL"), args.filters(), FOUND, owner_id)
+    model, asked = require_env("EMBED_MODEL"), args.filters()
+    filters = with_exact_filters(args.query, asked, owner_id, model)
+    found = best_search(args.query, model, filters, FOUND, owner_id)
+    # as in askDocuments: after a named doctor or date narrowed the search, the right section often scores just under the cutoff
+    chunks = found if filters is not asked else [chunk for chunk in found if chunk.score >= RERANK_CUTOFF]
     report_found(chunks)
     return "\n\n".join(passage(chunk) for chunk in chunks) or NOTHING
 
@@ -129,8 +134,9 @@ def ask_documents(args: AskArgs, owner_id: str) -> Answered:
     # the parts the question names count also when no PDF is saved under them: a knee report must not answer for a shoulder
     known = [document.body_part for document in list_documents(owner_id) if document.body_part]
     body_parts = parts_named(args.question, [*known, *parts_said(args.question)])
-    result = ask(args.question, require_env("EMBED_MODEL"), args.filters(), user_id=owner_id, on_found=report_found,
-                 body_parts=body_parts, hand_over=True)
+    result = ask(args.question, require_env("EMBED_MODEL"), user_id=owner_id, on_found=report_found,
+                 body_parts=body_parts, hand_over=True, second_look=True,
+                 keep_good_quotes=True)
     if result.calc is not None:  # a sum the passages don't state: code works it out, so the model never writes the number
         call = calculator_call(result.calc)
         result = result.model_copy(update={"answer": shown_sum(call, calculate(CalculatorArgs.model_validate(call)))})

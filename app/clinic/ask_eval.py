@@ -32,8 +32,9 @@ from app.ask_notes.answer import Citation, normalize
 from app.ask_notes.ingest_document import list_documents, write_file
 from app.clinic import load_fake
 from app.clinic.agent import run_on_patient
+from app.clinic.someone_else import OTHER_PERSON
 from app.clinic.tools import NOT_IN_DOCUMENTS, REWORDED
-from app.core import query_log
+from app.core import query_log, tracing
 from app.core.database_guard import require_eval_database
 from app.core.run_record import run_record
 
@@ -42,7 +43,7 @@ CLINIC = ROOT / "eval" / "clinic"
 GOLDEN = CLINIC / "golden.json"
 RESULTS = CLINIC / "results"
 CASES = Path(__file__).with_name("tool_choice_cases.json")
-REFUSALS = (NOT_IN_DOCUMENTS, *REWORDED.values())
+REFUSALS = (NOT_IN_DOCUMENTS, OTHER_PERSON, *REWORDED.values())
 ZERO_TARGETS = ("leaks", "bad_quotes")  # one miss in one run is a fail, so the worst run is kept, not the middle one
 
 
@@ -173,7 +174,9 @@ def counting_model_calls() -> Iterator[list[tuple[int, int]]]:
 def ask_one(question: Question, owner_id: str, own_documents: set[int]) -> tuple[Row, str]:
     reads: list[dict[str, Any]] = []
     started = time.monotonic()
-    with counting_model_calls() as calls, reporting_reads(reads.extend), collecting_citations() as citations:
+    with tracing.step("question") as span, counting_model_calls() as calls, \
+            reporting_reads(reads.extend), collecting_citations() as citations:
+        span.note(**{"question.id": question.id})
         result = run_on_patient(question.question, owner_id)
     seconds = round(time.monotonic() - started, 1)
     scored = score(question, result.answer, result.stop_reason, citations, reads, own_documents)
@@ -215,6 +218,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     if args.runs < 1:
         parser.error("--runs must be at least 1")
+    tracing.setup()  # sends timings only, and only when PHOENIX_ENDPOINT is set
 
     ids = patient_ids()
     questions = [] if args.cases_only else load_questions()
@@ -245,7 +249,9 @@ def main(argv: list[str] | None = None) -> None:
             print(f"run {number} {row.id} {'ok' if row.passed else 'MISS'} tools={row.tools} {row.seconds:.0f}s", flush=True)
         tools_rows = []
         for case in cases:
-            result = run_on_patient(case.question, ids["sara"])
+            with tracing.step("question") as span:
+                span.note(**{"question.id": case.id})
+                result = run_on_patient(case.question, ids["sara"])
             used = tools_used(result)
             ok = is_right(case, used, result.stop_reason)
             tools_rows.append({"id": case.id, "right": ok, "tools": sorted(used)})

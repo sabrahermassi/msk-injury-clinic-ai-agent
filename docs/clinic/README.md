@@ -127,14 +127,22 @@ Uploading the same file twice for one patient saves it once. The same file for t
 1. The clinician picks a patient and asks.
 2. The crisis check runs first, then the access check. Only the writer's own crisis stops a question ("I want to die").
    There is no medical warning: "Did she have chest pain?" is answered from the documents.
+   Then code checks for a named person who isn't the open patient or one of their doctors: that question gets a fixed
+   reply and no model is called. It misses a person who isn't named ("her husband's knee") and unusual name shapes, such as a name in small letters.
 3. The agent works with tools for that patient only.
-4. The answer check keeps only quotes found word for word on the named page.
+   When an answer is "not found" within 12 seconds, code reads once more with the next best passages added; a doctor or
+   date named in the question still limits it. That second try gets one attempt and replaces the first "not found" only if
+   it answers. The agent can't turn a "not found" into a question back, and it does not pick a PDF or dates for the answer.
+4. The answer check keeps only quotes found word for word on the named page. A wrong quote beside good ones is dropped,
+   and the other checks judge the answer on what is left. When the question names one day that has its own visit entry, the
+   passages of that day are put last in what the model reads, and a quote from another day's entry is rejected unless it
+   names that day or points back to it ("last session"). Not for "since", "after", "before" or "until" a day, or for a comparison.
 5. The audit log records who asked about which patient, without the question.
 
 | Tool | Does |
 | --- | --- |
 | List documents | The patient's PDFs: title, date, type, pages |
-| Search documents | BM25, vectors and the reranker, as today; may search again when the result is weak |
+| Search documents | BM25, vectors and the reranker; drops passages under the rerank cutoff unless a named doctor or date narrowed the search; may search again when the result is weak |
 | Read a page | The text of one page of one of those PDFs |
 | Ask documents | An answer with quotes from the found passages |
 | Calculator, ask the user | As today |
@@ -214,7 +222,7 @@ uv run --env-file .env.eval python -m app.clinic.ask_eval
 ```
 
 The last asks the clinic's golden set (`eval/clinic/golden.json`) and the cases in
-`app/clinic/tool_choice_cases.json`, three times. **Not run yet.**
+`app/clinic/tool_choice_cases.json`, three times. The numbers to compare with are in the [baseline](baseline.md), with the command for its search and latency tables.
 
 | It reports | How code decides |
 | --- | --- |

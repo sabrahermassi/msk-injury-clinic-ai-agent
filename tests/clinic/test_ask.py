@@ -17,12 +17,16 @@ from app.agent import facts
 from app.agent.tools import MAX_QUESTION_CHARS
 from app.api import app
 from app.ask_notes import jobs, worker
-from app.ask_notes.answer import NOT_FOUND, AskResult, Citation
+from app.ask_notes import answer
+from app.ask_notes.agrees import unsupported
+from app.ask_notes.answer import NOT_FOUND, AskResult, Citation, carried_date
+from app.ask_notes.best_search import RERANK_CUTOFF
 from app.ask_notes.ingest_document import list_documents
-from app.ask_notes.retrieve import DocumentFilters, retrieve
+from app.ask_notes.retrieve import DocumentFilters, RetrievedChunk, retrieve
+from app.ask_notes.retrieve import RetrievedChunk
 from app.clinic import agent, ask, manage, tools
 from app.clinic import ask_eval, load_fake
-from app.core import embed
+from app.core import embed, llm
 from app.rag_evals.bm25 import BM25Retriever
 from tests.ask_notes.test_ingest_document import MODEL, Models, models, pdf  # noqa: F401
 from tests.clinic.test_access import account, audit_rows, patients, schema  # noqa: F401
@@ -114,6 +118,23 @@ def loaded(patients: tuple[str, str], models: Models, monkeypatch: pytest.Monkey
     while worker.run_next(MODEL):
         pass
     yield one, two, list_documents(one)[0].id
+
+
+def test_search_drops_passages_under_the_rerank_cutoff(monkeypatch: pytest.MonkeyPatch) -> None:
+    def found(score: float, text: str) -> RetrievedChunk:
+        return RetrievedChunk(chunk_id=1, document_id=1, page=1, position=0, text=text, score=score, title="made-up.pdf",
+                              body_part=None, severity=None, note_date=None)
+
+    chunks = [found(RERANK_CUTOFF, "kept"), found(RERANK_CUTOFF - 0.1, "dropped")]
+    monkeypatch.setattr(tools, "best_search", lambda *args: chunks)
+    monkeypatch.setattr(tools, "with_exact_filters", lambda question, filters, *rest: filters)
+    monkeypatch.setenv("EMBED_MODEL", MODEL)
+    text = tools.search_documents(tools.SearchArgs(query="knee"), "pat_x")
+    assert "kept" in text and "dropped" not in text
+    monkeypatch.setattr(tools, "best_search", lambda *args: chunks[1:])
+    assert tools.search_documents(tools.SearchArgs(query="knee"), "pat_x") == tools.NOTHING
+    monkeypatch.setattr(tools, "with_exact_filters", lambda *args: DocumentFilters(document_id=1))
+    assert "dropped" in tools.search_documents(tools.SearchArgs(query="knee on 9 March 2022"), "pat_x")
 
 
 def test_another_patients_document_id_finds_nothing(loaded: tuple[str, str, int]) -> None:
@@ -308,6 +329,30 @@ def test_a_part_refused_in_an_earlier_reply_or_over_the_limit_is_said(answers: l
     assert agent.run_on_patient(question, "pat_x", chat=chat).answer.endswith(agent.MISSED)
 
 
+def test_a_question_back_after_not_found_is_answered_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    refused = AskResult(answer=tools.NOT_IN_DOCUMENTS, citations=[], refused=True)
+    monkeypatch.setattr(tools, "ask", lambda *args, **kwargs: refused)
+    monkeypatch.setattr(tools, "list_documents", lambda owner: [])
+    monkeypatch.setenv("EMBED_MODEL", MODEL)
+    monkeypatch.setattr(agent, "about_someone_else", lambda *args: False)
+    chat = Chat(says(tool="askDocuments", question="What graft was used?"), says(tool="askUser", question="Which document?"))
+    result = agent.run_on_patient("What graft was used?", "pat_x", chat=chat)
+    assert (result.answer, result.stop_reason, result.paused) == (tools.NOT_IN_DOCUMENTS, "answered", None)
+
+
+def test_a_question_back_keeps_the_answers_already_checked(monkeypatch: pytest.MonkeyPatch) -> None:
+    checked = [AskResult(answer="Checked answer.", citations=[], refused=False),
+               AskResult(answer=tools.NOT_IN_DOCUMENTS, citations=[], refused=True)]
+    monkeypatch.setattr(tools, "ask", lambda *args, **kwargs: checked.pop(0))
+    monkeypatch.setattr(tools, "list_documents", lambda owner: [])
+    monkeypatch.setenv("EMBED_MODEL", MODEL)
+    monkeypatch.setattr(agent, "about_someone_else", lambda *args: False)
+    chat = Chat(says(tool="askDocuments", question="When is the follow-up?"),
+                says(tool="askDocuments", question="What graft was used?"), says(tool="askUser", question="Which document?"))
+    result = agent.run_on_patient("When is the follow-up, and what graft was used?", "pat_x", chat=chat)
+    assert result.answer.startswith("Checked answer.") and result.paused is None
+
+
 def test_only_the_answer_of_a_call_that_finished_is_shown() -> None:
     refused = AskResult(answer=tools.NOT_IN_DOCUMENTS, citations=[], refused=True)
     late = ToolStep("askDocuments", {"question": "q"}, "The askDocuments tool timed out.", "timed_out", 1.0)
@@ -433,3 +478,184 @@ def test_correcting_a_patients_pdf_clears_every_conversation_about_them(
     response = client.put(f"/clinic/patients/{one}/documents/{document}/fields", headers={"X-Session-Id": session}, json=dict.fromkeys(
         ("doc_date", "doctor", "clinic", "diagnosis", "medications", "follow_ups", "body_part", "doc_type")))
     assert response.status_code == 200 and cleared == [one]
+
+
+def test_a_visit_heading_on_the_page_before_dates_the_passage() -> None:
+    chunk = RetrievedChunk(chunk_id=1, document_id=1, page=2, position=0, score=0.0, title="made-up.pdf",
+                           note_date=None, body_part=None, severity=None, text="Function score\n\nMade-up index 12.",
+                           before="Wednesday 9 March 2022: Follow-up\n\nSeen by: a made-up person.")
+    assert carried_date(chunk) == "9 March 2022"
+
+
+def passage_of(chunk_id: int) -> RetrievedChunk:
+    return RetrievedChunk(chunk_id=chunk_id, document_id=1, page=1, position=0, score=0.0, title="made-up.pdf",
+                          note_date=None, body_part=None, severity=None, text="made up")
+
+
+@pytest.mark.parametrize(("first_found", "more", "second_look", "reads"), [
+    (True, [2], True, [[1]]), (False, [2], True, [[1], [1, 2]]), (False, [], True, [[1]]), (False, [2], False, [[1]]),
+])
+def test_the_second_look_runs_once_after_not_found(
+    monkeypatch: pytest.MonkeyPatch, first_found: bool, more: list[int], second_look: bool, reads: list[list[int]],
+) -> None:
+    seen: list[list[int]] = []
+
+    def model(question: str, chunks: list[RetrievedChunk], *args: Any, **kwargs: Any) -> AskResult:
+        seen.append([chunk.chunk_id for chunk in chunks])
+        return AskResult(answer="made up" if first_found else NOT_FOUND, citations=[], refused=not first_found)
+
+    monkeypatch.setattr(answer, "scoped_chunks", lambda *args: ("in_scope", [passage_of(1)]))
+    monkeypatch.setattr(answer, "next_chunks", lambda *args: [passage_of(n) for n in more])
+    monkeypatch.setattr(answer, "answer_from_chunks", model)
+    answer.ask("made up?", MODEL, user_id="pat_x", second_look=second_look)
+    assert seen == reads
+
+
+def test_the_second_look_keeps_a_named_date_and_drops_what_was_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    named = DocumentFilters(document_id=1)
+    searched: list[Any] = []
+
+    def search(question: str, model: str, filters: Any, *args: Any) -> list[RetrievedChunk]:
+        searched.append(filters)
+        return [passage_of(1).model_copy(update={"score": -20.0}), passage_of(2).model_copy(update={"score": -20.0})]
+
+    monkeypatch.setattr(answer, "with_exact_filters", lambda *args: named)
+    monkeypatch.setattr(answer, "best_search", search)
+    monkeypatch.setattr(answer, "with_whole_short_documents", lambda chunks, *args: chunks)
+    monkeypatch.setattr(answer, "with_page_before", lambda chunks, *args: chunks)
+    got = answer.next_chunks("made up?", MODEL, None, [passage_of(1)], (), 5, "pat_x")
+    assert searched == [named] and [chunk.chunk_id for chunk in got] == [2]  # under the cutoff: the date already narrowed
+
+
+@pytest.mark.parametrize(("question", "quoted", "rejected"), [
+    ("What was the score on 9 March 2022?", "Score 8.", True),
+    ("What was the score on 9 March 2022?", "Score 7.", False),
+    ("What was the score on 16 March 2022?", "Score 8.", False),
+    ("What was the score in March 2022?", "Score 8.", False),
+    ("What was the score on 1 April 2022?", "Score 8.", False),
+])
+def test_a_quote_from_another_days_visit_is_caught(question: str, quoted: str, rejected: bool) -> None:
+    text = ("Wednesday 9 March 2022: Follow-up\n\nScore 7.\n\n"
+            "Wednesday 16 March 2022: Follow-up\n\nThe therapy of 9 March 2022 helped. Score 8.")
+    chunk = passage_of(1).model_copy(update={"text": text})
+    found = answer.other_visit(question, [answer.Quote(chunkId=1, text=quoted)], [chunk])
+    assert (found == ("9 March 2022", "16 March 2022")) is rejected and (found is None) is not rejected
+
+
+def visit(number: int, day: str, text: str) -> RetrievedChunk:
+    return passage_of(number).model_copy(update={"text": f"Wednesday {day}: Follow-up\n\n{text}"})
+
+
+def test_the_asked_days_passages_are_read_last_and_none_are_dropped() -> None:
+    asked = visit(1, "9 March 2022", "Score 7.")
+    mentioned = visit(2, "16 March 2022", "The therapy of 9 March 2022 helped.")
+    other = visit(3, "29 March 2023", "Score 3.")
+    chunks = [asked, other, mentioned]
+    assert answer.asked_day_last("Score on 9 March 2022?", chunks) == [other, mentioned, asked]
+    for question in ("Score in March 2022?", "What changed since 9 March 2022?"):
+        assert answer.asked_day_last(question, chunks) == chunks
+
+
+def test_a_quote_that_points_back_is_accepted_and_a_letters_dated_line_is_no_heading() -> None:
+    later = visit(1, "16 March 2022", "The therapy at the last session helped.")
+    chunks = [later, visit(2, "9 March 2022", "Score 7.")]
+    quote = answer.Quote(chunkId=1, text="The therapy at the last session helped.")
+    assert answer.other_visit("Did it help on 9 March 2022?", [quote], chunks) is None
+    assert answer.ENTRY_LINE.search("3 May 2022: Discharged home") is None
+
+
+def test_a_quote_from_another_visit_is_asked_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    text = "Wednesday 9 March 2022: Follow-up\n\nScore 7.\n\nWednesday 16 March 2022: Follow-up\n\nScore 8."
+    replies = ['{"found": true, "quotes": [{"chunkId": 1, "text": "Score 8."}], "answer": "The score was 8."}',
+               '{"found": true, "quotes": [{"chunkId": 1, "text": "Score 7."}], "answer": "The score was 7."}']
+    asked: list[list[dict[str, str]]] = []
+
+    def generate(messages: list[dict[str, str]], *args: Any) -> tuple[str, bool]:
+        asked.append(messages)
+        return replies[len(asked) - 1], False
+
+    monkeypatch.setattr(answer, "generate", generate)
+    result = answer.answer_from_chunks("What was the score on 9 March 2022?", [passage_of(1).model_copy(update={"text": text})])
+    assert result.answer == "The score was 7." and "16 March 2022" in asked[1][-1]["content"]
+
+
+@pytest.mark.parametrize(("keep", "refused"), [(True, False), (False, True)])
+def test_a_wrong_quote_beside_a_good_one_is_dropped_only_when_asked(
+    monkeypatch: pytest.MonkeyPatch, keep: bool, refused: bool,
+) -> None:
+    reply = ('{"found": true, "quotes": [{"chunkId": 1, "text": "Made up line."}, {"chunkId": 1, "text": "Not there."}],'
+             ' "answer": "A made up line."}')
+    monkeypatch.setattr(answer, "generate", lambda *args: (reply, False))
+    chunk = passage_of(1).model_copy(update={"text": "Made up line."})
+    result = answer.answer_from_chunks("What is the line?", [chunk], keep_good_quotes=keep)
+    assert result.refused is refused and len(result.citations) == (0 if refused else 1)
+
+
+@pytest.mark.parametrize(("said", "missing"), [
+    ("It was sprained three times.", []), ("It was sprained 3 times.", []), ("It was sprained four times.", ["four"]),
+    ("It lasted three days.", ["three"]), ("Take it three times a day.", ["three"]),
+])
+def test_an_nth_time_in_the_quote_proves_a_count_of_times(said: str, missing: list[str]) -> None:
+    assert unsupported(said, "This was the third sprain on that side.") == missing
+
+
+@pytest.mark.parametrize(("said", "source", "missing"), [
+    ("It was sprained three times.", "Pain over the third metatarsal.", ["three"]),
+    ("Sprained two times.", "Tender second toe.", ["two"]),
+    ("Used three times/day.", "This was the third refill.", ["three"]),
+    ("It was sprained three times.", "This was the twenty-third sprain.", ["three"]),
+    ("It was sprained twenty-three times.", "This was the third sprain.", ["twenty-three"]),
+    ("It was sprained three times.", "Third degree ankle sprain.", ["three"]),
+    ("He fractured it five times.", "Fifth metatarsal fracture.", ["five"]),
+    ("He had surgery two times.", "A second opinion about surgery was advised.", ["two"]),
+    ("It was sprained three times.", "This was the third sprain.", []),
+    ("He sprained his ankle three times.", "This was the third sprain.", []),
+    ("The patient fell three times.", "This was the third fall.", []),
+    ("The patient vomited three times after the fall.", "This was the third fall.", ["three"]),
+    ("After the fall the patient vomited three times.", "This was the third fall.", ["three"]),
+])
+def test_an_ordinal_proves_only_a_count_of_the_same_event(said: str, source: str, missing: list[str]) -> None:
+    assert unsupported(said, source) == missing
+
+
+def test_a_comparison_may_quote_the_other_visit() -> None:
+    chunks = [visit(1, "9 March 2022", "Score 7."), visit(2, "16 March 2022", "Score 8.")]
+    before, asked = answer.Quote(chunkId=1, text="Score 7."), answer.Quote(chunkId=2, text="Score 8.")
+    question = "Compared with the previous visit, how did the score change on 16 March 2022?"
+    assert answer.other_visit(question, [before, asked], chunks) is None
+    assert answer.other_visit(question, [before], chunks) is not None
+    assert answer.other_visit("Was the dressing change done on 16 March 2022?", [before, asked], chunks) is not None
+
+
+def test_the_second_look_filters_a_whole_short_pdf_by_body_part(monkeypatch: pytest.MonkeyPatch) -> None:
+    def part(number: int, name: str) -> RetrievedChunk:
+        return passage_of(number).model_copy(update={"body_part": name, "text": f"The {name}.", "score": 9.0})
+
+    monkeypatch.setattr(answer, "with_exact_filters", lambda question, filters, *args: filters)
+    monkeypatch.setattr(answer, "best_search", lambda *args: [part(2, "shoulder")])
+    monkeypatch.setattr(answer, "with_whole_short_documents", lambda chunks, *args: [*chunks, part(3, "knee")])
+    monkeypatch.setattr(answer, "with_page_before", lambda chunks, *args: chunks)
+    got = answer.next_chunks("made up?", MODEL, None, [], ["shoulder"], 5, "pat_x")
+    assert [chunk.chunk_id for chunk in got] == [2]
+
+
+@pytest.mark.parametrize(("size", "order"), [(10, [1, 2]), (llm.MAX_PROMPT_CHARS, [2, 1])])
+def test_the_second_looks_new_passages_go_first_only_when_all_do_not_fit(
+    monkeypatch: pytest.MonkeyPatch, size: int, order: list[int],
+) -> None:
+    seen: list[list[int]] = []
+
+    def model(question: str, chunks: list[RetrievedChunk], *args: Any, **kwargs: Any) -> AskResult:
+        seen.append([chunk.chunk_id for chunk in chunks])
+        return AskResult(answer=NOT_FOUND, citations=[], refused=True)
+
+    first = passage_of(1).model_copy(update={"text": "a" * size})
+    monkeypatch.setattr(answer, "scoped_chunks", lambda *args: ("in_scope", [first]))
+    monkeypatch.setattr(answer, "next_chunks", lambda *args: [passage_of(2)])
+    monkeypatch.setattr(answer, "answer_from_chunks", model)
+    answer.ask("made up?", MODEL, user_id="pat_x", second_look=True)
+    assert seen[1] == order
+
+
+def test_the_third_week_does_not_prove_three_times() -> None:
+    assert unsupported("It happened three times.", "Seen in the third week.") == ["three"]

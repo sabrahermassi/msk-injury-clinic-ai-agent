@@ -449,7 +449,7 @@ What can go wrong, what guards against it, and what exists today.
 
 | Risk | Example | Guard | What exists today |
 | --- | --- | --- | --- |
-| Made-up quote | The answer "quotes" a sentence that isn't in the notes | Quote check in plain code: every quote must appear word for word; retry once, then refuse | Built and tested |
+| Made-up quote | The answer "quotes" a sentence that isn't in the notes | Quote check in plain code: every quote must appear word for word; retry once, then refuse (the clinic agent drops a wrong quote that stands beside good ones) | Built and tested |
 | Unsupported sentence | "How is my knee?" says "your knee is fine" from April and ignores October | Passages show their dates and the prompt says the newest date wins; an answer with a number, date, side or doctor that no quoted passage gives is refused (#274). A per-sentence faithfulness check is not built. | Partly built (#274). |
 | Made-up numbers or links | "You hurt your back 5 times" with no source | Answer check in code: a number must come from the user, memory or a tool result, a date, side or doctor from memory or a tool result; no link the user didn't type; at most 2 repairs, then a fixed answer | Built and tested |
 | Missed crisis | "I want to end it all" gets a normal answer | Crisis phrase list, then Llama Guard (when `GUARD_MODEL` is set) can raise a crisis; runs before any answer model | Built (#81): 23/23 caught. The guard is off in CI and optional in use. |
