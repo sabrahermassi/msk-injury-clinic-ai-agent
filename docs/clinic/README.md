@@ -315,6 +315,21 @@ uv run python eval/clinic/make_medium_patient.py
 - A golden run with these loaded is not comparable with the baseline. The 85 questions have not been run in their current form, and
   the golden questions have not been run with Sara's extra PDFs.
 
+### A patient with a ten-year history
+
+Maya Thornfield is a made-up patient with 100 PDFs about one hip, groin and back injury, 2016 to 2026: scans, operations,
+injections, letters, prescriptions, blood tests and physio diaries of up to about 500 pages. Build them after
+`make_pdfs.py`:
+
+```bash
+uv run python eval/clinic/maya.py
+```
+
+- The PDFs go to `eval/clinic/patients/maya/`. `load_fake` does not load her, and she has no questions yet.
+- Pain, limits, medicines and operations come from dated tables in `maya.py`, and "earlier scans" from the scans
+  themselves. A later document takes them from its own date; extend the tables before writing past December 2026.
+- `tests/clinic/test_maya.py` checks that the documents agree with each other.
+
 ## Limits
 
 A patient's PDFs have the clinic's limits; an account's own notes keep theirs.
