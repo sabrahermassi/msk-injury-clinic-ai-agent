@@ -244,6 +244,7 @@ def test_sub_refuses_a_flag_that_leaves_questions_out(monkeypatch: pytest.Monkey
     ("over-1", "14 kg.", "14 kg, or 23 kg."),
     ("over-2", "Dextrose 15%.", "Dextrose 15% and dextrose 25%."),
     ("over-2", "Dextrose 15%.", "15 mL of saline."),
+    ("over-2", "Dextrose 15%.", "15 mL of dextrose."),
     ("over-3", "29 visits.", "29 visits, and 12 visits."),
     ("over-4", "44 kg.", "44 kg, or 31 kg."),
     ("over-5", "Common extensor tendinopathy.", "The extensor tendon was normal."),
