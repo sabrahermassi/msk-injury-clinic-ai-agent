@@ -616,3 +616,80 @@ def test_a_half_done_upload_goes_with_its_file_and_is_counted_in_the_log(caplog:
 
     assert listed() == [] and not waiting_file(sha).exists()
     assert "removed 1 half-done uploads" in caplog.text and "secret-name" not in caplog.text
+
+
+def test_a_worker_takes_back_only_its_own_job() -> None:
+    upload()
+    upload(data=pdf("02-shoulder-letter.pdf"), name="02-shoulder-letter.pdf")
+    first, second = worker.claim(), worker.claim()
+    assert first is not None and second is not None
+    worker.requeue_stopped(first.id)
+    states = {int(str(row[0])): row[1] for row in (one("SELECT id, state FROM jobs WHERE id = %s", job.id) for job in (first, second))
+              if row is not None}
+    assert states == {first.id: "waiting", second.id: "running"}
+
+
+def test_workers_at_once_read_different_pdfs(monkeypatch: pytest.MonkeyPatch, models: Models) -> None:  # noqa: F811
+    upload()
+    upload(data=pdf("02-shoulder-letter.pdf"), name="02-shoulder-letter.pdf")
+    threads = [threading.Thread(target=run_all) for _ in range(3)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=60)
+    assert len(list_documents(TEST_USER)) == 2
+    assert [(job["state"], job["tries"]) for job in listed()] == [("done", 1), ("done", 1)]
+
+
+@pytest.mark.parametrize(("argv", "workers"), [([], 1), (["--workers", "3"], 3)])
+def test_the_number_of_workers_is_read_from_the_command(argv: list[str], workers: int) -> None:
+    assert worker.workers_of(argv) == workers
+
+
+class Left(BaseException):
+    """The only way out of a worker's loop."""
+
+
+def test_workers_3_starts_three_loops_and_only_one_cleans_the_log(monkeypatch: pytest.MonkeyPatch) -> None:
+    started: list[bool] = []
+    all_in = threading.Barrier(3, timeout=10)
+
+    def work(embed_model: str, cleans_log: bool) -> None:
+        started.append(cleans_log)
+        all_in.wait()
+        if cleans_log:
+            raise Left
+
+    for name in ("use_own_database_user", "install_log_redaction", "requeue_stopped", "clean_up"):
+        monkeypatch.setattr(worker, name, lambda: None)
+    monkeypatch.setattr("app.core.step_log.setup", lambda: None)
+    monkeypatch.setattr("app.core.tracing.setup", lambda: None)
+    monkeypatch.setattr(worker, "keep_reporting", lambda worker_id, stop: None)
+    monkeypatch.setenv("EMBED_MODEL", MODEL)
+    monkeypatch.setattr(worker, "work", work)
+    with pytest.raises(Left):
+        worker.main(["--workers", "3"])
+    assert sorted(started) == [False, False, True]
+
+
+def test_a_crash_inside_a_workers_loop_requeues_only_its_own_job(monkeypatch: pytest.MonkeyPatch) -> None:
+    upload()
+    upload(data=pdf("02-shoulder-letter.pdf"), name="02-shoulder-letter.pdf")
+    other = worker.claim()  # another worker is reading this one
+    assert other is not None
+    crashed: list[int] = []
+
+    def crash(job: worker.Claimed, embed_model: str) -> None:
+        crashed.append(job.id)
+        raise RuntimeError("made up")
+
+    def sleep(seconds: float) -> None:
+        if (one("SELECT state FROM jobs WHERE id = %s", crashed[0]) or ("",))[0] == "waiting":
+            raise Left
+
+    monkeypatch.setattr(worker, "process", crash)
+    monkeypatch.setattr("app.ask_notes.worker.time.sleep", sleep)
+    monkeypatch.setattr(worker, "claim", lambda real=worker.claim: None if crashed else real())
+    with pytest.raises(Left):
+        worker.work(MODEL, False)
+    assert one("SELECT state FROM jobs WHERE id = %s", other.id) == ("running",)
