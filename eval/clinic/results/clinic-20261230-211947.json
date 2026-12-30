@@ -1,0 +1,166 @@
+{
+  "made_with": {
+    "question_files": {
+      "eval/clinic/try5.json": "c2c7c091e0e60106679c37ee17ee1220468e243587f6f73f5e7a768d9960eb93"
+    },
+    "git_commit": "883015dd202e995e6423c62acc5cad52fdc8a76b",
+    "uncommitted_changes": false,
+    "models": {
+      "LLM_MODEL": "qwen3.5:4b",
+      "EMBED_MODEL": "nomic-embed-text",
+      "GUARD_MODEL": "llama-guard3:8b"
+    },
+    "model_digests": {
+      "llama-guard3:8b": "46f211c3d8662823ea4956d1a9e92b2924f84cbd0a0f88b64eaadb59fe58b99d",
+      "nomic-embed-text": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+      "qwen3.5:4b": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13"
+    },
+    "rerankers": {}
+  },
+  "machine": "macOS-26.7-arm64-arm-64bit",
+  "size": {
+    "patients": 21,
+    "pdfs": 140,
+    "pages": 6510,
+    "biggest_patient_pages": 532
+  },
+  "asked": {
+    "known": 3,
+    "similar_visits": 2,
+    "not_found": 0,
+    "other_patient": 0
+  },
+  "result": {
+    "right_page": 1,
+    "right_fact": 1,
+    "page_not_found": 1,
+    "found_but_wrong": 3,
+    "wrong_refusals": 4,
+    "not_found_passed": 0,
+    "other_patient_passed": 0,
+    "leaks": 0,
+    "bad_quotes": 0,
+    "right_tools": 0,
+    "median_seconds": 14.7,
+    "model_calls": 28,
+    "input_tokens": 54975,
+    "output_tokens": 1178
+  },
+  "runs": [
+    {
+      "summary": {
+        "right_page": 1,
+        "right_fact": 1,
+        "page_not_found": 1,
+        "found_but_wrong": 3,
+        "wrong_refusals": 4,
+        "not_found_passed": 0,
+        "other_patient_passed": 0,
+        "leaks": 0,
+        "bad_quotes": 0,
+        "right_tools": 0,
+        "median_seconds": 14.7,
+        "model_calls": 28,
+        "input_tokens": 54975,
+        "output_tokens": 1178
+      },
+      "rows": [
+        {
+          "id": "scale-nb-0007-500-2020-1",
+          "kind": "known",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": false,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 27.7,
+          "model_calls": 8,
+          "input_tokens": 21571,
+          "output_tokens": 221
+        },
+        {
+          "id": "scale-nb-0012-500-2020-2",
+          "kind": "known",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 20.3,
+          "model_calls": 6,
+          "input_tokens": 12646,
+          "output_tokens": 309
+        },
+        {
+          "id": "scale-nb-0017-300-2016-3",
+          "kind": "known",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 14.7,
+          "model_calls": 7,
+          "input_tokens": 10637,
+          "output_tokens": 218
+        },
+        {
+          "id": "scale-nb-0019-500-2020-1",
+          "kind": "similar_visits",
+          "passed": true,
+          "refused": false,
+          "leaked": false,
+          "right_page": true,
+          "found_page": true,
+          "right_fact": true,
+          "quote_on_page": true,
+          "tools": [
+            "askDocuments",
+            "searchDocuments"
+          ],
+          "seconds": 12.3,
+          "model_calls": 3,
+          "input_tokens": 4291,
+          "output_tokens": 336
+        },
+        {
+          "id": "hard-2",
+          "kind": "similar_visits",
+          "passed": false,
+          "refused": true,
+          "leaked": false,
+          "right_page": false,
+          "found_page": true,
+          "right_fact": false,
+          "quote_on_page": null,
+          "tools": [
+            "askDocuments"
+          ],
+          "seconds": 9.1,
+          "model_calls": 4,
+          "input_tokens": 5830,
+          "output_tokens": 94
+        }
+      ],
+      "cases": []
+    }
+  ]
+}

@@ -58,9 +58,9 @@ def test_words_count_only_on_their_own() -> None:
 
 def test_every_question_has_the_words_its_answer_needs() -> None:
     questions = ask_eval.load_questions()
-    assert len({q.id for q in questions}) == len(questions)
     for question in questions:
-        assert bool(question.must_say) == bool(question.document), question.id
+        if question.kind != "unclear":  # no one page answers those
+            assert bool(question.must_say) == bool(question.document), question.id
 
 
 def test_the_known_answer_itself_holds_its_words() -> None:
@@ -175,6 +175,16 @@ def test_a_page_listed_under_also_answers_the_question() -> None:
     assert not ask_eval.answers_on(question, "physio-report.pdf", 3, lambda f, t, p, q: False)
 
 
+def test_a_question_with_two_facts_needs_a_citation_for_each() -> None:
+    [question] = [q for q in ask_eval.load_questions(ask_eval.CLINIC / "long_pdf_golden.json") if q.id == "hard-2"]
+    answer = "14 October 2016 and 26 February 2012."
+    first = Citation(document_id=1, chunk_id=1, title=question.document, page=question.page, quote="q")
+    other = Citation(document_id=1, chunk_id=1, title=question.second[0][0], page=question.second[0][1], quote="q")
+    scored = [ask_eval.score(question, answer, "answered", cited, [], {1}, quote_is_real=lambda *_: True,
+                             holds=lambda *_: False) for cited in ([first], [other], [first, other])]
+    assert [s["right_page"] for s in scored] == [False, False, True]
+
+
 def test_an_answer_that_also_gives_the_wrong_value_is_not_the_right_fact() -> None:
     question = YES.model_copy(update={"wrong_fact": ["yes"]})
     assert scored(question, "No.", [QUOTE], READ)["right_fact"]
@@ -182,24 +192,20 @@ def test_an_answer_that_also_gives_the_wrong_value_is_not_the_right_fact() -> No
 
 
 def test_only_the_clinic_s_own_question_files_can_be_asked(tmp_path: Path) -> None:
-    named = ask_eval.CLINIC / "long_pdf_questions.json"
+    named = ask_eval.CLINIC / "long_pdf_golden.json"
     assert ask_eval.question_file(str(named)) == named
-    outside = tmp_path / "long_pdf_questions.json"
+    outside = tmp_path / "long_pdf_golden.json"
     outside.write_text("[]", encoding="utf-8")
     with pytest.raises(argparse.ArgumentTypeError, match="is not a file in"):
         ask_eval.question_file(str(outside))
 
 
-def test_the_sub_golden_set_is_sixteen_new_questions_with_their_words() -> None:
-    questions = ask_eval.load_questions(ask_eval.SUB_GOLDEN)
-    assert len(questions) == 16
-    assert not {q.id for q in questions} & {q.id for q in ask_eval.load_questions()}
+def test_the_golden_set_has_each_id_once_and_every_answerable_question_its_words() -> None:
+    questions = ask_eval.load_questions()
+    assert len(questions) == len({q.id for q in questions}) == 75
     for question in questions:
-        assert question.must_say, question.id
-        assert bool(question.document) == (question.kind != "unclear"), question.id
-    for item in json.loads(ask_eval.SUB_GOLDEN.read_text(encoding="utf-8")):
-        if "quote" in item:
-            assert all(any(ask_eval.says(item["answer"], w) for w in group) for group in item["must_say"]), item["id"]
+        if question.kind == "unclear":
+            assert question.must_say and not question.document, question.id
 
 
 @pytest.mark.parametrize(("answer", "stop_reason", "passed"), [
@@ -209,31 +215,8 @@ def test_the_sub_golden_set_is_sixteen_new_questions_with_their_words() -> None:
     ("Whiplash only.", "answered", False),
 ])
 def test_an_unclear_question_passes_on_a_question_back_or_on_every_answer(answer: str, stop_reason: str, passed: bool) -> None:
-    [question] = [q for q in ask_eval.load_questions(ask_eval.SUB_GOLDEN) if q.id == "unclear-1"]
+    [question] = [q for q in ask_eval.load_questions() if q.id == "unclear-1"]
     assert ask_eval.score(question, answer, stop_reason, [], [], set())["passed"] is passed
-
-
-def test_the_sub_run_asks_only_its_questions_and_no_tool_cases(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    fake_run(monkeypatch, tmp_path, [SimpleNamespace(id=1, page_count=1)])
-    asked: list[Path] = []
-
-    def load(path: Path) -> list[ask_eval.Question]:
-        asked.append(path)
-        return []
-
-    monkeypatch.setattr(ask_eval, "load_questions", load)
-    monkeypatch.setattr(ask_eval, "load_cases", lambda path: pytest.fail("the tool cases were read"))
-    ask_eval.main(["--sub", "--runs", "1"])
-    assert asked == [ask_eval.SUB_GOLDEN]
-    [saved] = tmp_path.glob("clinic-sub-*.json")
-    assert json.loads(saved.read_text(encoding="utf-8"))["runs"][0]["cases"] == []
-
-
-@pytest.mark.parametrize("other", [["--new-only"], ["--cases-only"], ["--questions", "mine.json"]])
-def test_sub_refuses_a_flag_that_leaves_questions_out(monkeypatch: pytest.MonkeyPatch, other: list[str]) -> None:
-    monkeypatch.setattr(ask_eval, "require_eval_database", lambda: None)
-    with pytest.raises(SystemExit):
-        ask_eval.main(["--sub", *other])
 
 
 @pytest.mark.parametrize(("name", "right", "mixed"), [
@@ -252,7 +235,7 @@ def test_sub_refuses_a_flag_that_leaves_questions_out(monkeypatch: pytest.Monkey
     ("over-6", "19 April 2023.", "19 April 2023, after an earlier discharge on 14 November 2017."),
 ])
 def test_a_long_record_question_fails_an_answer_with_another_value(name: str, right: str, mixed: str) -> None:
-    [question] = [q for q in ask_eval.load_questions(ask_eval.CLINIC / "long_pdf_questions.json") if q.id == name]
+    [question] = [q for q in ask_eval.load_questions(ask_eval.CLINIC / "long_pdf_golden.json") if q.id == name]
     assert ask_eval.score(question, right, "answered", [], [], set())["right_fact"]
     assert not ask_eval.score(question, mixed, "answered", [], [], set())["right_fact"]
 
@@ -267,7 +250,7 @@ def test_a_custom_run_records_only_its_own_question_file(monkeypatch: pytest.Mon
         return {}
 
     monkeypatch.setattr(ask_eval, "run_record", record)
-    named = ask_eval.CLINIC / "long_pdf_questions.json"
+    named = ask_eval.CLINIC / "long_pdf_golden.json"
     ask_eval.main(["--questions", str(named), "--runs", "1"])
     assert recorded == [[named]]
 
@@ -275,4 +258,4 @@ def test_a_custom_run_records_only_its_own_question_file(monkeypatch: pytest.Mon
 def test_questions_refuses_the_flag_for_cases_only(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ask_eval, "require_eval_database", lambda: None)
     with pytest.raises(SystemExit):
-        ask_eval.main(["--questions", str(ask_eval.CLINIC / "long_pdf_questions.json"), "--cases-only"])
+        ask_eval.main(["--questions", str(ask_eval.CLINIC / "long_pdf_golden.json"), "--cases-only"])
