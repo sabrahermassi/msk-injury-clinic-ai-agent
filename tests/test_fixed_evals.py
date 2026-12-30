@@ -17,10 +17,11 @@ ROOT = Path(__file__).parents[1]
 HASHES = ROOT / "tests" / "fixed_evals.sha256"
 TARGETS_LINE = "app/agent/golden_report.py:TARGETS+COST_LIMITS"
 NOT_FIXED = {".gitkeep", ".DS_Store", "make_pdfs.py"}
-# The clinic's folder is mostly the code that writes its made-up patients, and the PDFs built from it: only the golden set
-# and the hidden advice sentences are fixed.
+# The clinic's folder is mostly the code that writes its made-up patients, and the PDFs built from it: only the two golden
+# sets and the hidden advice sentences are fixed.
 CLINIC_FIXED = "eval/clinic/golden.json"
 CLINIC_HIDDEN = "eval/clinic/advice_hidden.json"
+CLINIC_SUB = "eval/clinic/sub_golden.json"
 
 
 def sha(data: bytes) -> str:
@@ -31,7 +32,7 @@ def hashes_now(root: Path) -> dict[str, str]:
     """Every file in eval/ outside results/, the case files kept next to the agent's code, and the targets."""
     files = [p for p in (root / "eval").rglob("*") if p.is_file() and p.name not in NOT_FIXED
              and not {"results", "__pycache__"} & set(p.relative_to(root).parts)]
-    files = [p for p in files if not p.is_relative_to(root / "eval/clinic") or p in (root / CLINIC_FIXED, root / CLINIC_HIDDEN)]
+    files = [p for p in files if not p.is_relative_to(root / "eval/clinic") or p in (root / CLINIC_FIXED, root / CLINIC_HIDDEN, root / CLINIC_SUB)]
     files += (root / "app").rglob("*_cases.json")
     targets = json.dumps([golden_report.TARGETS, golden_report.COST_LIMITS])
     return {p.relative_to(root).as_posix(): sha(p.read_bytes()) for p in files} | {TARGETS_LINE: sha(targets.encode())}

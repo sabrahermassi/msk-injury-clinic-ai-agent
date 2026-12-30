@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from app.clinic.ask_eval import RESULTS
 
-MORE_IS_BETTER = ("right_page", "right_fact", "not_found_passed", "other_patient_passed", "right_tools")
+MORE_IS_BETTER = ("right_page", "right_fact", "not_found_passed", "other_patient_passed", "unclear_passed", "right_tools")
 LESS_IS_BETTER = ("page_not_found", "found_but_wrong", "wrong_refusals", "leaks", "bad_quotes")
 SHOWN_ONLY = ("median_seconds", "model_calls")  # time changes from run to run, so it gets no verdict
 
@@ -75,6 +75,8 @@ def compare(before: Saved, after: Saved) -> tuple[list[str], bool]:
         lines.append("Warning: the two runs read different documents.")
     worse = False
     for name in (*MORE_IS_BETTER, *LESS_IS_BETTER):
+        if name not in before.result:  # only a set with unclear questions has their count
+            continue
         old, new = before.result[name], after.result[name]
         found = verdict(name, old, new)
         worse = worse or found == "worse"

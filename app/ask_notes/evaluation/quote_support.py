@@ -17,6 +17,7 @@ from typing import Literal
 from pydantic import BaseModel, TypeAdapter
 
 from app.ask_notes.evaluation.judge_check import as_chunks
+from app.ask_notes.ingest_document import write_file
 from app.core.env import require_env
 from app.core.run_record import run_record
 from app.rag_evals.judge import judge
@@ -104,7 +105,7 @@ def main() -> None:
     RESULTS.mkdir(parents=True, exist_ok=True)
     path = RESULTS / f"quote-support-{model.replace(':', '-').replace('/', '-')}-{time.strftime('%Y%m%d-%H%M')}.json"
     saved = {**made_with, "summary": summary.model_dump(), "rows": [r.model_dump() for r in rows]}
-    path.write_text(json.dumps(saved, indent=2) + "\n", encoding="utf-8")
+    write_file(path, (json.dumps(saved, indent=2) + "\n").encode())
     print(f"Saved {path}")
 
 

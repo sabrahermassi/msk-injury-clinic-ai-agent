@@ -206,7 +206,7 @@ uv run --env-file .env python -m app.clinic.load_fake
 
 - The first builds the blank templates (`docs/clinic/templates/`) and each patient's PDFs (`eval/clinic/patients/`, not in git).
   It needs macOS with Google Chrome.
-- The second checks that each known answer (`eval/clinic/golden.json`) is on the page it names.
+- The second checks that each known answer (`eval/clinic/golden.json` and `sub_golden.json`) is on the page it names.
 - The third adds the made-up patients and queues their PDFs for the worker. Each patient's id comes from their folder, and a
   PDF is found by its file name, so running it twice adds nothing. To load rebuilt PDFs, remove the patient first.
   Staff still have to be assigned to them (`app.clinic.manage assign`).
@@ -223,6 +223,12 @@ uv run --env-file .env.eval python -m app.clinic.ask_eval
 
 The last asks the clinic's golden set (`eval/clinic/golden.json`) and the cases in
 `app/clinic/tool_choice_cases.json`, three times. The numbers to compare with are in the [baseline](baseline.md), with the command for its search and latency tables.
+
+`--sub` on that command asks only the 16 extra questions in `eval/clinic/sub_golden.json`, without the tool-choice
+cases, and saves them as `clinic-sub-*.json`. An unclear question passes when the agent asks which scan or operation is
+meant, or answers for all of them. Word matching can pass a reversed answer to `differ-1`, so read that one with
+`--save-answers`.
+`--sub` can't be used with `--new-only` or `--cases-only`.
 
 | It reports | How code decides |
 | --- | --- |
