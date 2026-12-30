@@ -8,9 +8,11 @@ import logging
 import os
 import sys
 import threading
+import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +24,7 @@ from app.api import app
 from app.ask_notes import ingest_document as ingest
 from app.ask_notes import dead_jobs, jobs, worker
 from app.ask_notes.ingest_document import delete_document, file_hash, list_documents
-from app.ask_notes.pdf_check import REFUSALS, PdfRefused
+from app.ask_notes.pdf_check import MAX_CHILDREN, REFUSALS, PdfRefused, check_pdf_isolated
 from app.ask_notes.retrieve import retrieve
 from app.ask_notes.setup_db import setup_db
 from app.core.db import connect
@@ -52,6 +54,7 @@ def empty_queue(monkeypatch: pytest.MonkeyPatch, models: Models) -> Iterator[Non
     with connect() as conn:
         conn.execute("DELETE FROM jobs")
     remove_rows(TEST_USER)
+    worker.in_hand.clear()
     yield
     remove_rows(TEST_USER)
 
@@ -299,6 +302,71 @@ def test_a_worker_stopped_in_the_middle_saves_the_pdf_once_after_a_restart(monke
 
     assert len(list_documents(TEST_USER)) == 1 and listed()[0]["state"] == "done" and listed()[0]["tries"] == 2
     assert [p.suffix for p in ingest.DOCS_DIR.rglob("*") if p.is_file()] == [".pdf"]
+
+
+def test_a_job_whose_claim_lost_its_answer_is_still_taken_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    @contextmanager
+    def lost(**kwargs: Any) -> Iterator[psycopg.Connection]:
+        with connect(**kwargs) as conn:
+            yield conn
+        raise psycopg.OperationalError  # saved, but the worker never hears it
+
+    upload()
+    with monkeypatch.context() as patch:
+        patch.setattr(worker, "connect", lost)
+        with pytest.raises(psycopg.OperationalError):
+            worker.claim()
+    job = worker.in_hand.pop(threading.get_ident())
+
+    worker.requeue_stopped(job)
+
+    assert listed()[0]["state"] == "waiting"
+
+
+def test_a_late_recovery_leaves_a_newer_try_or_another_threads_job(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(worker, "in_hand", {})
+    upload()
+    first = worker.claim()
+    assert first is not None
+    worker.requeue_stopped(first)
+    second = worker.claim()
+    assert second is not None
+
+    worker.requeue_stopped(first)
+    assert listed()[0]["state"] == "running"
+
+    worker.in_hand[-1] = second  # another thread is on it
+    worker.requeue_stopped(second)
+    assert listed()[0]["state"] == "running"
+
+
+def test_the_workers_threads_wait_their_turn_for_the_check_and_the_model(monkeypatch: pytest.MonkeyPatch,
+                                                                         models: Models) -> None:  # noqa: F811
+    real_check, real_fields = check_pdf_isolated, models.fields_of
+    now = {"check": 0, "model": 0}
+    most = dict(now)
+    counting = threading.Lock()
+
+    def counted(name: str, work: Callable[..., Any]) -> Callable[..., Any]:
+        def run(*args: Any, **kwargs: Any) -> Any:
+            with counting:
+                now[name] += 1
+                most[name] = max(most[name], now[name])
+            try:
+                time.sleep(0.05)
+                return work(*args, **kwargs)
+            finally:
+                with counting:
+                    now[name] -= 1
+        return run
+
+    monkeypatch.setattr(ingest, "check_pdf_isolated", counted("check", real_check))
+    monkeypatch.setattr(ingest, "fields_of", counted("model", real_fields))
+
+    with ThreadPoolExecutor(5) as pool:
+        list(pool.map(lambda _: ingest.read_and_embed(pdf(), MODEL), range(5)))
+
+    assert most["check"] <= MAX_CHILDREN and most["model"] == 1
 
 
 def test_a_job_started_4_times_is_dead_and_keeps_its_file() -> None:
@@ -616,3 +684,81 @@ def test_a_half_done_upload_goes_with_its_file_and_is_counted_in_the_log(caplog:
 
     assert listed() == [] and not waiting_file(sha).exists()
     assert "removed 1 half-done uploads" in caplog.text and "secret-name" not in caplog.text
+
+
+def test_a_worker_takes_back_only_its_own_job() -> None:
+    upload()
+    upload(data=pdf("02-shoulder-letter.pdf"), name="02-shoulder-letter.pdf")
+    first, second = worker.claim(), worker.claim()
+    assert first is not None and second is not None
+    worker.requeue_stopped(first)
+    states = {int(str(row[0])): row[1] for row in (one("SELECT id, state FROM jobs WHERE id = %s", job.id) for job in (first, second))
+              if row is not None}
+    assert states == {first.id: "waiting", second.id: "running"}
+
+
+def test_workers_at_once_read_different_pdfs(monkeypatch: pytest.MonkeyPatch, models: Models) -> None:  # noqa: F811
+    upload()
+    upload(data=pdf("02-shoulder-letter.pdf"), name="02-shoulder-letter.pdf")
+    threads = [threading.Thread(target=run_all) for _ in range(3)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=60)
+    assert len(list_documents(TEST_USER)) == 2
+    assert [(job["state"], job["tries"]) for job in listed()] == [("done", 1), ("done", 1)]
+
+
+@pytest.mark.parametrize(("argv", "workers"), [([], 1), (["--workers", "3"], 3)])
+def test_the_number_of_workers_is_read_from_the_command(argv: list[str], workers: int) -> None:
+    assert worker.workers_of(argv) == workers
+
+
+class Left(BaseException):
+    """The only way out of a worker's loop."""
+
+
+def test_workers_3_starts_three_loops_and_only_one_cleans_the_log(monkeypatch: pytest.MonkeyPatch) -> None:
+    started: list[bool] = []
+    all_in = threading.Barrier(3, timeout=10)
+
+    def work(embed_model: str, cleans_log: bool) -> None:
+        started.append(cleans_log)
+        all_in.wait()
+        if cleans_log:
+            raise Left
+
+    for name in ("use_own_database_user", "install_log_redaction", "requeue_stopped", "clean_up"):
+        monkeypatch.setattr(worker, name, lambda: None)
+    monkeypatch.setattr("app.core.step_log.setup", lambda: None)
+    monkeypatch.setattr("app.core.tracing.setup", lambda: None)
+    monkeypatch.setattr(worker, "keep_reporting", lambda worker_id, stop: None)
+    monkeypatch.setenv("EMBED_MODEL", MODEL)
+    monkeypatch.setattr(worker, "work", work)
+    with pytest.raises(Left):
+        worker.main(["--workers", "3"])
+    assert sorted(started) == [False, False, True]
+
+
+def test_a_crash_inside_a_workers_loop_requeues_only_its_own_job(monkeypatch: pytest.MonkeyPatch) -> None:
+    upload()
+    upload(data=pdf("02-shoulder-letter.pdf"), name="02-shoulder-letter.pdf")
+    other = worker.claim()  # another worker is reading this one
+    assert other is not None
+    worker.in_hand[-1] = worker.in_hand.pop(threading.get_ident())
+    crashed: list[int] = []
+
+    def crash(job: worker.Claimed, embed_model: str) -> None:
+        crashed.append(job.id)
+        raise RuntimeError("made up")
+
+    def sleep(seconds: float) -> None:
+        if (one("SELECT state FROM jobs WHERE id = %s", crashed[0]) or ("",))[0] == "waiting":
+            raise Left
+
+    monkeypatch.setattr(worker, "process", crash)
+    monkeypatch.setattr("app.ask_notes.worker.time.sleep", sleep)
+    monkeypatch.setattr(worker, "claim", lambda real=worker.claim: None if crashed else real())
+    with pytest.raises(Left):
+        worker.work(MODEL, False)
+    assert one("SELECT state FROM jobs WHERE id = %s", other.id) == ("running",)

@@ -13,6 +13,7 @@ import hashlib
 import logging
 import os
 import secrets
+import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -23,7 +24,16 @@ from typing import Literal
 import psycopg
 from pydantic import BaseModel
 
-from app.ask_notes.pdf_check import JOURNAL, Limits, PdfRefused, check_bytes, check_pdf_isolated, limits_of
+from app.ask_notes.pdf_check import (
+    JOURNAL,
+    MAX_CHILDREN,
+    Limits,
+    PdfRefused,
+    PdfText,
+    check_bytes,
+    check_pdf_isolated,
+    limits_of,
+)
 from app.ask_notes.pdf_chunker import chunk_pdf, join_small_chunks
 from app.ask_notes.pdf_fields import DocumentFields, FieldsFailed, fields_of
 from app.ask_notes.pdf_prefix import texts_to_embed
@@ -197,21 +207,32 @@ def refuse_for(error: Exception) -> PdfRefused:
     return PdfRefused("fields_failed" if isinstance(error, FieldsFailed) else "model_down")
 
 
+# The worker's threads share these. Both limits are elapsed time, so waiting a turn inside one would count against it.
+checks = threading.BoundedSemaphore(MAX_CHILDREN)  # the text check
+model_turn = threading.Lock()  # Ollama answers one request at a time, and its queue counts in the 60 s limit
+
+
+def checked(data: bytes, limits: Limits) -> PdfText:
+    with checks:
+        return check_pdf_isolated(data, limits=limits)
+
+
 @logged
 def read_and_embed(data: bytes, embed_model: str, limits: Limits = JOURNAL) -> tuple[int, list[int], DocumentFields, list[tuple[int, str | None, str, list[float]]]]:
     """The slow part, outside any transaction: the text check, the chunks, the 8 fields, the vectors.
     Returns the page count, the pages with no text, the fields and (page, section title, text, vector) per chunk, in order."""
-    text = check_pdf_isolated(data, limits=limits)
+    text = checked(data, limits)
     chunks = chunk_pdf(text.layout)
     if not chunks:
         raise PdfRefused("unreadable")  # text, but no passage Ask could ever use: saving it would be a success that does nothing
     try:
-        fields = fields_of(chunks)  # from the sections as cut: joined, the model failed to read one test PDF's fields
-        chunks = join_small_chunks(chunks, fields.body_part)
-        vectors: list[list[float]] = []
-        to_embed = texts_to_embed(fields, chunks)
-        for start in range(0, len(to_embed), EMBED_BATCH):
-            vectors += embed_documents(to_embed[start : start + EMBED_BATCH], embed_model)
+        with model_turn:
+            fields = fields_of(chunks)  # from the sections as cut: joined, the model failed to read one test PDF's fields
+            chunks = join_small_chunks(chunks, fields.body_part)
+            vectors: list[list[float]] = []
+            to_embed = texts_to_embed(fields, chunks)
+            for start in range(0, len(to_embed), EMBED_BATCH):
+                vectors += embed_documents(to_embed[start : start + EMBED_BATCH], embed_model)
     except (FieldsFailed, ModelUnavailableError) as error:
         logger.warning("document not read: %s", type(error).__name__)
         raise refuse_for(error) from error
@@ -240,7 +261,7 @@ def saved_again(data: bytes, sha: str, embed_model: str, user_id: str) -> Upload
     # Blank pages are not saved, so they are found again: the first upload's answer, with its warning, may never have arrived.
     # If this check fails, the document is still saved, so the answer is the document without the list.
     try:
-        blank_pages = check_pdf_isolated(data, limits=limits_of(user_id)).blank_pages
+        blank_pages = checked(data, limits_of(user_id)).blank_pages
     except PdfRefused as error:
         logger.warning("blank pages of a saved document not checked: %s", error.code)
         blank_pages = []

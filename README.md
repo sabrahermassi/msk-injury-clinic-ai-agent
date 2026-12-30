@@ -222,7 +222,7 @@ To test a server for hosting, with made-up data only: [server test](docs/redesig
 
 Open http://localhost:5173.
 
-An uploaded PDF waits until the worker reads it, so without terminal 5 it stays on "Waiting". Run one worker only.
+An uploaded PDF waits until the worker reads it, so without terminal 5 it stays on "Waiting". Run one worker process only; `--workers 3` takes 3 jobs at once, but at most 2 PDFs are parsed at a time and the model reads one at a time.
 
 To see whether the app can answer, ask `http://localhost:3000/api/ready`. It says `ready`, or `not ready` when the database, Ollama, a model or the worker is missing. The part is named in the Python terminal's log, and by `http://localhost:8000/ready`. `/api/health` only says that the TS API is running.
 

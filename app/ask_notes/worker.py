@@ -1,15 +1,19 @@
-"""The worker: reads the PDFs that wait in the jobs table, one at a time, because one Ollama answers one request at a time.
+"""The worker: reads the PDFs that wait in the jobs table.
 
-    uv run --env-file .env python -m app.ask_notes.worker
+    uv run --env-file .env python -m app.ask_notes.worker [--workers 3]
+
+`--workers` takes that many jobs at once. At most 2 PDFs are parsed at a time, and one job calls the model at a time.
 
 It runs as WORKER_DATABASE_URL's user when that is set (setup_db creates it), else as DATABASE_URL's.
-Run one only. When it starts, it puts a job left `running` back to `waiting`, to be taken again at once.
+Run one of these processes only. When it starts, it puts a job left `running` back to `waiting`, to be taken again at once.
 A temporary failure is tried again after a wait; the last try makes the job `dead` (dead_jobs.py starts it again).
 """
 
+import argparse
 import logging
 import os
 import random
+import sys
 import threading
 import time
 import uuid
@@ -28,6 +32,7 @@ from app.core.redact import install_log_redaction
 
 logger = logging.getLogger(__name__)
 
+MAX_WORKERS = 8  # each one reading a PDF can take 220 MB more on Linux
 IDLE_S = 2.0  # how often an idle worker looks for a job
 MAX_TRIES = 4  # a job started this often without finishing is `dead`
 WAITS_S = (30, 120, 600)  # before the 2nd, 3rd and 4th try
@@ -36,6 +41,7 @@ LOG_CLEAN_UP_S = 24 * 60 * 60
 REPORT_S = 20.0  # how often the worker says it is alive; the ready check allows 60 s
 JITTER = 0.2  # each wait is up to this much shorter or longer, so jobs don't all come back at once
 RETRIED = {"model_down", "fields_failed", "save_failed"}  # every other refusal gives the same answer each time
+in_hand: dict[int, "Claimed"] = {}  # thread id -> the job that thread is on
 
 
 @dataclass(frozen=True)
@@ -51,14 +57,25 @@ class JobGone(Exception):
     """The job is no longer `running`, so what was read is not saved."""
 
 
-def requeue_stopped() -> None:
-    """A job still `running` was left by a worker that stopped. Every user's: there is one worker."""
+def requeue_stopped(job: Claimed | None = None) -> None:
+    """A job still `running` was left by a worker that stopped. Every user's, when the process starts; else only this try of
+    `job`, and not one another thread is on: a claim whose commit failed can be taken again with the same try number."""
+    job_id = tries = None
+    if job is not None:
+        if any(other.id == job.id for thread, other in list(in_hand.items()) if thread != threading.get_ident()):
+            return
+        job_id, tries = job.id, job.tries
     with connect(with_vectors=False) as conn:
         conn.execute(
-            "UPDATE jobs SET state = 'dead', code = 'save_failed', finished_at = now() WHERE state = 'running' AND tries >= %s",
-            (MAX_TRIES,),
+            "UPDATE jobs SET state = 'dead', code = 'save_failed', finished_at = now()"
+            " WHERE state = 'running' AND tries >= %s AND id = coalesce(%s::bigint, id) AND tries = coalesce(%s::int, tries)",
+            (MAX_TRIES, job_id, tries),
         )
-        conn.execute("UPDATE jobs SET state = 'waiting' WHERE state = 'running'")
+        conn.execute(
+            "UPDATE jobs SET state = 'waiting'"
+            " WHERE state = 'running' AND id = coalesce(%s::bigint, id) AND tries = coalesce(%s::int, tries)",
+            (job_id, tries),
+        )
 
 
 def clean_up() -> None:
@@ -121,7 +138,10 @@ def claim() -> Claimed | None:
             " ORDER BY created_at, id FOR UPDATE SKIP LOCKED LIMIT 1)"
             " RETURNING id, user_id, file_hash, original_name, tries"
         ).fetchone()
-    return None if row is None else Claimed(int(row[0]), str(row[1]), str(row[2]), str(row[3]), int(row[4]))
+        job = None if row is None else Claimed(int(row[0]), str(row[1]), str(row[2]), str(row[3]), int(row[4]))
+        if job is not None:  # before the commit: if its answer is lost, the job is still known and can be requeued
+            in_hand[threading.get_ident()] = job
+    return job
 
 
 def fail(job: Claimed, code: str, state: Literal["failed", "dead"] = "failed") -> None:
@@ -209,6 +229,7 @@ def run_next(embed_model: str) -> bool:
     job = claim()
     if job is not None:
         process(job, embed_model)
+        in_hand.pop(threading.get_ident(), None)
     clean_up()
     return job is not None
 
@@ -222,33 +243,52 @@ def use_own_database_user() -> None:
         os.environ.pop(name, None)  # noqa: TID251 - nothing in this process reads them again
 
 
-def main() -> None:
+def work(embed_model: str, cleans_log: bool) -> None:
+    """One worker's loop. One of them also deletes old query log rows."""
+    log_cleaned = float("-inf")
+    while True:
+        try:
+            if cleans_log and time.monotonic() - log_cleaned >= LOG_CLEAN_UP_S:
+                log_cleaned = time.monotonic()
+                clean_query_log()
+            if failed := in_hand.get(threading.get_ident()):
+                requeue_stopped(failed)  # tried again, at most MAX_TRIES times
+                in_hand.pop(threading.get_ident(), None)
+            if run_next(embed_model):
+                continue
+        except Exception as error:  # noqa: BLE001 - one bad job, or a database that is down, must not stop the worker
+            logger.error("worker: %s", type(error).__name__)
+        time.sleep(IDLE_S)
+
+
+def workers_of(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description="Read the PDFs that wait in the jobs table.")
+    parser.add_argument("--workers", type=int, default=1, choices=range(1, MAX_WORKERS + 1), help="PDFs read at once")
+    return int(parser.parse_args(argv).workers)
+
+
+def main(argv: list[str] | None = None) -> None:
+    workers = workers_of(argv or [])
     use_own_database_user()
     install_log_redaction()
     step_log.setup()
     tracing.setup()
     embed_model = require_env("EMBED_MODEL")
-    stopped = True  # a job may be left `running`
-    logger.info("worker started")
+    logger.info("worker started, %s at once", workers)
     # A random id: a computer's name can hold its owner's name.
     threading.Thread(target=keep_reporting, args=(uuid.uuid4().hex, threading.Event()), daemon=True).start()
-    log_cleaned = float("-inf")
-    while True:
+    while True:  # before any worker takes a job, so only a stopped process's jobs are taken back
         try:
-            if time.monotonic() - log_cleaned >= LOG_CLEAN_UP_S:
-                log_cleaned = time.monotonic()
-                clean_query_log()
-            if stopped:
-                requeue_stopped()
-                clean_up()
-                stopped = False
-            if run_next(embed_model):
-                continue
-        except Exception as error:  # noqa: BLE001 - one bad job, or a database that is down, must not stop the worker
+            requeue_stopped()
+            clean_up()
+            break
+        except Exception as error:  # noqa: BLE001 - a database that is down must not stop the worker
             logger.error("worker: %s", type(error).__name__)
-            stopped = True  # the job it was on is tried again, at most MAX_TRIES times
-        time.sleep(IDLE_S)
+            time.sleep(IDLE_S)
+    for _ in range(workers - 1):
+        threading.Thread(target=work, args=(embed_model, False), daemon=True).start()
+    work(embed_model, True)
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])
