@@ -10,7 +10,7 @@ export default function Brand() {
         </Icon>
       </span>
       <span>
-        <span className="brand-name">MSKQuery AI</span>
+        <span className="brand-name">MSK Query AI</span>
         <small>Answers from your patients' documents, with the page</small>
       </span>
     </div>

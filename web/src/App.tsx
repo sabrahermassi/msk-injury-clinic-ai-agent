@@ -132,7 +132,7 @@ function App({
         >
           <MenuIcon />
         </button>
-        <span className="brand-name">MSKQuery AI</span>
+        <span className="brand-name">MSK Query AI</span>
       </header>
 
       <aside className={menuOpen ? "sidebar open" : "sidebar"}>

@@ -1,5 +1,5 @@
 ---
-name: MSKQuery AI
+name: MSK Query AI
 description: A calm, sage and forest-green workspace for clinical records.
 colors:
   bg: "#f2f5f2"
@@ -85,7 +85,7 @@ components:
     padding: "4px 10px"
 ---
 
-# Design System: MSKQuery AI
+# Design System: MSK Query AI
 
 ## Overview
 

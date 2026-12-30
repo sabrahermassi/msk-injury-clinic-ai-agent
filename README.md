@@ -1,6 +1,6 @@
-# MSKQuery AI
+# MSK Query AI
 
-MSKQuery AI: an AI agent for clinicians. Pick a patient, ask about their medical PDFs, and get an answer with the document, page and quote. It also keeps your own notes.
+MSK Query AI: an AI agent for clinicians. Pick a patient, ask about their medical PDFs, and get an answer with the document, page and quote. It also keeps your own notes.
 
 The [clinic demo](docs/clinic/README.md) is partly built: roles, patients, the routes for their PDFs, the Patient files page and asking about a patient on the Ask page.
 
