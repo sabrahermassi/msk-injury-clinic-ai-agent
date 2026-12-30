@@ -8,6 +8,7 @@ It searches with each question's own words; the agent writes its own, so a real 
 
 import argparse
 import json
+import os
 import statistics
 import urllib.parse
 import urllib.request
@@ -19,7 +20,7 @@ from typing import Any
 from app.ask_notes.answer import search_chunks
 from app.ask_notes.best_search import RERANK_CUTOFF, retriever
 from app.ask_notes.retrieve import RetrievedChunk
-from app.clinic.ask_eval import Question, answers_on, load_questions, one_form, page_holds, patient_ids
+from app.clinic.ask_eval import RESULTS, Question, answers_on, load_questions, one_form, page_holds, patient_ids
 from app.clinic.tools import FOUND
 from app.core import tracing
 from app.core.database_guard import require_eval_database
@@ -115,6 +116,14 @@ def read_spans(phoenix: str, since: datetime) -> list[dict[str, Any]]:
         query["cursor"] = page["next_cursor"]
 
 
+def local_phoenix(address: str) -> str:
+    """The address is rebuilt from its port alone, so a command can't send the script to another machine."""
+    parts = urllib.parse.urlsplit(address)
+    if parts.scheme != "http" or parts.hostname not in ("127.0.0.1", "localhost") or parts.port is None:
+        raise argparse.ArgumentTypeError("use the Phoenix on this machine, for example http://127.0.0.1:6007")
+    return f"http://127.0.0.1:{int(parts.port)}"
+
+
 def run_report(path: Path, phoenix: str | None) -> None:
     rows = [row for run in json.loads(path.read_text(encoding="utf-8"))["runs"] for row in run["rows"]]
     print("\nper question")
@@ -132,11 +141,11 @@ def run_report(path: Path, phoenix: str | None) -> None:
 def main(argv: list[str] | None = None) -> None:
     require_eval_database()
     parser = argparse.ArgumentParser(description="Score the clinic's search, and time a saved run.")
-    parser.add_argument("run", type=Path, help="a saved result of app.clinic.ask_eval")
-    parser.add_argument("--traces", help="the Phoenix that was running during the run, for example http://127.0.0.1:6007")
+    parser.add_argument("run", help="the file name of a saved result of app.clinic.ask_eval, in eval/clinic/results/")
+    parser.add_argument("--traces", type=local_phoenix, help="the Phoenix that was running during the run, for example http://127.0.0.1:6007")
     args = parser.parse_args(argv)
     search_report()
-    run_report(args.run, args.traces)
+    run_report(RESULTS / os.path.basename(args.run), args.traces)  # nothing outside the results folder
 
 
 if __name__ == "__main__":

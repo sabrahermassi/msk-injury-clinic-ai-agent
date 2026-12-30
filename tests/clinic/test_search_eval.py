@@ -1,6 +1,9 @@
 """The numbers of the clinic's search check, on made-up ranks and spans."""
 
+import argparse
 from typing import Any
+
+import pytest
 
 from app.ask_notes.retrieve import RetrievedChunk
 from app.clinic import search_eval
@@ -35,3 +38,10 @@ def test_step_times_keep_only_the_evals_traces() -> None:
 
     spans = [span("eval", "question", 3), span("eval", "model_call", 2), span("app", "model_call", 9)]
     assert search_eval.step_times(spans) == {"question": [3.0], "model_call": [2.0]}
+
+
+def test_traces_come_only_from_a_phoenix_on_this_machine() -> None:
+    assert search_eval.local_phoenix("http://localhost:6007/anything") == "http://127.0.0.1:6007"
+    for address in ("http://example.com:6007", "file:///etc/hosts", "http://127.0.0.1", "http://127.0.0.1@example.com:80"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            search_eval.local_phoenix(address)
