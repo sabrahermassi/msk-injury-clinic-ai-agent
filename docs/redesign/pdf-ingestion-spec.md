@@ -27,7 +27,7 @@ flowchart TD
 
 Each step can stop the upload. Cheap checks come first, and no model runs before the text check passes.
 
-**Two processes.** Steps 1 and 2 run in the upload request, which then saves a job and the file and answers. The worker (`python -m app.ask_notes.worker`) runs steps 3 to 8 for one job at a time, or for up to 8 at once with `--workers` (see the [data model](data-model.md), "Jobs and generations"). Run one such process only. A job started 4 times without finishing is `dead`. A job's file waits in `data/docs/queue/<database name>/`, apart from the saved PDFs, and is removed when no unfinished or `dead` job of that database needs it. The cleanup runs after each job and while the queue is empty.
+**Two processes.** Steps 1 and 2 run in the upload request, which then saves a job and the file and answers. The worker (`python -m app.ask_notes.worker`) runs steps 3 to 8 for one job at a time, or for up to 8 at once with `--workers`, with at most 2 text checks and one job calling the model at a time (see the [data model](data-model.md), "Jobs and generations"). Run one such process only. A job started 4 times without finishing is `dead`. A job's file waits in `data/docs/queue/<database name>/`, apart from the saved PDFs, and is removed when no unfinished or `dead` job of that database needs it. The cleanup runs after each job and while the queue is empty.
 
 | # | Step | Stops with |
 | --- | --- | --- |

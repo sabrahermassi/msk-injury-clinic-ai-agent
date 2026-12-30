@@ -41,6 +41,7 @@ LOG_CLEAN_UP_S = 24 * 60 * 60
 REPORT_S = 20.0  # how often the worker says it is alive; the ready check allows 60 s
 JITTER = 0.2  # each wait is up to this much shorter or longer, so jobs don't all come back at once
 RETRIED = {"model_down", "fields_failed", "save_failed"}  # every other refusal gives the same answer each time
+in_hand: dict[int, "Claimed"] = {}  # thread id -> the job that thread is on
 
 
 @dataclass(frozen=True)
@@ -56,16 +57,25 @@ class JobGone(Exception):
     """The job is no longer `running`, so what was read is not saved."""
 
 
-def requeue_stopped(job_id: int | None = None) -> None:
-    """A job still `running` was left by a worker that stopped. Every user's, when the process starts; else only `job_id`,
-    so one worker never takes back the job another is reading."""
+def requeue_stopped(job: Claimed | None = None) -> None:
+    """A job still `running` was left by a worker that stopped. Every user's, when the process starts; else only this try of
+    `job`, and not one another thread is on: a claim whose commit failed can be taken again with the same try number."""
+    job_id = tries = None
+    if job is not None:
+        if any(other.id == job.id for thread, other in list(in_hand.items()) if thread != threading.get_ident()):
+            return
+        job_id, tries = job.id, job.tries
     with connect(with_vectors=False) as conn:
         conn.execute(
             "UPDATE jobs SET state = 'dead', code = 'save_failed', finished_at = now()"
-            " WHERE state = 'running' AND tries >= %s AND id = coalesce(%s::bigint, id)",
-            (MAX_TRIES, job_id),
+            " WHERE state = 'running' AND tries >= %s AND id = coalesce(%s::bigint, id) AND tries = coalesce(%s::int, tries)",
+            (MAX_TRIES, job_id, tries),
         )
-        conn.execute("UPDATE jobs SET state = 'waiting' WHERE state = 'running' AND id = coalesce(%s::bigint, id)", (job_id,))
+        conn.execute(
+            "UPDATE jobs SET state = 'waiting'"
+            " WHERE state = 'running' AND id = coalesce(%s::bigint, id) AND tries = coalesce(%s::int, tries)",
+            (job_id, tries),
+        )
 
 
 def clean_up() -> None:
@@ -128,7 +138,10 @@ def claim() -> Claimed | None:
             " ORDER BY created_at, id FOR UPDATE SKIP LOCKED LIMIT 1)"
             " RETURNING id, user_id, file_hash, original_name, tries"
         ).fetchone()
-    return None if row is None else Claimed(int(row[0]), str(row[1]), str(row[2]), str(row[3]), int(row[4]))
+        job = None if row is None else Claimed(int(row[0]), str(row[1]), str(row[2]), str(row[3]), int(row[4]))
+        if job is not None:  # before the commit: if its answer is lost, the job is still known and can be requeued
+            in_hand[threading.get_ident()] = job
+    return job
 
 
 def fail(job: Claimed, code: str, state: Literal["failed", "dead"] = "failed") -> None:
@@ -211,16 +224,12 @@ def try_job(job: Claimed, embed_model: str, traced: tracing.Step) -> None:
             logger.info("job %s done", job.id)
 
 
-def run_next(embed_model: str, held: list[int] | None = None) -> bool:
-    """Process one waiting job, if any, then clean up: old jobs expire also while the queue is empty.
-    `held` keeps the job's id while it is read, so the caller can requeue it after an error."""
+def run_next(embed_model: str) -> bool:
+    """Process one waiting job, if any, then clean up: old jobs expire also while the queue is empty."""
     job = claim()
     if job is not None:
-        if held is not None:
-            held.append(job.id)
         process(job, embed_model)
-        if held is not None:
-            held.clear()
+        in_hand.pop(threading.get_ident(), None)
     clean_up()
     return job is not None
 
@@ -236,17 +245,16 @@ def use_own_database_user() -> None:
 
 def work(embed_model: str, cleans_log: bool) -> None:
     """One worker's loop. One of them also deletes old query log rows."""
-    held: list[int] = []  # the job this worker was on when something failed
     log_cleaned = float("-inf")
     while True:
         try:
             if cleans_log and time.monotonic() - log_cleaned >= LOG_CLEAN_UP_S:
                 log_cleaned = time.monotonic()
                 clean_query_log()
-            if held:
-                requeue_stopped(held[0])  # tried again, at most MAX_TRIES times
-                held.clear()
-            if run_next(embed_model, held):
+            if failed := in_hand.get(threading.get_ident()):
+                requeue_stopped(failed)  # tried again, at most MAX_TRIES times
+                in_hand.pop(threading.get_ident(), None)
+            if run_next(embed_model):
                 continue
         except Exception as error:  # noqa: BLE001 - one bad job, or a database that is down, must not stop the worker
             logger.error("worker: %s", type(error).__name__)

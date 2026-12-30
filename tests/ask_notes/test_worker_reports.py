@@ -50,7 +50,7 @@ def test_the_worker_starts_reporting_in_its_own_thread(monkeypatch: pytest.Monke
         seen.append(threading.current_thread())
         reported.set()
 
-    def end(embed_model: str, held: list[int]) -> bool:
+    def end(embed_model: str) -> bool:
         assert reported.wait(5)
         raise KeyboardInterrupt  # the only way out of the worker's loop
 
