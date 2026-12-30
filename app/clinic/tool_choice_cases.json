@@ -6,5 +6,7 @@
   {"id": "ask-3", "question": "How did the pain come back?", "expected": ["askDocuments"]},
   {"id": "page-1", "question": "What does page 2 of the Northbay clinic history say?", "expected": ["listDocuments", "readPage", "askDocuments"]},
   {"id": "find-1", "question": "Which document mentions penicillin, and what does it say?", "expected": ["searchDocuments", "askDocuments"]},
-  {"id": "calc-1", "question": "What is 12 times 6?", "expected": ["calculator"]}
+  {"id": "calc-1", "question": "What is 12 times 6?", "expected": ["calculator"]},
+  {"id": "user-1", "question": "What did it say?", "expected": ["askUser"]},
+  {"id": "user-2", "question": "Compare it with the other one.", "expected": ["askUser"]}
 ]
