@@ -85,6 +85,16 @@ def load_questions(path: Path = GOLDEN) -> list[Question]:
     return TypeAdapter(list[Question]).validate_python(json.loads(path.read_text(encoding="utf-8")))
 
 
+def question_file(asked: str) -> Path:
+    """One of the clinic's own question files: the path used comes from the folder's listing, not from what was typed."""
+    known = {path.resolve(): path for path in CLINIC.glob("*.json")}
+    found = known.get(Path(asked).resolve())
+    if found is None:
+        names = ", ".join(sorted(path.name for path in known.values()))
+        raise argparse.ArgumentTypeError(f"{asked} is not in {CLINIC}: put it there, or ask one of {names}")
+    return found
+
+
 def patient_ids() -> dict[str, str]:
     """Folder name to patient id, as load_fake made them."""
     ids: dict[str, str] = {}
@@ -217,7 +227,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--new-only", action="store_true", help="only the questions that are not of the kind \"known\"")
     parser.add_argument("--cases-only", action="store_true", help="only the tool-choice cases")
     parser.add_argument("--save-answers", action="store_true", help="also save each answer's text, in a second file (-answers.json)")
-    parser.add_argument("--questions", type=Path, help="ask only the questions in this file, without the tool-choice cases")
+    parser.add_argument("--questions", type=question_file, help="ask only the questions in this file, without the tool-choice cases")
     args = parser.parse_args(argv)
     if args.runs < 1:
         parser.error("--runs must be at least 1")

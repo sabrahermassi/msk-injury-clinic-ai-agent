@@ -1,5 +1,6 @@
 """How the clinic run scores an answer, and that its question files fit each other. No model and no database."""
 
+import argparse
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -178,3 +179,12 @@ def test_an_answer_that_also_gives_the_wrong_value_is_not_the_right_fact() -> No
     question = YES.model_copy(update={"wrong_fact": ["yes"]})
     assert scored(question, "No.", [QUOTE], READ)["right_fact"]
     assert not scored(question, "No, but yes later.", [QUOTE], READ)["right_fact"]
+
+
+def test_only_the_clinic_s_own_question_files_can_be_asked(tmp_path: Path) -> None:
+    named = ask_eval.CLINIC / "long_pdf_questions.json"
+    assert ask_eval.question_file(str(named)) == named
+    outside = tmp_path / "long_pdf_questions.json"
+    outside.write_text("[]", encoding="utf-8")
+    with pytest.raises(argparse.ArgumentTypeError, match="is not in"):
+        ask_eval.question_file(str(outside))
