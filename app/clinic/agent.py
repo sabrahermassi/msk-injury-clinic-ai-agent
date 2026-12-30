@@ -147,13 +147,13 @@ def run_on_patient(
         return AgentResult(answer=HELLO, stop_reason="answered", model_calls=0)
     if about_someone_else(question, owner_id):
         return AgentResult(answer=OTHER_PERSON, stop_reason="answered", model_calls=0)
+    rules = rules_for(owner_id)
     with about_a_patient():
-        result = run_agent(question, registry(owner_id), chat, history=history, on_event=on_event, resume=resume,
-                           rules=rules_for(owner_id))
+        result = run_agent(question, registry(owner_id), chat, history=history, on_event=on_event, resume=resume, rules=rules)
     result.answer = REWORDED.get(result.answer, result.answer)  # replies the loop wrote itself
     # askDocuments already looked twice, so a question back ("which document?") only hides that answer
     if result.paused and any(r.answer == NOT_IN_DOCUMENTS for r in checked(result.steps)):
-        result.answer, result.stop_reason, result.paused = NOT_IN_DOCUMENTS, "answered", None
+        result.answer, result.stop_reason, result.paused = rules.answer(result.steps) or NOT_IN_DOCUMENTS, "answered", None
     answered = any(not r.refused and r.answer in result.answer for r in checked(result.steps))
     if answered and MAY_MISS.search(question):
         result.answer = f"{result.answer}\n\n{PARTIAL}"

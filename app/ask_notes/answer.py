@@ -482,6 +482,9 @@ HEADING_LINE = re.compile(r"(?<=[.!?:]\n)[A-Z][^\W\d]*(?:[ -][^\W\d]+){0,3}[ \t]
 
 
 FROM_A_DAY = re.compile(r"\b(?:since|after|before|until|following)\b", re.IGNORECASE)
+COMPARES = re.compile(
+    r"\b(?:compar(?:e|ed|es|ing|ison)|versus|vs|previous (?:session|visit|appointment|time)|chang\w* (?:since|from)|"
+    r"differen\w* (?:between|from))\b", re.IGNORECASE)
 POINTS_BACK = re.compile(r"\b(?:last|previous|prior|earlier) (?:session|visit|appointment|time)\b|\bsince then\b", re.IGNORECASE)
 
 
@@ -546,13 +549,19 @@ def other_visit(question: str, quotes: list[Quote], chunks: list[RetrievedChunk]
     days = {day for chunk in chunks for _, _, day in entries(chunk) if first in dates_in(day)}
     if not days:
         return None
+    others: list[str] = []
+    on_the_day = False
     for quote in quotes:
         chunk = chunks[quote.chunk_id - 1]
         quoted = [day for start, end, day in entries(chunk) if normalize(quote.text) in normalize(chunk.text[start:end])]
         points_back = first in dates_in(quote.text) or POINTS_BACK.search(quote.text)
-        if quoted and not points_back and not any(first in dates_in(day) for day in quoted):
-            return min(days), quoted[0]
-    return None
+        if any(first in dates_in(day) for day in quoted):
+            on_the_day = True
+        elif quoted and not points_back:
+            others.append(quoted[0])
+    if not others or (on_the_day and COMPARES.search(question)):  # a comparison needs the other visit, beside the asked one
+        return None
+    return min(days), others[0]
 
 
 def with_entry_blocks(chunk: RetrievedChunk) -> str:
@@ -633,7 +642,8 @@ def next_chunks(
         chunks = [c for c in found if c.chunk_id not in seen and (narrowed or c.score >= RERANK_CUTOFF)
                   and (not body_parts or about(c, body_parts))][:top_k]
         chunks = with_page_before(with_whole_short_documents(chunks, embed_model, user_id), user_id)
-    return [chunk for chunk in chunks if chunk.chunk_id not in seen]
+    # filtered again: a whole short PDF brings back passages about other parts
+    return [chunk for chunk in chunks if chunk.chunk_id not in seen and (not body_parts or about(chunk, body_parts))]
 
 
 def notes_talk_about(question: str, embed_model: str, filters: SearchFilters | None, user_id: str) -> bool:
@@ -791,6 +801,8 @@ def ask(
         if more := next_chunks(question, embed_model, filters, chunks, body_parts, top_k, user_id):
             tracing.note(second_look=True)
             both = chunks + more  # together: an answer can need a passage from each
+            if llm.prompt_chars(build_messages(question, both)) > llm.MAX_PROMPT_CHARS:
+                both = more + chunks  # the last ones are cut to fit, and the new ones are why it reads again
             trace = query_log.current()
             if trace is not None:
                 trace.chunk_ids, trace.scores = [c.chunk_id for c in both], [c.score for c in both]
@@ -840,6 +852,8 @@ def answer_from_chunks(
             chunks = asked_day_last(question, ranked)
             messages = build_messages(question, chunks) + retry
             tracing.note(**{"prompt.shortened": True})
+        if trace := query_log.current():  # the log numbers the passages as the model got them
+            trace.chunk_ids, trace.scores = [c.chunk_id for c in chunks], [c.score for c in chunks]
         with query_log.timed("generation_ms"):
             raw, sent = generate(messages, stream, model)
         try:

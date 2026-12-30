@@ -560,6 +560,23 @@ def test_a_patients_name_in_a_heading_is_not_copied_into_the_joined_text() -> No
     assert "Alex" not in joined.text and "Seen today." in joined.text and "Plan" in joined.text
 
 
+@pytest.mark.parametrize("above", ["RIGHT KNEE", "REVIEW 12 MARCH 2022", "12 March 2022", "LEVEL L4-L5"])
+def test_an_empty_heading_stays_with_what_follows_it_not_with_the_section_before(above: str) -> None:
+    layout: list[Item] = [heading("History", 60), line("Seen for the left knee.", 100), line(above, 170),
+                          heading("Findings", 240), line("Meniscus tear.", 270)]
+
+    chunks = {chunk.section_title: chunk.text for chunk in chunk_pdf(layout)}
+
+    assert above not in chunks["History"] and chunks["Findings"].startswith(above)
+
+
+def test_a_value_in_two_lines_stays_under_its_title() -> None:
+    layout: list[Item] = [heading("Price", 60), line("USD", 130), line("97 USD", 200), heading("Signature", 270),
+                          line("Dr Made Up.", 300)]
+
+    assert {chunk.section_title: chunk.text for chunk in chunk_pdf(layout)}["Price"] == "USD\n97 USD"
+
+
 @pytest.mark.parametrize("value", ["97 SEK", "1 EXAMPLE QUAY"])
 def test_a_value_that_only_looks_like_a_heading_stays_under_its_label(value: str) -> None:
     layout: list[Item] = [line("Body.", 60), heading("Price", 170), line(value, 200), heading("Signature", 260), line("Dr Made Up.", 290)]

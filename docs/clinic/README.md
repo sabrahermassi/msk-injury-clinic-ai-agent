@@ -138,7 +138,7 @@ Uploading the same file twice for one patient saves it once. The same file for t
 4. The answer check keeps only quotes found word for word on the named page. A wrong quote beside good ones is dropped,
    and the other checks judge the answer on what is left. When the question names one day that has its own visit entry, the
    passages of that day are put last in what the model reads, and a quote from another day's entry is rejected unless it
-   names that day or points back to it ("last session"). Not for "since", "after", "before" or "until" a day.
+   names that day or points back to it ("last session"). Not for "since", "after", "before" or "until" a day, or for a comparison.
 5. The audit log records who asked about which patient, without the question.
 
 | Tool | Does |
