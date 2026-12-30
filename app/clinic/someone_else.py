@@ -25,8 +25,10 @@ _NOT_NAMES = frozenset("""
     achilles alzheimer baker bankart bell colles crohn cushing dupuytren hashimoto hill-sachs hoffmann lachman lasegue
     lisfranc morton mcmurray osgood paget parkinson phalen quervain raynaud schmorl sjogren spurling tinel thomas trendelenburg
     ankle elbow foot hand hip knee leg neck shoulder spine wrist carpal cervical lumbar thoracic cuff rotator tunnel
-    physical therapy after before since during summarise summarize compare describe explain check find review
+    physical therapy plantar tennis golfer frozen outlet tendon ligament disc joint nerve impingement fracture tear sprain strain
+    pain injury surgery after before since during summarise summarize compare describe explain check find review
 """.split()) | _DOCTOR_TITLES | _PATIENT_TITLES
+_CONDITION_ENDING = re.compile(r"(itis|osis|pathy|algia|ectomy|plasty|scopy|otomy)$")  # "Fasciitis", "Tendinopathy"
 _BEFORE_A_FULL_NAME = {"did", "does", "has", "is", "was", "had", "about", "for", "of"}
 # "Thompson's test" is named after someone who isn't the subject. One name only: "Anna Lindgren's test" is about Anna.
 _AFTER_AN_EPONYM = {"test", "sign", "deformity", "disease", "syndrome", "manoeuvre", "maneuver"}
@@ -40,7 +42,7 @@ def _plain(word: str) -> str:
 
 def _name_like(word: str) -> bool:
     return (word[0].isupper() and not word.isupper() and not any(c.isdigit() for c in word)
-            and _plain(word) not in _NOT_NAMES)
+            and _plain(word) not in _NOT_NAMES and not _CONDITION_ENDING.search(_plain(word)))
 
 
 def _possessive(word: str) -> bool:
@@ -84,11 +86,12 @@ def is_other(person: list[str], patient: str, doctors: list[str]) -> bool:
 
 
 def is_doctor(person: list[str], doctor: str) -> bool:
-    """The surname, and any other word given must be that doctor's name or its initial: "Anna" is not "Nora"."""
+    """The surname, and any other word given must be that doctor's name or its initial: "Anna" is not "Nora", and a doctor
+    saved by surname alone has no first name to match."""
     names = [word.lower() for word in _WORD.findall(doctor) if word.lower() not in _DOCTOR_TITLES | _PATIENT_TITLES]
     if not names or person[-1] != names[-1]:
         return False
-    return len(names) == 1 or all(word in names or word[0] in names for word in person[:-1])
+    return all(word in names[:-1] or word[0] in names[:-1] for word in person[:-1])
 
 
 def about_someone_else(question: str, owner_id: str) -> bool:
