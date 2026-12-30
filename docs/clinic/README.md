@@ -204,15 +204,19 @@ test data, not real medicine.
 python3 eval/clinic/make_pdfs.py
 python3 eval/clinic/make_long_pdf.py
 uv run python eval/clinic/make_scale_pdfs.py
+uv run python eval/clinic/maya.py
 uv run python eval/clinic/check_answers.py
+python3 eval/clinic/make_pdfs.py
 uv run --env-file .env python -m app.clinic.load_fake
 ```
 
 - The first builds the blank templates (`docs/clinic/templates/`) and each patient's PDFs (`eval/clinic/patients/`, not in git).
   It needs macOS with Google Chrome.
-- The next two build the long records.
-- Then `check_answers.py` checks that each known answer (`primary_golden.json`, `long_pdf_golden.json` and Maya's set, so build
-  her too) is on the page it names, and that the other listed pages exist.
+- The next two build the long records, and `maya.py` builds [Maya's PDFs](#a-patient-with-a-ten-year-history).
+- Then `check_answers.py` checks that each known answer (`primary_golden.json`, `long_pdf_golden.json` and Maya's set) is on
+  the page it names, and that the other listed pages exist.
+- `make_pdfs.py` again takes the long records out, so they are not loaded: a golden run with them can't be compared with
+  the baseline. To ask about them, see [one very long record](#one-very-long-record).
 - The last adds the made-up patients and queues their PDFs for the worker. Each patient's id comes from their folder, and a
   PDF is found by its file name, so running it twice adds nothing. To load rebuilt PDFs, remove the patient first.
   Staff still have to be assigned to them (`app.clinic.manage assign`).
@@ -307,7 +311,7 @@ uv run python eval/clinic/make_medium_patient.py
 - `make_medium_patient.py` gives Sara 46 more PDFs (60 in all): two of about 400 and 500 pages and 44 of up to 50, all
   older wrist care. It adds no questions: Sara's golden questions show whether more PDFs hide the right page.
 - `long_pdf_golden.json` holds 85 questions about the patients with long records: 29 easy, 28 medium, 15 hard (two facts in one
-  question, or a fact behind other wording) and 13 very hard (both values of a changed fact, two dates, or a body part the record never names). Six ask about two
+  question, or a fact behind other wording) and 13 very hard (both values of a changed fact, two dates, or something the record does not hold). Six ask about two
   patients' injury records, not the long ones. The
   levels are a judgement, not a measurement. A question with two facts needs a citation for each. An answer that also gives the
   other date's value fails. Word matching passes swapped answers to `hard-2`, so read that one with
