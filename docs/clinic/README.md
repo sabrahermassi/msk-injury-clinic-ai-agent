@@ -236,7 +236,7 @@ To see what a change did, compare a saved run with an earlier accepted one:
 uv run python -m app.clinic.compare_runs eval/clinic/results/<accepted>.json eval/clinic/results/<new>.json
 ```
 
-Both runs must have asked the same questions. It prints each number as better, same or worse, then time and model calls, names the questions that now fail, and exits with 1 if anything is worse.
+Both runs must have asked the same questions, from the same question files, the same number of times. It prints each number as better, same or worse, then time and model calls, names the questions that now fail, and exits with 1 if anything is worse.
 
 A word check is strict and simple: a right answer in other words counts as a miss, so read the misses before judging.
 

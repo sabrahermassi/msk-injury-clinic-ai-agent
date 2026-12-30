@@ -32,7 +32,12 @@ class Run(BaseModel):
     cases: list[Case]
 
 
+class MadeWith(BaseModel):
+    question_files: dict[str, str]
+
+
 class Saved(BaseModel):
+    made_with: MadeWith
     result: dict[str, float]
     asked: dict[str, int]
     size: dict[str, int]
@@ -61,6 +66,10 @@ def compare(before: Saved, after: Saved) -> tuple[list[str], bool]:
     old_passing, new_passing = passing(before), passing(after)
     if differ := sorted(set(old_passing) ^ set(new_passing)):
         raise SystemExit(f"The two runs asked different questions, so their counts can't be compared: {', '.join(differ)}")
+    if before.made_with != after.made_with:
+        raise SystemExit("The two runs were scored by different question files, so their counts can't be compared: run both again.")
+    if len(before.runs) != len(after.runs):  # a leak or a bad quote counts from any run, so fewer runs look better
+        raise SystemExit("The two runs have a different number of runs, so their counts can't be compared: use the same --runs.")
     lines = []
     if before.size != after.size:
         lines.append("Warning: the two runs read different documents.")

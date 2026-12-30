@@ -13,12 +13,14 @@ def results_folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(compare_runs, "RESULTS", tmp_path)
 
 
-def saved(folder: Path, name: str, right_fact: int, leaks: int, passed: list[bool], question: str = "q1") -> str:
+def saved(folder: Path, name: str, right_fact: int, leaks: int, passed: list[bool], question: str = "q1",
+          rules: str = "a") -> str:
     result = dict.fromkeys((*compare_runs.MORE_IS_BETTER, *compare_runs.LESS_IS_BETTER, *compare_runs.SHOWN_ONLY), 0)
     result.update(right_fact=right_fact, leaks=leaks)
     runs = [{"rows": [{"id": question, "passed": ok}], "cases": []} for ok in passed]
     path = folder / f"{name}.json"
-    path.write_text(json.dumps({"result": result, "asked": {"known": 1}, "size": {"pages": 1}, "runs": runs}), encoding="utf-8")
+    made_with = {"question_files": {"golden.json": rules}}
+    path.write_text(json.dumps({"made_with": made_with, "result": result, "asked": {"known": 1}, "size": {"pages": 1}, "runs": runs}), encoding="utf-8")
     return str(path)
 
 
@@ -42,6 +44,16 @@ def test_a_question_that_fails_in_most_runs_is_named(tmp_path: Path, capsys: pyt
 def test_runs_with_different_questions_are_not_compared(tmp_path: Path) -> None:
     with pytest.raises(SystemExit, match="q1, q2"):
         compare_runs.main([saved(tmp_path, "a", 1, 0, [True]), saved(tmp_path, "b", 2, 0, [True], question="q2")])
+
+
+def test_runs_scored_by_different_question_files_are_not_compared(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit, match="different question files"):
+        compare_runs.main([saved(tmp_path, "a", 1, 0, [True]), saved(tmp_path, "b", 2, 0, [True], rules="b")])
+
+
+def test_runs_of_a_different_length_are_not_compared(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit, match="number of runs"):
+        compare_runs.main([saved(tmp_path, "a", 1, 0, [True, True, True]), saved(tmp_path, "b", 1, 0, [True])])
 
 
 def test_only_files_in_the_results_folder_are_read(tmp_path: Path) -> None:
