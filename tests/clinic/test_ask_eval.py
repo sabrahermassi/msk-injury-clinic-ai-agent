@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -259,3 +260,30 @@ def test_questions_refuses_the_flag_for_cases_only(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(ask_eval, "require_eval_database", lambda: None)
     with pytest.raises(SystemExit):
         ask_eval.main(["--questions", str(ask_eval.CLINIC / "long_pdf_golden.json"), "--cases-only"])
+
+
+MULTI = ask_eval.CLINIC / "multi_document_patient_golden_set.json"
+
+
+def test_a_question_with_many_facts_needs_a_citation_for_each() -> None:
+    question = ask_eval.Question(id="m", kind="known", patient="maya", question="?", document="a", page=1, quote="x",
+                                 must_say=[["yes"]], second=[("b", 2)], further=[[("c", 3), ("d", 4)]])
+    cited: list[tuple[str | None, int | None]] = [("a", 1), ("b", 2), ("d", 4)]
+    assert ask_eval.every_fact_on(question, cited, lambda *_: False)
+    for left_out in range(3):
+        assert not ask_eval.every_fact_on(question, cited[:left_out] + cited[left_out + 1:], lambda *_: False)
+
+
+def test_the_multi_document_set_has_its_categories() -> None:
+    categories = Counter(item["category"] for item in json.loads(MULTI.read_text(encoding="utf-8")))
+    assert categories == {"rare": 4, "repeated": 3, "connections": 4, "chronology": 3, "change": 3, "listing": 3, "counting": 3,
+                          "details": 2, "conflicting": 2, "missing": 2, "conditions": 1, "duplicate": 1,
+                          "needle": 4, "scattered": 3, "timeline": 3, "latest": 2, "first": 2, "single_date": 2}
+
+
+@pytest.mark.parametrize("question", ask_eval.load_questions(MULTI), ids=lambda q: q.id)
+def test_a_multi_document_answer_holds_its_own_words(question: ask_eval.Question) -> None:
+    answer = next(item["answer"] for item in json.loads(MULTI.read_text(encoding="utf-8")) if item["id"] == question.id)
+    assert question.document is None or question.must_say
+    assert all(any(ask_eval.says(answer, words) for words in group) for group in question.must_say), answer
+    assert not any(ask_eval.says(answer, words) for words in question.wrong_fact)

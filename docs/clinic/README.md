@@ -211,8 +211,8 @@ uv run --env-file .env python -m app.clinic.load_fake
 - The first builds the blank templates (`docs/clinic/templates/`) and each patient's PDFs (`eval/clinic/patients/`, not in git).
   It needs macOS with Google Chrome.
 - The next two build the long records.
-- Then `check_answers.py` checks that each known answer (`eval/clinic/primary_golden.json` and `long_pdf_golden.json`) is on the
-  page it names, and that the other listed pages exist.
+- Then `check_answers.py` checks that each known answer (`primary_golden.json`, `long_pdf_golden.json` and Maya's set, so build
+  her too) is on the page it names, and that the other listed pages exist.
 - The last adds the made-up patients and queues their PDFs for the worker. Each patient's id comes from their folder, and a
   PDF is found by its file name, so running it twice adds nothing. To load rebuilt PDFs, remove the patient first.
   Staff still have to be assigned to them (`app.clinic.manage assign`).
@@ -235,7 +235,7 @@ for all of them. Word matching can pass a reversed answer to `differ-1`, so read
 
 | It reports | How code decides |
 | --- | --- |
-| Right page | The named page is cited. For a `known` question, any of the patient's pages with the same words counts, and so does a page listed under `also`. A question with two facts also needs a page listed under `second` |
+| Right page | The named page is cited. For a `known` question, any of the patient's pages with the same words counts, and so does a page listed under `also`. A question with two or more facts also needs a page listed under `second` and under each group in `further` |
 | Page found | The search returned that page, or both pages of a two-fact question, cited or not |
 | Right fact | The answer holds the question's required words (`must_say`) and none of its wrong ones (`wrong_fact`) |
 | Real quote | Each quote is on its page in the PDF file itself |
@@ -325,7 +325,13 @@ injections, letters, prescriptions, blood tests and physio diaries of up to abou
 uv run python eval/clinic/maya.py
 ```
 
-- The PDFs go to `eval/clinic/patients/maya/`. `load_fake` does not load her, and she has no questions yet.
+- The PDFs go to `eval/clinic/patients/maya/`. `load_fake` does not load her yet, so her questions cannot be asked.
+- `eval/clinic/multi_document_patient_golden_set.json` holds 47 questions about searching across her PDFs: rare facts,
+  repeated procedures, connections, order, change, listing, counting, conflicts, missing information, tiny details in
+  the long diaries, facts spread over many documents, and the first, latest or one day's value. A question with
+  several facts needs a citation for each. None has been run. The set is not locked in `tests/fixed_evals.sha256`.
+- When documents are added for 500 or 1,000, they must not add or change an operation, scan, injection, medicine or blood
+  test, or the counting and listing answers change.
 - Pain, limits, medicines and operations come from dated tables in `maya.py`, and "earlier scans" from the scans
   themselves. A later document takes them from its own date; extend the tables before writing past December 2026.
 - `tests/clinic/test_maya.py` checks that the documents agree with each other.

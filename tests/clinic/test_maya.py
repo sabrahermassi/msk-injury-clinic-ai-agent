@@ -3,8 +3,11 @@
 import datetime as dt
 import html
 import importlib.util
+import json
 import re
 from pathlib import Path
+
+import pytest
 
 SCRIPT = Path(__file__).parents[2] / "eval" / "clinic" / "maya.py"
 spec = importlib.util.spec_from_file_location("clinic_maya", SCRIPT)
@@ -85,3 +88,23 @@ def test_a_visit_and_a_diary_give_one_pain_score_a_day() -> None:
             visits += 1
             assert int(level) == maya.score(day_of(written)), (name, written)
     assert visits
+
+
+@pytest.mark.parametrize("detail", ["8 mm heel lift", "PEEK suture anchor", "zinc oxide", "after oxycodone"])
+def test_a_planted_detail_is_written_once(detail: str) -> None:
+    assert sum(text.count(detail) for text in TEXT.values()) == 1
+    assert not any(word in name for name in DOCUMENTS for word in ("heel", "peek", "zinc", "oxycodone"))
+
+
+def test_the_migraine_attacks_are_only_in_the_years_the_set_names() -> None:
+    years = [year for text in TEXT.values()
+             for year in re.findall(r"Session \d{1,2} \w+ (\d{4})(?:(?!Session ).)*?migraine attack", text)]
+    assert sorted(years) == ["2020", "2022", "2024", "2026"]
+
+
+def test_every_page_the_multi_document_set_names_is_one_of_her_documents() -> None:
+    asked = json.loads((SCRIPT.parent / "multi_document_patient_golden_set.json").read_text(encoding="utf-8"))
+    for item in asked:
+        facts = [item.get("second", []), *item.get("further", []), item.get("also", [])]
+        named = {name for fact in facts for name, _ in fact} | ({item["document"]} if "document" in item else set())
+        assert named <= DOCUMENTS.keys(), item["id"]

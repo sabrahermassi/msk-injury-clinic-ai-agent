@@ -187,7 +187,6 @@ def health(day: dt.date) -> dict[str, str]:
     if day > d(2025, 5, 20):
         implants.append("Dorsal root ganglion stimulator, leads at left T12 and L1, battery in the right buttock. MRI only under the maker's conditions.")
     job = ("Sports science student and semi-professional footballer." if day < d(2018, 9, 1) else
-           "Data analyst, mostly sitting, and still plays football." if day < d(2019, 9, 1) else
            "Works as a data analyst, mostly sitting." if day < d(2025, 9, 1) else
            "Data analyst three days a week and youth football coach.")
     return {
@@ -254,8 +253,9 @@ def film(day: dt.date, slug: str, place: str, ref: str, question: str, part: str
                                  findings=findings, conclusion=conclusion))
 
 
-def scan(day: dt.date, slug: str, ref: str, question: str, part: str, examined: str, findings: str, conclusion: str) -> None:
-    scanned(day, slug, "hip", "Ultrasound")
+def scan(day: dt.date, slug: str, ref: str, question: str, part: str, examined: str, findings: str, conclusion: str,
+         region: str = "hip") -> None:
+    scanned(day, slug, region, "Ultrasound")
     add(day, slug, t.ultrasound_report(who("imaging"), long_date(day), RADIOLOGIST, health=health(day), referred_by=ref,
                                        question=question, body_part=part, examined=examined, findings=findings, conclusion=conclusion))
 
@@ -320,7 +320,20 @@ NOTICED = ("Worse after sitting over an hour.", "Stairs were the hardest part.",
 TOLERATED = ("All sets done.", "Stopped one set early.", "Done at an easy effort.", "Done, with a mild ache after.", "Skipped one exercise.")
 RESTING = ("Stiff first thing.", "Tired by the evening.", "Easier with a change of position.", "A quiet day.")
 DAYTIME = ("Sat for long spells.", "A busy day.", "A quiet day.", "Rested when needed.")
-EVENTS = {d(2023, 3, 29): "Left calf swollen and sore, clot found on the scan."}
+# some search questions depend on a phrase being on one page only, so don't reuse these wordings
+EVENTS = {
+    d(2018, 9, 5): "Kinesiology tape applied to the left hip, with no skin reaction.",
+    d(2019, 10, 9): "Advised to use an 8 mm heel lift in the left shoe for the measured leg length difference.",
+    d(2020, 3, 18): "A migraine attack, rested in a dark room.",
+    d(2020, 8, 14): "A heat patch blistered the skin of the lower stomach.",
+    d(2021, 6, 24): "Skin irritation from zinc oxide adhesive tape, so the tape was stopped.",
+    d(2022, 1, 19): "A migraine attack with nausea.",
+    d(2023, 3, 29): "Left calf swollen and sore, clot found on the scan.",
+    d(2023, 4, 8): "Dizzy and sick after oxycodone, so the next dose was skipped.",
+    d(2024, 6, 5): "A migraine attack that lasted into the night.",
+    d(2024, 10, 22): "A 4 mm gel heel cushion was tried in the right shoe for a sore heel.",
+    d(2026, 3, 11): "A migraine attack with light sensitivity.",
+}
 NEXT = ("Same programme tomorrow.", "Add a set if tomorrow is calm.", "Keep the effort easy.", "Raise it at the next review.")
 
 
@@ -336,7 +349,7 @@ def entries(first: dt.date, last: dt.date, per_week: int, extra: str, times: tup
             chance = random.Random(f"{day}{time}")
             later = chance.choice((-1, 0, 0, 1)) if time != times[0] else 0
             level = max(0, min(10, score(day) + later))
-            noted = EVENTS.get(day) or chance.choice(RESTING if limited else NOTICED)
+            noted = (EVENTS.get(day) if time == times[0] else None) or chance.choice(RESTING if limited else NOTICED)
             found.append(t.session(
                 f"{long_date(day)}{time}",
                 f"Pain {level} of 10. Main complaint: {complaint}. {chance.choice(SLEEP if time in ('', ', morning') else DAYTIME)} {noted}",
@@ -485,7 +498,7 @@ def hernia_and_first_hip() -> None:
             "Left hip arthroscopy with labral repair and cam resection.",
             "Labral tear from 12 to 3 o'clock. Grade 2 cartilage wear at the front rim. Cam bump on the neck.",
             "Labrum repaired with three suture anchors. Cam bump removed. The capsule was opened and left unclosed.",
-            "Three suture anchors.", "Crutches for four weeks. Running not before four months.",
+            "Three biocomposite suture anchors.", "Crutches for four weeks. Running not before four months.",
             "Left labral tear and cam impingement, treated.", position="Supine on a traction table.", times="09:10 to 11:35.")
     script(d(2018, 11, 20), "prescription-after-arthroscopy", "meridian", HIP,
            [["Paracetamol", "1 g", "1 tablet", "Four times a day", "2 weeks"], ["Naproxen", "500 mg", "1 tablet", "Twice a day", "4 weeks"]],
@@ -501,7 +514,7 @@ def hernia_and_first_hip() -> None:
            "Returned to matches in July 2019. Since August the hip aches after play and feels as if it slides.",
            "Pain in extension with outward rotation. Both hips rotate far. Beighton score 5 of 9.", "No new scans.",
            "Possible hip microinstability.", "The unclosed capsule may matter.", "Etoricoxib 60 mg daily and a new MRI.")
-    script(d(2019, 9, 10), "prescription-celecoxib", "sports", SPORTS, [["Etoricoxib", "60 mg", "1 tablet", "Once a day", "6 months"]],
+    script(d(2019, 9, 10), "prescription-etoricoxib", "sports", SPORTS, [["Etoricoxib", "60 mg", "1 tablet", "Once a day", "6 months"]],
            "Left hip pain.", "24.50 euros")
     mri(d(2019, 9, 24), "mri-left-hip-2019", RADIOLOGIST, SPORTS, "Has the labrum torn again?", "Left hip", "hip",
         [["Labrum", "Repair looks intact, some signal change"], ["Capsule", "Thin at the front"], ["Cartilage", "Grade 2 wear, unchanged"],
@@ -579,7 +592,7 @@ def nerve_and_back() -> None:
            "Alert. Numb groin patch unchanged.", "No new scans.", "Long-term mixed pain.",
            "Change to duloxetine.", "Stop pregabalin and start duloxetine 60 mg daily.")
     script(d(2022, 1, 10), "prescription-duloxetine", "pain", PAIN_DOCTOR,
-           [["Duloxetine", "60 mg", "1 capsule", "Once a day", "Until reviewed"]], "Long-term mixed pain and low mood.", "14.30 euros")
+           [["Duloxetine", "60 mg", "1 capsule", "Once a day", "Until reviewed"]], "Long-term nerve pain and low mood.", "14.30 euros")
 
 
 def revision_hip() -> None:
@@ -610,7 +623,7 @@ def revision_hip() -> None:
             "Revision left hip arthroscopy with labral and capsular reconstruction.",
             "Front capsule missing over 14 mm. Labrum thin and torn. Adhesions between labrum and capsule. Grade 2 to 3 cartilage wear.",
             "Adhesions released. Labrum rebuilt with a donor graft. Capsule rebuilt and closed.",
-            "Donor tendon graft and five suture anchors.", "Brace and crutches for six weeks.",
+            "Donor tendon graft, four biocomposite suture anchors and one 2.9 mm PEEK suture anchor at the front of the capsule.", "Brace and crutches for six weeks.",
             "Capsule and labrum reconstructed.", position="Supine on a traction table.", times="08:20 to 11:50.", blood="About 80 ml.")
     history(d(2022, 6, 21), d(2022, 10, 25), "physio-history-after-revision", "physio", PHYSIO,
             ["21 June 2022: rehabilitation after revision left hip arthroscopy."], "Walk and climb stairs without giving way.", 4,
@@ -640,7 +653,7 @@ def osteotomy_years() -> None:
         [["Haemoglobin", "9.6", "g/dL", "12.0-15.5"], ["Sodium", "137", "mmol/L", "135-145"], ["C-reactive protein", "88", "mg/L", "below 5"]],
         "Expected fall in haemoglobin after surgery. Iron tablets advised.")
     scan(d(2023, 3, 29), "ultrasound-calf-clot", GP, "Is there a clot?", "Left calf", "Deep veins of the left leg.",
-         "A non-compressible segment in one peroneal vein. Thigh veins clear.", "Left calf deep vein thrombosis.")
+         "A non-compressible segment in one peroneal vein. Thigh veins clear.", "Left calf deep vein thrombosis.", region="calf")
     script(d(2023, 3, 29), "prescription-rivaroxaban", "gp", GP, [["Rivaroxaban", "15 mg", "1 tablet", "Twice a day", "3 weeks"], ["Rivaroxaban", "20 mg", "1 tablet", "Once a day, after that", "10 weeks"]],
            "Calf deep vein thrombosis.", "95.40 euros")
     film(d(2023, 5, 16), "xray-pelvis-ten-weeks", "brigid", PRESERVE, "Is the bone healing?", "Pelvis", "Front and false profile views.",

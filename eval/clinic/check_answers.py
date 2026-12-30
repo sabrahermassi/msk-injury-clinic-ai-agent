@@ -1,4 +1,4 @@
-"""Check that every known answer's quote is on the PDF page it names. Build the PDFs first (make_pdfs.py).
+"""Check that every known answer's quote is on the PDF page it names. Build the PDFs first (make_pdfs.py and maya.py).
 
     uv run python eval/clinic/check_answers.py
 """
@@ -18,7 +18,7 @@ def pages(path: Path) -> list[str]:
 
 
 def main() -> None:
-    asked = [q for name in ("primary_golden.json", "long_pdf_golden.json")
+    asked = [q for name in ("primary_golden.json", "long_pdf_golden.json", "multi_document_patient_golden_set.json")
              for q in json.loads((FOLDER / name).read_text(encoding="utf-8"))]
     known = [question for question in asked if "quote" in question]
     read: dict[Path, list[str]] = {}
@@ -36,7 +36,8 @@ def main() -> None:
     missing = 0
     for question in asked:
         named = [(question["document"], question["page"])] if question.get("document") else []
-        for document, page in [*named, *question.get("also", []), *question.get("second", [])]:
+        further = [pair for fact in question.get("further", []) for pair in fact]
+        for document, page in [*named, *question.get("also", []), *question.get("second", []), *further]:
             path = FOLDER / "patients" / question["patient"] / f"{document}.pdf"
             if path.is_file() and path not in read:
                 read[path] = pages(path)
