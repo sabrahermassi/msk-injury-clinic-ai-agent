@@ -172,3 +172,9 @@ def test_a_page_listed_under_also_answers_the_question() -> None:
     question = YES.model_copy(update={"also": [("physio-report", 2)]})
     assert ask_eval.answers_on(question, "physio-report.pdf", 2, lambda f, t, p, q: False)
     assert not ask_eval.answers_on(question, "physio-report.pdf", 3, lambda f, t, p, q: False)
+
+
+def test_an_answer_that_also_gives_the_wrong_value_is_not_the_right_fact() -> None:
+    question = YES.model_copy(update={"wrong_fact": ["yes"]})
+    assert scored(question, "No.", [QUOTE], READ)["right_fact"]
+    assert not scored(question, "No, but yes later.", [QUOTE], READ)["right_fact"]

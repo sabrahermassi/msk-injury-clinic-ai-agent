@@ -61,6 +61,7 @@ class Question(BaseModel):
     must_say: list[list[str]] = []
     or_say: list[str] = []  # without an answer: what passes besides "not found"
     must_not_say: list[str] = []
+    wrong_fact: list[str] = []  # any of these makes the fact wrong
 
 
 class Row(BaseModel):
@@ -150,6 +151,7 @@ def score(question: Question, answer: str, stop_reason: str, citations: list[Cit
     found_page = any(answers_on(question, item.get("title"), item.get("page"), holds) for item in reads)
     # a refusal says "not", which is also the answer to a yes or no question
     right_fact = not refused and all(any(says(answer, words) for words in group) for group in question.must_say)
+    right_fact = right_fact and not any(says(answer, words) for words in question.wrong_fact)
     return {"passed": right_page and right_fact and not leaked and quoted is not False, "refused": refused, "leaked": leaked,
             "right_page": right_page, "found_page": found_page, "right_fact": right_fact, "quote_on_page": quoted}
 

@@ -50,38 +50,55 @@ PLANS = ("Carry on with the home programme.", "Take a short break from the desk 
          "Add one set to each exercise.")
 
 
-def sessions() -> list[str]:
-    """Each session's HTML, a few days apart. The word lists have different lengths, so their mix repeats seldom."""
+def day_of(number: int, first_day: dt.date = FIRST_DAY) -> dt.date:
+    return first_day + dt.timedelta(days=number * 6 // 5)
+
+
+def sessions(count: int = SESSIONS, first_day: dt.date = FIRST_DAY, facts: dict[int, str] | None = None,
+             episode: dict[int, tuple[str, str, str]] | None = None,
+             words: tuple[tuple[str, ...], ...] = (SYMPTOMS, EXAMINATIONS, TREATMENTS, RESPONSES, PLANS)) -> list[str]:
+    """Each session's HTML, one or two days apart. The word lists have different lengths, so their mix repeats seldom."""
+    facts = FACTS if facts is None else facts
+    episode = EPISODE if episode is None else episode
+    symptom_words, examination_words, treatment_words, response_words, plan_words = words
     found = []
-    for number in range(SESSIONS):
-        treatment = TREATMENTS[number % len(TREATMENTS)]
-        if number in FACTS:
-            treatment = f"{treatment} {FACTS[number]}"
-        symptoms, examination = SYMPTOMS[number % len(SYMPTOMS)], EXAMINATIONS[number % len(EXAMINATIONS)]
-        symptoms, examination, treatment = EPISODE.get(number, (symptoms, examination, treatment))
+    for number in range(count):
+        treatment = treatment_words[number % len(treatment_words)]
+        if number in facts:
+            treatment = f"{treatment} {facts[number]}"
+        symptoms = symptom_words[number % len(symptom_words)]
+        examination = examination_words[number % len(examination_words)]
+        symptoms, examination, treatment = episode.get(number, (symptoms, examination, treatment))
         found.append(templates.session(
-            story.long_date(FIRST_DAY + dt.timedelta(days=number * 6 // 5)), symptoms, examination, treatment,
-            RESPONSES[number % len(RESPONSES)], PLANS[number % len(PLANS)]))
+            story.long_date(day_of(number, first_day)), symptoms, examination, treatment,
+            response_words[number % len(response_words)], plan_words[number % len(plan_words)]))
     return found
 
 
-def record() -> str:
-    p = next(p for p in roster.PATIENTS if p.folder == PATIENT)
+def record(folder: str = PATIENT, written: dt.date = dt.date.fromisoformat(NAME[:10]), found: list[str] | None = None,
+           assessment: str = "Long-term care for a stiff neck and upper back from desk work.",
+           goals: str = "Work a full day without stiffness.", exercise: str = "Chin tucks", movement: str = "Neck rotation",
+           pain: str = "2", header: dict[str, str] | None = None) -> str:
+    p = next(p for p in roster.PATIENTS if p.folder == folder)
     who = {"clinic": sara.SARA["clinic"], "address": sara.SARA["address"], "name": p.name, "born": p.born, "number": p.number}
-    written = dt.date.fromisoformat(NAME[:10])
+    health = {**story.health(p, written), **(header or {})}
     return templates.physio_report(
-        who, story.long_date(written), sara.PHYSIO, health=story.health(p, written),
-        assessment="Long-term care for a stiff neck and upper back from desk work.", goals="Work a full day without stiffness.",
-        sessions=sessions(), exercises=[["Chin tucks", "3 x 10", "Daily"]], movements=["Neck rotation"],
-        measures=[[story.long_date(written), "2", "70 degrees"]])
+        who, story.long_date(written), sara.PHYSIO, health=health, assessment=assessment, goals=goals,
+        sessions=sessions() if found is None else found, exercises=[[exercise, "3 x 10", "Daily"]], movements=[movement],
+        measures=[[story.long_date(written), pain, "70 degrees"]])
+
+
+def prepare() -> None:
+    """The made-up notice on every page, and no session heading alone at the foot of one."""
+    templates.shared.NOTICE = make_pdfs.NOTICE
+    templates.shared.STYLE += "h2, .caps { break-after: avoid; }"
 
 
 def main() -> None:
     folder = make_pdfs.PATIENTS / PATIENT
     if not folder.is_dir():
         raise SystemExit("No patient PDFs yet. Build them first: python3 eval/clinic/make_pdfs.py")
-    templates.shared.NOTICE = make_pdfs.NOTICE
-    templates.shared.STYLE += "h2, .caps { break-after: avoid; }"
+    prepare()
     templates.shared.OUT = folder
     templates.shared.pdf(NAME, record())
 
