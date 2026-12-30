@@ -472,7 +472,9 @@ HEADING_LINE = re.compile(r"(?<=[.!?:]\n)[A-Z][^\W\d]*(?:[ -][^\W\d]+){0,3}[ \t]
 
 
 FROM_A_DAY = re.compile(r"\b(?:since|after|before|until|following)\b", re.IGNORECASE)
-COMPARES = re.compile(r"\b(?:compar\w*|versus|vs|previous|chang\w*|differ\w*)\b", re.IGNORECASE)
+COMPARES = re.compile(
+    r"\b(?:compar(?:e|ed|es|ing|ison)|versus|vs|previous (?:session|visit|appointment|time)|chang\w* (?:since|from)|"
+    r"differen\w* (?:between|from))\b", re.IGNORECASE)
 POINTS_BACK = re.compile(r"\b(?:last|previous|prior|earlier) (?:session|visit|appointment|time)\b|\bsince then\b", re.IGNORECASE)
 
 
@@ -532,18 +534,24 @@ def other_visit(question: str, quotes: list[Quote], chunks: list[RetrievedChunk]
     """(the day asked about, the day quoted) when the question names one day that has its own entry and a quote is from
     another day's entry only and doesn't point back to it ("the massage of 25 May 2022 helped", "at the last session")."""
     first = one_day(question)
-    if first is None or COMPARES.search(question):  # a comparison needs the other visit too
+    if first is None:
         return None
     days = {day for chunk in chunks for _, _, day in entries(chunk) if first in dates_in(day)}
     if not days:
         return None
+    others: list[str] = []
+    on_the_day = False
     for quote in quotes:
         chunk = chunks[quote.chunk_id - 1]
         quoted = [day for start, end, day in entries(chunk) if normalize(quote.text) in normalize(chunk.text[start:end])]
         points_back = first in dates_in(quote.text) or POINTS_BACK.search(quote.text)
-        if quoted and not points_back and not any(first in dates_in(day) for day in quoted):
-            return min(days), quoted[0]
-    return None
+        if any(first in dates_in(day) for day in quoted):
+            on_the_day = True
+        elif quoted and not points_back:
+            others.append(quoted[0])
+    if not others or (on_the_day and COMPARES.search(question)):  # a comparison needs the other visit, beside the asked one
+        return None
+    return min(days), others[0]
 
 
 def with_entry_blocks(chunk: RetrievedChunk) -> str:

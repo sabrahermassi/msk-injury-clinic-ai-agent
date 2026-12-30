@@ -613,9 +613,11 @@ def test_an_ordinal_proves_only_a_count_of_the_same_event(said: str, source: str
 
 def test_a_comparison_may_quote_the_other_visit() -> None:
     chunks = [visit(1, "9 March 2022", "Score 7."), visit(2, "16 March 2022", "Score 8.")]
-    quote = answer.Quote(chunkId=1, text="Score 7.")
+    before, asked = answer.Quote(chunkId=1, text="Score 7."), answer.Quote(chunkId=2, text="Score 8.")
     question = "Compared with the previous visit, how did the score change on 16 March 2022?"
-    assert answer.other_visit(question, [quote], chunks) is None
+    assert answer.other_visit(question, [before, asked], chunks) is None
+    assert answer.other_visit(question, [before], chunks) is not None
+    assert answer.other_visit("Was the dressing change done on 16 March 2022?", [before, asked], chunks) is not None
 
 
 def test_the_second_look_filters_a_whole_short_pdf_by_body_part(monkeypatch: pytest.MonkeyPatch) -> None:
