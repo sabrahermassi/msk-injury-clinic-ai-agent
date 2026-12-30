@@ -28,6 +28,7 @@ _NOT_NAMES = frozenset("""
     physical therapy plantar tennis golfer frozen outlet tendon ligament disc joint nerve impingement fracture tear sprain strain
     pain injury surgery after before since during summarise summarize compare describe explain check find review
 """.split()) | _DOCTOR_TITLES | _PATIENT_TITLES
+_QUALIFICATIONS = {"md", "do", "pt", "dpt", "phd", "mbbs", "mbchb", "frcs", "msc", "bsc", "rn", "np", "pa", "mcsp"}
 _CONDITION_ENDING = re.compile(r"(itis|osis|pathy|algia|ectomy|plasty|scopy|otomy)$")  # "Fasciitis", "Tendinopathy"
 _BEFORE_A_FULL_NAME = {"did", "does", "has", "is", "was", "had", "about", "for", "of"}
 # "Thompson's test" is named after someone who isn't the subject. One name only: "Anna Lindgren's test" is about Anna.
@@ -88,7 +89,10 @@ def is_other(person: list[str], patient: str, doctors: list[str]) -> bool:
 def is_doctor(person: list[str], doctor: str) -> bool:
     """The surname, and any other word given must be that doctor's name or its initial: "Anna" is not "Nora", and a doctor
     saved by surname alone has no first name to match."""
-    names = [word.lower() for word in _WORD.findall(doctor) if word.lower() not in _DOCTOR_TITLES | _PATIENT_TITLES]
+    name = doctor.split(",")[0]  # saved as the PDF prints it: "Dr Ellis Grey, sports doctor"
+    names = [word.lower() for word in _WORD.findall(name) if word.lower() not in _DOCTOR_TITLES | _PATIENT_TITLES]
+    while len(names) > 1 and names[-1] in _QUALIFICATIONS:
+        names.pop()
     if not names or person[-1] != names[-1]:
         return False
     return all(word in names[:-1] or word[0] in names[:-1] for word in person[:-1])

@@ -52,11 +52,9 @@ NOT_AFTER_TENS = "".join(rf"(?<!\b{word}[-\s])" for word in TENS)  # the "three"
 COUNT_OF_TIMES = re.compile(
     rf"\b{NOT_AFTER_TENS}(\d{{1,2}}|{'|'.join(SPELLED)}) times\b(?!\s*/|\s+(?:a|an|per|each|every|daily|weekly)\b)",
     re.IGNORECASE)
-# Only events are counted: "the third metatarsal" or "the second toe" proves no number of times
+# The ordinal must stand right before the event: "third degree sprain" and "second opinion about surgery" count nothing
 EVENTS = "sprain|dislocat|subluxat|injur|episode|injection|operat|surger|refill|fall|flare|fractur|tear|attempt"
-NTH_EVENT = re.compile(
-    rf"\b{NOT_AFTER_TENS}({'|'.join(ORDER_WORDS)})\b"
-    rf"(?:\s+(?!(?:day|week|month|year|of|after|since|the)s?\b)[A-Za-z-]+){{0,2}}?\s+({EVENTS})", re.IGNORECASE)
+NTH_EVENT = re.compile(rf"\b{NOT_AFTER_TENS}({'|'.join(ORDER_WORDS)})\s+({EVENTS})", re.IGNORECASE)
 # The 10 of a pain score is a scale, not a quantity: "pain 6/10" does not prove "10 days"
 OUT_OF_TEN = re.compile(r"(?<=[\da-z])\s*(?:/|\bout of\b)\s*(?:10|ten)\b(?![/\d])", re.IGNORECASE)
 

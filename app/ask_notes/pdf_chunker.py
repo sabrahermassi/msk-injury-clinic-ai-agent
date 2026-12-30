@@ -42,6 +42,9 @@ TITLE_FACTOR = 1.4  # a line this much larger than the body text is the document
 MAX_HEADING_CHARS = 80
 NUMBERED = re.compile(r"^\d+(\.\d+)*\.?\s+\S")  # 1. History, 2.1 Plan
 DOTTED_NUMBER = re.compile(r"^\d+(\.\d+)*\.\s")  # "2. Plan" is a title, "97 SEK" is not
+DATE_AFTER_NUMBER = re.compile(  # "12 March 2022", "12/03/2022"
+    r"\d{1,4}(?:[/.-]\d{1,2}[/.-]\d|\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:tember)?|"
+    r"oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b)", re.IGNORECASE)
 PAGE_NUMBER = re.compile(r"^(page\s+)?\d+(\s+(of|/)\s+\d+)?$", re.IGNORECASE)
 PAGE_COUNTER = re.compile(r"\bpage\s+\d+(\s+(of|/)\s+\d+)?$", re.IGNORECASE)  # "... Page 1 of 1" ends a footer
 
@@ -186,8 +189,8 @@ def sections_of(layout: list[Item]) -> list[Section]:
             assert section.title is not None and section.title_page is not None
             block = ("text", section.title_page, Paragraph(section.title, section.title_page))
             # "97 SEK" or a street address with nothing under it is a value, not a title: dropping it lost the price.
-            # "RIGHT KNEE" goes forward: put under the section before, it gave that section the wrong side.
-            if any(c.isdigit() for c in section.title) and not DOTTED_NUMBER.match(section.title):
+            # "RIGHT KNEE", a date or "L4-L5" goes forward: under the section before, it gave that one the wrong side or date.
+            if section.title[0].isdigit() and not DOTTED_NUMBER.match(section.title) and not DATE_AFTER_NUMBER.match(section.title):
                 kept_sections[-1].blocks.append(block)
             else:
                 above.append(block)

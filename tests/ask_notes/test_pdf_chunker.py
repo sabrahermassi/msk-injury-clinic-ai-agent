@@ -560,13 +560,14 @@ def test_a_patients_name_in_a_heading_is_not_copied_into_the_joined_text() -> No
     assert "Alex" not in joined.text and "Seen today." in joined.text and "Plan" in joined.text
 
 
-def test_an_empty_heading_stays_with_what_follows_it_not_with_the_section_before() -> None:
-    layout: list[Item] = [heading("History", 60), line("Seen for the left knee.", 100), line("RIGHT KNEE", 170),
+@pytest.mark.parametrize("above", ["RIGHT KNEE", "REVIEW 12 MARCH 2022", "12 March 2022", "LEVEL L4-L5"])
+def test_an_empty_heading_stays_with_what_follows_it_not_with_the_section_before(above: str) -> None:
+    layout: list[Item] = [heading("History", 60), line("Seen for the left knee.", 100), line(above, 170),
                           heading("Findings", 240), line("Meniscus tear.", 270)]
 
     chunks = {chunk.section_title: chunk.text for chunk in chunk_pdf(layout)}
 
-    assert "RIGHT KNEE" not in chunks["History"] and chunks["Findings"].startswith("RIGHT KNEE")
+    assert above not in chunks["History"] and chunks["Findings"].startswith(above)
 
 
 @pytest.mark.parametrize("value", ["97 SEK", "1 EXAMPLE QUAY"])

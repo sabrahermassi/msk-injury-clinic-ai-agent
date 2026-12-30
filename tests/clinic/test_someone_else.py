@@ -36,7 +36,8 @@ def test_the_patient_and_their_doctors_are_not(question: str) -> None:
 @pytest.mark.parametrize(("person", "doctor", "other"), [
     (["anna", "halloway"], "Dr. Nora Halloway", True), (["halloway"], "Dr. Nora Halloway", False),
     (["nora", "halloway"], "Dr. N. Halloway", False), (["anna", "halloway"], "Dr. Halloway", True),
-    (["halloway"], "Dr. Halloway", False), (["åsa", "öberg"], "Dr. Åsa Öberg", False),
+    (["halloway"], "Dr. Halloway", False), (["nora", "halloway"], "Dr. Nora Halloway, MD", False),
+    (["nora", "halloway"], "Nora Halloway PT", False), (["ellis", "grey"], "Dr Ellis Grey, sports doctor", False), (["åsa", "öberg"], "Dr. Åsa Öberg", False),
 ])
 def test_a_doctor_is_matched_by_their_whole_name(person: list[str], doctor: str, other: bool) -> None:
     assert is_other(person, PATIENT, [doctor]) is other

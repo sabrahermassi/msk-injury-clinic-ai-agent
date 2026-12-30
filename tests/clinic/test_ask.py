@@ -605,7 +605,10 @@ def test_an_nth_time_in_the_quote_proves_a_count_of_times(said: str, missing: li
     ("Used three times/day.", "This was the third refill.", ["three"]),
     ("It was sprained three times.", "This was the twenty-third sprain.", ["three"]),
     ("It was sprained twenty-three times.", "This was the third sprain.", ["twenty-three"]),
-    ("It was sprained three times.", "This was the third ankle sprain.", []),
+    ("It was sprained three times.", "Third degree ankle sprain.", ["three"]),
+    ("He fractured it five times.", "Fifth metatarsal fracture.", ["five"]),
+    ("He had surgery two times.", "A second opinion about surgery was advised.", ["two"]),
+    ("It was sprained three times.", "This was the third sprain.", []),
 ])
 def test_an_ordinal_proves_only_a_count_of_the_same_event(said: str, source: str, missing: list[str]) -> None:
     assert unsupported(said, source) == missing
