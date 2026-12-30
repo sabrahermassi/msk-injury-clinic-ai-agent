@@ -80,8 +80,8 @@ class Row(BaseModel):
     output_tokens: int
 
 
-def load_questions() -> list[Question]:
-    return TypeAdapter(list[Question]).validate_python(json.loads(GOLDEN.read_text(encoding="utf-8")))
+def load_questions(path: Path = GOLDEN) -> list[Question]:
+    return TypeAdapter(list[Question]).validate_python(json.loads(path.read_text(encoding="utf-8")))
 
 
 def patient_ids() -> dict[str, str]:
@@ -215,17 +215,19 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--new-only", action="store_true", help="only the questions that are not of the kind \"known\"")
     parser.add_argument("--cases-only", action="store_true", help="only the tool-choice cases")
     parser.add_argument("--save-answers", action="store_true", help="also save each answer's text, in a second file (-answers.json)")
+    parser.add_argument("--questions", type=Path, help="ask only the questions in this file, without the tool-choice cases")
     args = parser.parse_args(argv)
     if args.runs < 1:
         parser.error("--runs must be at least 1")
     tracing.setup()  # sends timings only, and only when PHOENIX_ENDPOINT is set
 
     ids = patient_ids()
-    questions = [] if args.cases_only else load_questions()
+    asked_from = args.questions or GOLDEN
+    questions = [] if args.cases_only else load_questions(asked_from)
     if args.new_only:
         questions = [q for q in questions if q.kind != "known"]
-    cases = load_cases(CASES)
-    made_with = run_record([GOLDEN, CASES])
+    cases = [] if args.questions else load_cases(CASES)
+    made_with = run_record([asked_from, CASES])
     documents = {} if args.cases_only else {folder: list_documents(owner) for folder, owner in ids.items()}
     if empty := sorted(folder for folder, found in documents.items() if not found):
         raise SystemExit(f"No PDFs saved for {', '.join(empty)}: load them and let the worker finish first.")

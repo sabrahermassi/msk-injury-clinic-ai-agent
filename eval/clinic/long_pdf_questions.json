@@ -1,0 +1,11 @@
+[
+  {"id": "long-1", "kind": "known", "patient": "nb-0021", "question": "What size was the lumbar support cushion?",
+   "document": "2021-12-20-long-physiotherapy-record", "quote": "A lumbar support cushion was fitted to the office chair, size medium.",
+   "must_say": [["medium"]]},
+  {"id": "long-2", "kind": "known", "patient": "nb-0021", "question": "What colour was the kinesiology tape?",
+   "document": "2021-12-20-long-physiotherapy-record", "quote": "Blue kinesiology tape was applied between the shoulder blades.",
+   "must_say": [["blue"]]},
+  {"id": "long-3", "kind": "known", "patient": "nb-0021", "question": "At which handle position was grip strength tested?",
+   "document": "2021-12-20-long-physiotherapy-record", "quote": "Grip was tested with the dynamometer at handle position three.",
+   "must_say": [["three", "3"]]}
+]

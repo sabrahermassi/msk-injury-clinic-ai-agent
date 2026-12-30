@@ -250,6 +250,22 @@ Both runs must have asked the same questions, from the same question files, the 
 
 A word check is strict and simple: a right answer in other words counts as a miss, so read the misses before judging.
 
+### One very long record
+
+Does search still find a fact in a record of 485 pages? `make_long_pdf.py` adds such a physiotherapy record to one
+made-up patient (`nb-0021`), with one fact near the start, the middle and the end. Run it after `make_pdfs.py`, which
+removes it, then load it and ask its three questions:
+
+```bash
+python3 eval/clinic/make_long_pdf.py
+uv run --env-file .env.eval python -m app.clinic.load_fake
+uv run --env-file .env.eval python -m app.ask_notes.worker
+uv run --env-file .env.eval python -m app.clinic.ask_eval --questions eval/clinic/long_pdf_questions.json --runs 1
+```
+
+While it is loaded, that patient's golden question runs against the long record too, so remove the patient before a
+golden run that is compared with the baseline. No results yet.
+
 ## Limits
 
 A patient's PDFs have the clinic's limits; an account's own notes keep theirs.

@@ -88,7 +88,7 @@ def fake_run(monkeypatch: pytest.MonkeyPatch, folder: Path, documents: list[Any]
     monkeypatch.setattr(ask_eval, "RESULTS", folder)
     monkeypatch.setattr(ask_eval, "patient_ids", lambda: {"p": "pat_x", "sara": "pat_y"})
     monkeypatch.setattr(ask_eval, "list_documents", lambda owner: documents)
-    monkeypatch.setattr(ask_eval, "load_questions", lambda: [NONE])
+    monkeypatch.setattr(ask_eval, "load_questions", lambda path: [NONE])
     monkeypatch.setattr(ask_eval, "run_record", lambda files: {})  # it would ask Ollama for the models' digests
 
 
