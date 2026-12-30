@@ -414,6 +414,6 @@ test("a wide screen says what the app does beside the form, and a phone shows on
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(headline).toBeHidden();
-  await expect(page.getByText("MSKQuery AI").filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByText("MSK Query AI").filter({ visible: true })).toHaveCount(1);
   await expect(page.getByLabel("Email")).toBeVisible();
 });

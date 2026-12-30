@@ -17,7 +17,7 @@ The clinic is made up: recruiters try it as a demo, and no real patient data is 
 
 ## Product Purpose
 
-MSKQuery AI is an AI agent for clinicians over patients' medical PDFs; it also keeps your own notes. The main job is asking a question and getting an answer that can be trusted: every claim comes from the chosen person's saved PDFs or notes, with its source. When they don't say, the agent says it could not find that.
+MSK Query AI is an AI agent for clinicians over patients' medical PDFs; it also keeps your own notes. The main job is asking a question and getting an answer that can be trusted: every claim comes from the chosen person's saved PDFs or notes, with its source. When they don't say, the agent says it could not find that.
 
 ## Positioning
 
@@ -42,7 +42,7 @@ Answers carry citations checked word for word against the saved documents, the a
 
 ## Brand Commitments
 
-- Name: MSKQuery AI.
+- Name: MSK Query AI.
 - Copy is plain and calm, and a refusal says why and what to try next.
 
 ## Evidence on Hand

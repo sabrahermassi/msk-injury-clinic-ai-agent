@@ -8,7 +8,7 @@ Project 4.1, step "System design".
 
 ## Problem and users
 
-This part of MSKQuery AI is for one person keeping track of their own injuries over years.
+This part of MSK Query AI is for one person keeping track of their own injuries over years.
 
 **The problem today**
 - History is scattered between quick notes written after each injury and long PDFs from doctors (reports, letters, lab results).

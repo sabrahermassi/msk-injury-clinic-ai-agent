@@ -1,4 +1,4 @@
-# MSKQuery AI
+# MSK Query AI
 
 An AI agent for clinicians over patients' medical PDFs, which also keeps your own notes. Built one project at a time: semantic search (P1),
 RAG over long notes (P2), retrieval evals (P3), an agent with tools (P4), re-architecture and the new UI
