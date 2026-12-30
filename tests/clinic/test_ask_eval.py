@@ -172,3 +172,49 @@ def test_a_page_listed_under_also_answers_the_question() -> None:
     question = YES.model_copy(update={"also": [("physio-report", 2)]})
     assert ask_eval.answers_on(question, "physio-report.pdf", 2, lambda f, t, p, q: False)
     assert not ask_eval.answers_on(question, "physio-report.pdf", 3, lambda f, t, p, q: False)
+
+
+def test_the_sub_golden_set_is_sixteen_new_questions_with_their_words() -> None:
+    questions = ask_eval.load_questions(ask_eval.SUB_GOLDEN)
+    assert len(questions) == 16
+    assert not {q.id for q in questions} & {q.id for q in ask_eval.load_questions()}
+    for question in questions:
+        assert question.must_say, question.id
+        assert bool(question.document) == (question.kind != "unclear"), question.id
+    for item in json.loads(ask_eval.SUB_GOLDEN.read_text(encoding="utf-8")):
+        if "quote" in item:
+            assert all(any(ask_eval.says(item["answer"], w) for w in group) for group in item["must_say"]), item["id"]
+
+
+@pytest.mark.parametrize(("answer", "stop_reason", "passed"), [
+    ("Which MRI do you mean?", "needs_clarification", True),
+    ("Which injury do you mean?", "needs_clarification", False),
+    ("Whiplash, a torn labrum, and later a re-tear.", "answered", True),
+    ("Whiplash only.", "answered", False),
+])
+def test_an_unclear_question_passes_on_a_question_back_or_on_every_answer(answer: str, stop_reason: str, passed: bool) -> None:
+    [question] = [q for q in ask_eval.load_questions(ask_eval.SUB_GOLDEN) if q.id == "unclear-1"]
+    assert ask_eval.score(question, answer, stop_reason, [], [], set())["passed"] is passed
+
+
+def test_the_sub_run_asks_only_its_questions_and_no_tool_cases(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    fake_run(monkeypatch, tmp_path, [SimpleNamespace(id=1, page_count=1)])
+    asked: list[Path] = []
+
+    def load(path: Path) -> list[ask_eval.Question]:
+        asked.append(path)
+        return []
+
+    monkeypatch.setattr(ask_eval, "load_questions", load)
+    monkeypatch.setattr(ask_eval, "load_cases", lambda path: pytest.fail("the tool cases were read"))
+    ask_eval.main(["--sub", "--runs", "1"])
+    assert asked == [ask_eval.SUB_GOLDEN]
+    [saved] = tmp_path.glob("clinic-sub-*.json")
+    assert json.loads(saved.read_text(encoding="utf-8"))["runs"][0]["cases"] == []
+
+
+@pytest.mark.parametrize("other", ["--new-only", "--cases-only"])
+def test_sub_refuses_a_flag_that_leaves_questions_out(monkeypatch: pytest.MonkeyPatch, other: str) -> None:
+    monkeypatch.setattr(ask_eval, "require_eval_database", lambda: None)
+    with pytest.raises(SystemExit):
+        ask_eval.main(["--sub", other])
