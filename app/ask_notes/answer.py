@@ -2,6 +2,7 @@
 
 import logging
 import re
+import time
 from collections.abc import Callable, Sequence
 from datetime import date
 from typing import Any
@@ -18,8 +19,9 @@ from pydantic import (
 )
 
 from app.ask_notes.agrees import contradicts_side, other_side_only, unsupported
-from app.ask_notes.best_search import RERANK_CUTOFF, best_search
-from app.ask_notes.exact_path import with_exact_filters
+from app.ask_notes.best_search import CANDIDATES, RERANK_CUTOFF, best_search
+from app.ask_notes.exact_path import dates_named, with_exact_filters
+from app.ask_notes.pdf_fields import dates_in
 from app.ask_notes.input_check import (
     ADVICE_IN_ANSWER,
     NO_ADVICE,
@@ -48,6 +50,7 @@ logger = logging.getLogger(__name__)
 
 REFUSAL = "I couldn't find a reliable answer in your notes."
 NOT_FOUND = "I could not find that in your notes."
+SECOND_LOOK_WITHIN = 12.0  # seconds: the second look takes about as long, and the agent's tool gets 30
 
 # Cosine similarity for "the notes clearly talk about this", chosen with app/ask_notes/evaluation/not_found.py.
 # It only overrules an "out of scope" label; the agent's searchNotes also lists only the notes above it.
@@ -454,10 +457,12 @@ def passage_label(chunk: RetrievedChunk) -> str:
     return f'document "{chunk.title}", dated {dated(chunk.note_date)}, page {chunk.page}{section}'
 
 
-# A line that is only a date, or a numbered label and a date ("Session 12: 19 May 2020"), starts a new diary or log entry.
+# A new diary or visit entry: a date alone, "Session 12: 19 May 2020", or "Wednesday 9 March 2022: Follow-up". A title only
+# after a weekday: a letter's "3 May 2022: Discharged home" is no heading.
 ENTRY_LINE = re.compile(
-    r"^(?:[A-Z][a-z]+ \d+: )?(\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December)"
-    r" \d{4})[ \t]*$",
+    r"^(?:(?P<weekday>(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day )|[A-Z][a-z]+ \d+: )?"
+    r"(?P<day>\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December)"
+    r" \d{4})(?P<title>(?(weekday): [A-Z][A-Za-z -]{0,40}))?[ \t]*$",
     re.MULTILINE,
 )
 
@@ -466,12 +471,18 @@ ENTRY_LINE = re.compile(
 HEADING_LINE = re.compile(r"(?<=[.!?:]\n)[A-Z][^\W\d]*(?:[ -][^\W\d]+){0,3}[ \t]*$", re.MULTILINE)
 
 
+FROM_A_DAY = re.compile(r"\b(?:since|after|before|until|following)\b", re.IGNORECASE)
+POINTS_BACK = re.compile(r"\b(?:last|previous|prior|earlier) (?:session|visit|appointment|time)\b|\bsince then\b", re.IGNORECASE)
+
+
 def entry_starts(text: str, section_title: str | None) -> list[tuple[int, str]]:
     """Where each dated diary entry starts in a PDF passage, with its date. None for a letter's one bare date line."""
     first = ENTRY_LINE.fullmatch(section_title or "")  # the first entry's heading is the section, not in the text
-    starts = [(0, first.group(1))] if first else []
-    starts += [(found.start(), found.group(1)) for found in ENTRY_LINE.finditer(text)]
-    return starts if first or len(starts) > 1 else []
+    starts = [(0, first.group("day"))] if first else []
+    headings = list(ENTRY_LINE.finditer(text))
+    starts += [(found.start(), found.group("day")) for found in headings]
+    titled = any(found.group("title") for found in headings)  # one titled heading is a visit, not a letter's date
+    return starts if first or titled or len(starts) > 1 else []
 
 
 def carried_date(chunk: RetrievedChunk) -> str | None:
@@ -482,27 +493,72 @@ def carried_date(chunk: RetrievedChunk) -> str | None:
     return starts[-1][1] if starts else None
 
 
-def with_entry_blocks(chunk: RetrievedChunk) -> str:
-    """A PDF passage's text with each dated entry in its own block, so a line isn't read under the wrong date."""
+def entries(chunk: RetrievedChunk) -> list[tuple[int, int, str]]:
+    """The passage's dated entries as (start, end, date), the one carried from the page before included."""
     if chunk.document_id is None:
-        return chunk.text
+        return []
     carried = carried_date(chunk)
     if carried:  # the passage starts inside an entry of the page before, whatever date its section is named after
-        starts = [(0, carried), *((found.start(), found.group(1)) for found in ENTRY_LINE.finditer(chunk.text))]
+        starts = [(0, carried), *((found.start(), found.group("day")) for found in ENTRY_LINE.finditer(chunk.text))]
     else:
         starts = entry_starts(chunk.text, chunk.section_title)
-    if not starts:
-        return chunk.text
     ends = [start for start, _ in starts[1:]] + [len(chunk.text)]
+    return [(start, end, day) for (start, day), end in zip(starts, ends)]
+
+
+def one_day(question: str) -> date | None:
+    """The single day a question is about. None for a month, a range, or "since", "after", "before" or "until" a day."""
+    first, last = dates_named(question)
+    return first if first == last and not FROM_A_DAY.search(question) else None
+
+
+def asked_day_last(question: str, chunks: list[RetrievedChunk]) -> list[RetrievedChunk]:
+    """The same passages, for one day: those that mention it at the end, and the one holding that day's heading last of all.
+    Visit notes look alike, and with that one first the small model took a figure from a later visit."""
+    day = one_day(question)
+    if day is None:
+        return chunks
+
+    def rank(chunk: RetrievedChunk) -> int:
+        if any(day in dates_in(found.group("day")) for found in ENTRY_LINE.finditer(chunk.text)):
+            return 2
+        return int(day in dates_in(chunk.text) or any(day in dates_in(said) for _, _, said in entries(chunk)))
+
+    return sorted(chunks, key=rank)
+
+
+def other_visit(question: str, quotes: list[Quote], chunks: list[RetrievedChunk]) -> tuple[str, str] | None:
+    """(the day asked about, the day quoted) when the question names one day that has its own entry and a quote is from
+    another day's entry only and doesn't point back to it ("the massage of 25 May 2022 helped", "at the last session")."""
+    first = one_day(question)
+    if first is None:
+        return None
+    days = {day for chunk in chunks for _, _, day in entries(chunk) if first in dates_in(day)}
+    if not days:
+        return None
+    for quote in quotes:
+        chunk = chunks[quote.chunk_id - 1]
+        quoted = [day for start, end, day in entries(chunk) if normalize(quote.text) in normalize(chunk.text[start:end])]
+        points_back = first in dates_in(quote.text) or POINTS_BACK.search(quote.text)
+        if quoted and not points_back and not any(first in dates_in(day) for day in quoted):
+            return min(days), quoted[0]
+    return None
+
+
+def with_entry_blocks(chunk: RetrievedChunk) -> str:
+    """A PDF passage's text with each dated entry in its own block, so a line isn't read under the wrong date."""
+    dated_entries = entries(chunk)
+    if not dated_entries:
+        return chunk.text
     blocks = []
-    for (start, day), end in zip(starts, ends):
+    for start, end, day in dated_entries:
         heading = HEADING_LINE.search(chunk.text, start, end)
         stop = heading.start() if heading else end
         if body := chunk.text[start:stop].strip():
             blocks.append(f'<entry date="{day}">\n{body}\n</entry>')
         if rest := chunk.text[stop:end].strip():
             blocks.append(rest)  # no date of its own
-    before = chunk.text[: starts[0][0]].strip()
+    before = chunk.text[: dated_entries[0][0]].strip()
     return "\n".join([before, *blocks] if before else blocks)
 
 
@@ -551,6 +607,23 @@ def search_chunks(
         trace.scores = [c.score for c in chunks]
         trace.dropped_by_threshold = dropped
     return chunks
+
+
+def next_chunks(
+    question: str, embed_model: str, filters: SearchFilters | None, read: list[RetrievedChunk], body_parts: Sequence[str],
+    top_k: int, user_id: str,
+) -> list[RetrievedChunk]:
+    """The best passages the first search didn't hand over, for the second look after "not found". A doctor or date the
+    question names still narrows the PDFs: another day's passage must not answer for it."""
+    seen = {chunk.chunk_id for chunk in read}
+    with query_log.timed("retrieval_ms"):
+        narrowed_to = with_exact_filters(question, filters, user_id, embed_model)
+        narrowed = narrowed_to is not filters
+        found = best_search(question, embed_model, narrowed_to, CANDIDATES, user_id)
+        chunks = [c for c in found if c.chunk_id not in seen and (narrowed or c.score >= RERANK_CUTOFF)
+                  and (not body_parts or about(c, body_parts))][:top_k]
+        chunks = with_page_before(with_whole_short_documents(chunks, embed_model, user_id), user_id)
+    return [chunk for chunk in chunks if chunk.chunk_id not in seen]
 
 
 def notes_talk_about(question: str, embed_model: str, filters: SearchFilters | None, user_id: str) -> bool:
@@ -668,12 +741,15 @@ def ask(
     on_found: Callable[[list[RetrievedChunk]], None] | None = None,
     body_parts: Sequence[str] = (),
     hand_over: bool = False,
+    second_look: bool = False,
 ) -> AskResult:
     """Check the question, retrieve passages, ask the model, check every quote. Retry once, then refuse.
 
     body_parts: the ones the question names; passages about another one are left out.
     hand_over: for a sum the passages don't state, return the values to work out instead of refusing.
+    second_look: after "not found", read once more with the next best passages added. Only that second result is returned.
     model: the model for the scope check and the answer (default LLM_MODEL), so an eval can compare two."""
+    started = time.monotonic()
     forget_last_call()
     scope, chunks = scoped_chunks(question, embed_model, filters, top_k, user_id, model)
     if scope != "in_scope":
@@ -689,11 +765,28 @@ def ask(
         if trace is not None:  # each top-up search logged its own results: the row holds what the model is given
             trace.chunk_ids, trace.scores = [c.chunk_id for c in chunks], [c.score for c in chunks]
             trace.dropped_by_threshold = dropped
-    if not chunks:
-        return log_result(AskResult(answer=NOT_FOUND, citations=[], refused=True))
-    if on_found:  # before the model writes: the page can say what is being read
-        on_found(chunks)
-    return answer_from_chunks(question, chunks, stream, model, hand_over)
+
+    def read(passages: list[RetrievedChunk], attempts: int = 2) -> AskResult:
+        if not passages:
+            return log_result(AskResult(answer=NOT_FOUND, citations=[], refused=True))
+        if on_found:  # before the model writes: the page can say what is being read
+            on_found(passages)
+        return answer_from_chunks(question, passages, stream, model, hand_over, attempts=attempts)
+
+    result = read(chunks)
+    if second_look and result.refused and result.answer == NOT_FOUND and time.monotonic() - started < SECOND_LOOK_WITHIN:
+        if more := next_chunks(question, embed_model, filters, chunks, body_parts, top_k, user_id):
+            tracing.note(second_look=True)
+            both = chunks + more  # together: an answer can need a passage from each
+            trace = query_log.current()
+            if trace is not None:
+                trace.chunk_ids, trace.scores = [c.chunk_id for c in both], [c.score for c in both]
+            again = read(both, attempts=1)  # one try: two could pass the agent's time limit for a tool
+            if not again.refused:
+                result = again
+            else:
+                log_result(result)
+    return result
 
 
 @logged
@@ -713,7 +806,7 @@ def generate(messages: list[dict[str, str]], stream: AnswerStream | None, model:
 @logged
 def answer_from_chunks(
     question: str, chunks: list[RetrievedChunk], stream: AnswerStream | None = None, model: str | None = None,
-    hand_over: bool = False,
+    hand_over: bool = False, attempts: int = 2,
 ) -> AskResult:
     """Ask the model to answer from these chunks, check every quote, that the answer's numbers, dates, sides and doctors are in the
     quoted passages, that they aren't about the other side from the one asked, and that it gives no medical advice of its own.
@@ -724,12 +817,14 @@ def answer_from_chunks(
     is cleared (stream.reset) before the second try, or before the refusal.
     """
     retry: list[dict[str, str]] = []
+    ranked, chunks = chunks, asked_day_last(question, chunks)
     may_hand_over = hand_over and bool(ASKS_FOR_SUM.search(question))  # once: the same lines give the same values
-    for attempt in (1, 2):
+    for attempt in range(1, attempts + 1):
         refusal = REFUSAL
         messages = build_messages(question, chunks) + retry
-        while len(chunks) > 1 and llm.prompt_chars(messages) > llm.MAX_PROMPT_CHARS:
-            chunks = chunks[:-1]  # the lowest-ranked passage; the others keep their numbers
+        while len(ranked) > 1 and llm.prompt_chars(messages) > llm.MAX_PROMPT_CHARS:
+            ranked = ranked[:-1]  # the lowest-ranked passage goes, wherever it stands in the prompt
+            chunks = asked_day_last(question, ranked)
             messages = build_messages(question, chunks) + retry
             tracing.note(**{"prompt.shortened": True})
         with query_log.timed("generation_ms"):
@@ -753,12 +848,13 @@ def answer_from_chunks(
             side = [] if bad else other_side_only(question, proof(result.quotes, chunks))
             # a note or PDF can plant a link for the answer to pass on
             links = passed_on_links(result.answer, question)
+            visit = None if bad else other_visit(question, result.quotes, chunks)
             advises = gives_advice(result.answer, "\n".join(chunk.text for chunk in chunks), warned)
-            if not bad and not wrong and not side and not links and not advises:
+            if not bad and not wrong and not side and not visit and not links and not advises:
                 citations = make_citations(result.quotes, chunks)
                 answered = AskResult(answer=result.answer, citations=citations, refused=False)
                 return log_result(answered, "passed" if attempt == 1 else "retried")
-            if may_hand_over and wrong and not side and not links and not advises:
+            if may_hand_over and wrong and not side and not visit and not links and not advises:
                 may_hand_over = False  # before the second try: askNotes has a time limit, and a sum needs no retry
                 if handed := handed_over(question, result, wrong, chunks, model):
                     if sent and stream is not None:
@@ -773,6 +869,9 @@ def answer_from_chunks(
                 problem = "These quotes are not word for word in their passage: " + "; ".join(
                     f'[{q.chunk_id}] "{q.text}"' for q in bad
                 )
+            elif visit:
+                problem = (f"The question asks about {visit[0]}, but you quoted the entry of {visit[1]}. "
+                           f"Quote the entry dated {visit[0]}, or return found false.")
             elif side:
                 problem = (f"The question asks about the {', '.join(side)}, but the passages you quoted are about the other side. "
                            "Quote a passage about the side asked about, or return found false.")

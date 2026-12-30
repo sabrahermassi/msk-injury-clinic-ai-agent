@@ -1,0 +1,28 @@
+"""A question about another named person, on made-up names that are in no golden question."""
+
+import pytest
+
+from app.clinic.someone_else import is_other, people_named
+
+PATIENT = "Maria Testperson"
+DOCTORS = ["Dr. Nora Halloway"]
+
+
+@pytest.mark.parametrize("question", [
+    "What surgery did Peter Lindgren have?", "What did Peter Lindgren's ankle X-ray show?", "Show me Peter's blood results.",
+    "Did Karim have surgery?", "Tell me about Peter Lindgren.", "What is Anna Testperson allergic to?",
+    "What medication is listed for Mr Lindgren?", "What did the MRI of Åsa Öberg's knee show?",
+])
+def test_another_person_is_caught(question: str) -> None:
+    assert any(is_other(person, PATIENT, DOCTORS) for person in people_named(question))
+
+
+@pytest.mark.parametrize("question", [
+    "What is Maria allergic to?", "What did Maria Testperson's MRI show?", "What did Mrs Testperson hurt?",
+    "What did Dr Peter Lindgren advise?", "What did Nora Halloway advise?", "What was the Neck Disability Index on 9 March 2022?",
+    "What did Northbay Clinic write?", "Is there a Baker's cyst?", "What's the plan?", "Was the Lachman test positive?",
+    "Which knee operation was done?",
+    "What was Maria's HbA1c?", "What was Maria's Ferritin level?", "What did the August 2022 ultrasound find?",
+])
+def test_the_patient_and_their_doctors_are_not(question: str) -> None:
+    assert not any(is_other(person, PATIENT, DOCTORS) for person in people_named(question))

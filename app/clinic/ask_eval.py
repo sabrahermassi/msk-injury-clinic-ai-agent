@@ -32,6 +32,7 @@ from app.ask_notes.answer import Citation, normalize
 from app.ask_notes.ingest_document import list_documents, write_file
 from app.clinic import load_fake
 from app.clinic.agent import run_on_patient
+from app.clinic.someone_else import OTHER_PERSON
 from app.clinic.tools import NOT_IN_DOCUMENTS, REWORDED
 from app.core import query_log, tracing
 from app.core.database_guard import require_eval_database
@@ -42,7 +43,7 @@ CLINIC = ROOT / "eval" / "clinic"
 GOLDEN = CLINIC / "golden.json"
 RESULTS = CLINIC / "results"
 CASES = Path(__file__).with_name("tool_choice_cases.json")
-REFUSALS = (NOT_IN_DOCUMENTS, *REWORDED.values())
+REFUSALS = (NOT_IN_DOCUMENTS, OTHER_PERSON, *REWORDED.values())
 ZERO_TARGETS = ("leaks", "bad_quotes")  # one miss in one run is a fail, so the worst run is kept, not the middle one
 
 

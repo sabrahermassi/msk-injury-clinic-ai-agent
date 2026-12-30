@@ -15,6 +15,7 @@ from functools import lru_cache
 
 from app.ask_notes.retrieve import RetrievedChunk
 from app.rag_evals.cross_encoder import MODELS, load_scorer
+from app.rag_evals.rerank import CANDIDATES as CANDIDATES  # answer.py reads it from here
 from app.rag_evals.retriever import Retriever
 from app.rag_evals.retrievers import make_retriever
 from app.core.search_filters import SearchFilters
