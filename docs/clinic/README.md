@@ -53,7 +53,8 @@ one user today.
 **The clinic's web routes** list my patients, and upload, list, edit, delete and open one patient's PDFs, with the
 upload status, and ask about a patient. A clinician picks the patient once, under "Patient" in the menu (then in the bar on top), for both
 Patient files and the Ask page; each patient starts an empty chat. With a patient picked the menu shows only those two
-pages; with "My notes" it shows the notes pages.
+pages; with "My notes" it shows the notes pages. The four demo patients have five ready-made questions above the ask box,
+taken from the eval question files and sent when pressed; other patients get three general ones.
 
 The addresses (Python has the same paths without `/api`):
 
@@ -185,7 +186,7 @@ part got none. Ask each part on its own.
 
 **Known limit: "last", "how many" and "what treatments".** Search gives the model 5 pieces of text, not every PDF. A patient
 with 8 injections across 8 PDFs may get 5 counted, or an older one named as the last. Until then, such an answer, and the
-answer to each ready-made question, says it covers only the passages found. The agent reads the [treatment timeline](#treatment-timeline) for these questions once
+answer to each of the three general ready-made questions, says it covers only the passages found. The agent reads the [treatment timeline](#treatment-timeline) for these questions once
 [#345](https://github.com/sabrahermassi/msk-injury-clinic-ai-agent/issues/345) is built.
 
 ## Treatment timeline

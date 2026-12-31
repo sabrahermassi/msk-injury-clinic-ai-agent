@@ -1,4 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { DEMO_QUESTIONS } from "../src/clinic/demoQuestions.ts";
 import { answerToday, openAsk } from "./first-page.ts";
 import { pdf, scannedPdf } from "./pdf.ts";
 
@@ -260,4 +262,54 @@ test("a finished answer starts the chat at its question", async ({ page }) => {
   await expect(page.locator(".answer")).toHaveCount(2);
   await expect.poll(below).toBeGreaterThanOrEqual(0);
   await expect.poll(below).toBeLessThan(40);
+});
+
+test("a demo patient's question is asked as soon as it is pressed", async ({ page }) => {
+  await answerToday(page);
+  await page.route("**/api/auth/me", (route) => route.fulfill({ json: { email: "name@example.com", role: "clinician" } }));
+  await page.route("**/api/clinic/patients", (route) => route.fulfill({ json: { patients: [{ id: SARA, name: "Sara Sample", born: "1994-08-12" }] } }));
+  await page.route(`**/api/clinic/patients/${SARA}/documents`, (route) => route.fulfill({ json: { documents: [{ id: 3, title: "mri.pdf", doc_date: "2022-06-20", page_count: 2 }] } }));
+  await page.route(`**/api/clinic/patients/${SARA}/documents/3/file`, (route) => route.fulfill({ contentType: "application/pdf", body: pdf(["First page.", QUOTE]) }));
+  const asked: string[] = [];
+  await page.route(`**/api/clinic/patients/${SARA}/agent/stream`, (route) => {
+    asked.push(route.request().postDataJSON().question);
+    return route.fulfill({ contentType: "text/event-stream", body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") });
+  });
+  await openAsk(page);
+  await page.getByLabel("Patient", { exact: true }).selectOption(SARA);
+  await expect(page.getByRole("button", { name: /^Diagnosis/ })).toHaveCount(0);
+  const question = page.getByRole("button", { name: "What did the lumbar MRI conclude?" });
+  const box = page.getByPlaceholder("Ask a question").filter({ visible: true });
+  expect((await question.boundingBox())!.y).toBeLessThan((await box.boundingBox())!.y); // above the box
+  await box.fill("my own words");
+  await question.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".answer").getByText(ANSWER)).toBeVisible();
+  await expect(box).toHaveValue("my own words");
+  await expect(question).toBeFocused();
+  expect(asked).toEqual(["What did the lumbar MRI conclude?"]);
+  await expect(page.getByRole("button", { name: "What was Sara's HbA1c?" })).toBeEnabled(); // the others stay, after the answer
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await expect.poll(() => page.locator(".thread:visible").evaluate((box) => box.clientHeight)).toBeGreaterThan(180);
+});
+
+test("every demo question is one the evals ask", () => {
+  const folder = new URL("../../eval/clinic/", import.meta.url);
+  const evals = readdirSync(folder)
+    .filter((name) => name.includes("golden") && name.endsWith(".json"))
+    .map((name) => readFileSync(new URL(name, folder), "utf8"))
+    .join("");
+  expect(Object.values(DEMO_QUESTIONS).flatMap((questions) => questions!).filter((question) => !evals.includes(JSON.stringify(question)))).toEqual([]);
+});
+
+test("a patient with a demo patient's name and another birth date gets the general questions", async ({ page }) => {
+  await answerToday(page);
+  await page.route("**/api/auth/me", (route) => route.fulfill({ json: { email: "name@example.com", role: "clinician" } }));
+  await page.route("**/api/clinic/patients", (route) => route.fulfill({ json: { patients: [{ id: SARA, name: "Jonas Berg", born: "1996-11-09" }] } }));
+  await page.route(`**/api/clinic/patients/${SARA}/documents`, (route) => route.fulfill({ json: { documents: [{ id: 3, title: "mri.pdf", doc_date: "2022-06-20", page_count: 1 }] } }));
+  await page.route(`**/api/clinic/patients/${SARA}/documents/3/file`, (route) => route.fulfill({ contentType: "application/pdf", body: pdf(["First page."]) }));
+  await openAsk(page);
+  await page.getByLabel("Patient", { exact: true }).selectOption(SARA);
+  await expect(page.getByRole("button", { name: /^Diagnosis/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /knee reconstruction/ })).toHaveCount(0);
 });

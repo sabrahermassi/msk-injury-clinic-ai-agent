@@ -6,6 +6,7 @@ import { fetchNote, NoteNotFound, type Note } from "../ask-notes/api";
 import { documentFileUrl, type SavedDocument, shortDate } from "../documents/api";
 import RecordViewer from "../clinic/RecordViewer";
 import { patientDocuments, patientLabel, type Patient } from "../clinic/api";
+import { DEMO_QUESTIONS } from "../clinic/demoQuestions";
 import { sentenceCase } from "../journal/words";
 import { messageFor } from "../server-message";
 import {
@@ -595,7 +596,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
       ...all,
       { question: text, steps: [], file: null, shownQuote: 0, draft: "", done: null, emergency: null, error: "", requestId: "", decision: "", details: "", outcome: null, deciding: false, decided: false },
     ]);
-    setQuestion("");
+    setQuestion((typed) => (typed.trim() === text ? "" : typed)); // a ready-made question keeps what you had typed
     setRunning(true);
     setSourcesOf(null);
     closeNote();
@@ -692,6 +693,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
   }
 
   const empty = turns.length === 0;
+  const demo = patient && DEMO_QUESTIONS[`${patient.name}|${patient.born}`];
   const shownIndex = sourcesOf ?? turns.length - 1;
   const shown = turns[shownIndex];
   const citations = shown?.done?.citations ?? [];
@@ -995,6 +997,19 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
               })}
             </div>
 
+            {demo && records.documents?.length !== 0 && (
+              <ul className="starters asks">
+                {demo.map((text) => (
+                  <li key={text}>
+                    {/* Not `disabled`: that would drop the keyboard focus to the top of the page. */}
+                    <button type="button" className="secondary" aria-disabled={running} onClick={() => !running && void ask(text)}>
+                      {text}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
             <form onSubmit={handleSubmit} className={empty && !patient ? "search-row soft-box ask-box" : "search-row soft-box ask-line"}>
               <input
                 ref={input}
@@ -1010,32 +1025,34 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
 
             {(patient ? records.documents?.length !== 0 : empty) && (
               <>
-                <ul className="starters">
-                  {(patient ? PATIENT_STARTERS : STARTERS).map((starter) => (
-                    <li key={starter.title}>
-                      <button
-                        type="button"
-                        className="secondary"
-                        onClick={() => {
-                          setQuestion(starter.start);
-                          input.current?.focus();
-                        }}
-                      >
-                        <span className="starter-icon">
-                          {"glyph" in starter ? (
-                            <ClinicIcon name={starter.glyph} />
-                          ) : (
-                            <Icon>
-                              <path d={starter.icon} />
-                            </Icon>
-                          )}
-                        </span>
-                        <span className="starter-title">{starter.title}</span>
-                        <span className="starter-text">{starter.text}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                {!demo && (
+                  <ul className="starters">
+                    {(patient ? PATIENT_STARTERS : STARTERS).map((starter) => (
+                      <li key={starter.title}>
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => {
+                            setQuestion(starter.start);
+                            input.current?.focus();
+                          }}
+                        >
+                          <span className="starter-icon">
+                            {"glyph" in starter ? (
+                              <ClinicIcon name={starter.glyph} />
+                            ) : (
+                              <Icon>
+                                <path d={starter.icon} />
+                              </Icon>
+                            )}
+                          </span>
+                          <span className="starter-title">{starter.title}</span>
+                          <span className="starter-text">{starter.text}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {!patient && <p className="quiet">It searches your notes, reads your PDFs, and saves only after your OK.</p>}
               </>
             )}

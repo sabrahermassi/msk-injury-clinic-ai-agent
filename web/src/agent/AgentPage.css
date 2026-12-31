@@ -1078,6 +1078,57 @@ button.secondary.pane-close {
   display: none;
 }
 
+/* The demo's questions: one a line, each as wide as its words, and pressing it asks it. */
+.starters.asks,
+.desk.split .starters.asks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.starters.asks button,
+.desk.split .starters.asks button {
+  width: auto;
+  height: auto;
+  min-height: var(--height-chip);
+  padding: 4px 12px;
+  border-color: var(--sage);
+  background: var(--sage);
+  color: var(--sage-text);
+  font-size: var(--text-secondary);
+}
+
+.starters.asks button:hover:not(:disabled),
+.desk.split .starters.asks button:hover:not(:disabled) {
+  border-color: var(--sage-text);
+}
+
+.starters.asks button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* A short window: the list shows three and scrolls, so the chat above keeps its room. */
+@media (max-height: 720px) {
+  .desk.split .starters.asks {
+    max-height: calc(3.5 * var(--height-chip));
+    overflow-y: auto;
+    padding: 2px;
+  }
+
+  .desk.split .starters.asks li {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .starters.asks button,
+  .desk.split .starters.asks button {
+    min-height: var(--height-tap);
+  }
+}
+
 .run button.steps-head {
   width: 100%;
   justify-content: space-between;

@@ -153,6 +153,7 @@ Gently rounded: 12px cards and lists, 8px buttons and fields, 6px tags.
 
 - **Buttons:** solid forest for the one main action of a task, white with an outline for the others; they shrink slightly when pressed.
 - **Button size:** main and other buttons are the same size and shape: 40px high (`--height-button`), 44px on a phone (`--height-tap`). Only colour sets them apart.
+- **Ready-made question:** pale sage, one a line, left, above the ask box; 32px high (`--height-chip`), 44px on a phone. Below 720px of window height the list shows about three and scrolls.
 - **Switch:** choosing between two views is not a button; the pale sage flows to the chosen side.
 - **Delete:** red outline, and it asks first. On Patient files the button is plain, and red shows only in the confirm step.
 - **Fields:** white, outlined, 8px corners.

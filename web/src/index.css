@@ -46,6 +46,7 @@
   --height-field: 44px; /* a field or drop-down */
   --height-search: 60px; /* the main search box */
   --height-button: 40px; /* a button on a computer */
+  --height-chip: 32px; /* a ready-made question: many are listed, so each is thin */
   --height-tap: 44px; /* the least a phone target is */
   --height-patient-bar: 76px; /* the patient in view, on top of a clinic page */
   --width-rail: 68px; /* the menu as icons only, on a clinic page */
