@@ -57,5 +57,5 @@ export default defineConfig(({ mode }) => ({
       "/api": "http://127.0.0.1:3000", // the TS API listens on 127.0.0.1 only, so the proxy goes there too
     },
   },
-  preview: { headers: headers("'self'", "'self'") },
+  preview: { headers: headers("'self'", "'self'"), allowedHosts: [".trycloudflare.com"] }, // the free tunnel's addresses
 }));
