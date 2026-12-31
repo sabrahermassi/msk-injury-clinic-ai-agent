@@ -279,7 +279,7 @@ function App({
         )}
         {patientsVisit > 0 && (
           <div className="page" hidden={page !== "patients"}>
-            <PatientsPage onAsk={() => go("agent")} visit={patientsVisit} patients={patients} patient={patient} onFiles={filesChanged} onWaiting={filesWaiting} />
+            <PatientsPage visit={patientsVisit} patients={patients} patient={patient} onFiles={filesChanged} onWaiting={filesWaiting} />
           </div>
         )}
         <div className="page" hidden={page !== "journal"}>

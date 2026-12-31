@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { SavedDocument } from "../documents/api";
 import { slide } from "../slide";
 import RecordViewer, { type Target } from "./RecordViewer";
@@ -25,12 +25,28 @@ export default function FilesSplit({ patientId, documents, children }: { patient
     slide(() => setTarget({ documentId, page: 1, key: `view-${documentId}-${presses}` }));
   }
 
+  // Where the window covers the whole screen, Tab stays inside it.
+  function keepInside(event: KeyboardEvent<HTMLElement>) {
+    if (event.key !== "Tab" || !window.matchMedia("(max-width: 1100px)").matches) return;
+    const view = event.currentTarget;
+    const reach = [...view.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled), select, summary, [tabindex="0"]')].filter((item) => item.checkVisibility());
+    const [first, last] = [reach[0], reach.at(-1)];
+    const at = document.activeElement;
+    const leaving = event.shiftKey ? at === first || at === view : at === last;
+    if (!leaving) return;
+    event.preventDefault();
+    (event.shiftKey ? last : first)?.focus();
+  }
+
   return (
     <ViewDocument value={view}>
       <div className={open ? "files-split viewing" : "files-split"}>
         {children}
         {open && (
-          <aside ref={viewer} tabIndex={-1} className="files-viewer card" aria-label="Patient records" onKeyDown={(event) => event.key === "Escape" && slide(() => setTarget(null))}>
+          <aside ref={viewer} tabIndex={-1} className="files-viewer card" aria-label="Patient records" onKeyDown={(event) => {
+            keepInside(event);
+            if (event.key === "Escape") slide(() => setTarget(null));
+          }}>
             <RecordViewer patientId={patientId} documents={documents!} target={target} looking={false} onClose={() => slide(() => setTarget(null))} />
           </aside>
         )}

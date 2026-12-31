@@ -11,7 +11,7 @@ function age(born: string): number {
 }
 
 function lastDate(documents: SavedDocument[]): string {
-  const newest = documents.map((document) => document.doc_date ?? "").sort().at(-1);
+  const newest = documents.map((document) => document.doc_date ?? "").sort((a, b) => a.localeCompare(b)).at(-1);
   return newest ? shortDate(newest) : "No date";
 }
 

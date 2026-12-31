@@ -15,6 +15,7 @@ import argparse
 import json
 import re
 import shutil
+import tempfile
 import threading
 import time
 import uuid
@@ -70,8 +71,22 @@ def main(argv: list[str] | None = None) -> None:
     wanted = demo_questions(QUESTIONS.read_text(encoding="utf-8"))
     made_up = recorded_patients()
     (OUT / "files").mkdir(parents=True, exist_ok=True)
+    # set aside until every answer is recorded: a failed run must not pair new PDFs with the old answers
+    with tempfile.TemporaryDirectory() as staged:
+        patients = record_patients(wanted, made_up, Path(staged))
+        published = {file.name for file in Path(staged).iterdir()}
+        for file in Path(staged).iterdir():
+            shutil.move(file, OUT / "files" / file.name)
+    write_file(OUT / "recording.json", json.dumps({"patients": patients}, ensure_ascii=False).encode())
+    for old in (OUT / "files").glob("*.pdf"):
+        if old.name not in published:
+            old.unlink()  # from an earlier run: it would go online with the demo
+    print(f"Saved {OUT / 'recording.json'}")
+
+
+def record_patients(wanted: dict[str, list[str]], made_up: dict[str, tuple[str, str, date]], files: Path) -> list[dict[str, Any]]:
+    """Each patient with their answers, and their PDFs copied into `files`."""
     patients = []
-    published: set[str] = set()
     for key, questions in wanted.items():
         folder, name, born = made_up[key]
         owner_id = load_fake.patient_of(folder, name, born)
@@ -79,8 +94,7 @@ def main(argv: list[str] | None = None) -> None:
         if not documents:
             raise SystemExit(f"No PDFs saved for {folder}: load them and let the worker finish first.")
         for document in documents:
-            shutil.copyfile(load_fake.FAKES / "patients" / folder / document.title, OUT / "files" / f"{document.id}.pdf")
-            published.add(f"{document.id}.pdf")
+            shutil.copyfile(load_fake.FAKES / "patients" / folder / document.title, files / f"{document.id}.pdf")
         answers = {}
         for question in questions:
             answers[question] = record(question, owner_id)
@@ -88,11 +102,7 @@ def main(argv: list[str] | None = None) -> None:
             print(f"{folder}: {question}\n  {last['stop_reason']}, {last['seconds']:.0f}s\n  {last['answer']}", flush=True)
         patients.append({"id": folder, "name": name, "born": born.isoformat(),
                          "documents": [d.model_dump(mode="json") for d in documents], "answers": answers})
-    write_file(OUT / "recording.json", json.dumps({"patients": patients}, ensure_ascii=False).encode())
-    for old in (OUT / "files").glob("*.pdf"):
-        if old.name not in published:
-            old.unlink()  # from an earlier run: it would go online with the demo
-    print(f"Saved {OUT / 'recording.json'}")
+    return patients
 
 
 if __name__ == "__main__":

@@ -413,6 +413,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
   const autoRead = useRef(false); // one found file already shows while this run works
   const highlight = useRef<HTMLElement>(null); // the quoted words in the open note
   const backTo = useRef<HTMLElement | null>(null); // the source pressed, to go back to in one column
+  const pressed = useRef<HTMLElement | null>(null); // the last button pressed: Safari does not focus one on click
   const newest = useRef<HTMLElement>(null); // the latest question and its answer
   const thread = useRef<HTMLDivElement>(null);
   const suggested = useRef<HTMLSelectElement>(null); // the suggested questions, once one was asked
@@ -463,14 +464,14 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
   useEffect(() => {
     const box = thread.current;
     const turn = newest.current;
-    if (!running || latest?.done || !box || !turn) return; // a finished answer is shown from its question
+    if (!running || warned || latest?.done || !box || !turn) return; // a finished answer is shown from its question
     const glide = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     const observer = new ResizeObserver(() => {
       if (follow.current && box.scrollHeight > box.clientHeight) box.scrollTo({ top: box.scrollHeight, behavior: glide });
     });
     observer.observe(turn);
     return () => observer.disconnect();
-  }, [running, turns.length, latest?.done]);
+  }, [running, warned, turns.length, latest?.done]);
 
   // A medical warning is at the top of the answer: it is shown once, and the text below must not push it off the screen.
   useLayoutEffect(() => {
@@ -481,7 +482,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
     const box = thread.current;
     const turn = newest.current;
     if (warned || !follow.current || !box || !turn) return;
-    if (box.scrollHeight > box.clientHeight) box.scrollTop = forPatient && latest?.done ? turn.offsetTop - parseFloat(getComputedStyle(box).paddingTop) : box.scrollHeight;
+    if (box.scrollHeight > box.clientHeight) box.scrollTop = forPatient && latest?.done ? turn.offsetTop - Number.parseFloat(getComputedStyle(box).paddingTop) : box.scrollHeight;
     // only ever downwards: the end still on screen may mean you are reading the steps below it
     else if (turn.getBoundingClientRect().bottom > window.innerHeight) turn.scrollIntoView({ block: "end" });
   }, [turns.length, latest?.draft, latest?.done, latest?.error, latest?.decision, warned, forPatient]);
@@ -531,6 +532,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
 
   // A note opens in the middle column. A PDF shows a card there, with a link that opens the file.
   function showSource(index: number, shownQuote: number, citation: Citation) {
+    backTo.current = pressed.current;
     pickTurn(index);
     setClosed(false);
     if (isDocumentCitation(citation)) setShownCard((times) => times + 1);
@@ -551,6 +553,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
     const citations = turns[index].done?.citations ?? [];
     const quote = citations.findIndex((cited) => citedKey(cited) === foundKey(item));
     if (quote >= 0) return showSource(index, quote, citations[quote]);
+    backTo.current = pressed.current;
     pickTurn(index);
     setClosed(false);
     picked.current.add(index);
@@ -900,7 +903,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
   );
 
   return (
-    <main>
+    <main onClickCapture={(event) => (pressed.current = (event.target as Element).closest("button"))}>
       {/* Always on the page, so a screen reader hears each change once, politely, while focus stays in the
           input. The draft itself is not announced piece by piece: it is not checked yet. */}
       <p className="visually-hidden" role="status">
@@ -1056,10 +1059,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
                           <p className="stopped">Try other words, or look through the documents.</p>
                         )}
                         {patient && turn.done.citations.map((citation, quoteIndex) => isDocumentCitation(citation) && (
-                          <button key={quoteIndex} type="button" className="secondary source" onClick={(event) => {
-                            backTo.current = event.currentTarget;
-                            showSource(index, quoteIndex, citation);
-                          }}>
+                          <button key={quoteIndex} type="button" className="secondary source" onClick={() => showSource(index, quoteIndex, citation)}>
                             <b>{readableName(citation.title)}</b>
                             <span>{citation.doc_date ? `${shortDate(citation.doc_date)} · ` : ""}page {citation.page}</span>
                             <em>Show the page →</em>

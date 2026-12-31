@@ -183,6 +183,18 @@ test("a source under an earlier answer shows that answer's page", async ({ page 
   await expect(page.locator("#record-3-2 .record-mark")).toHaveCount(0);
 });
 
+test("Patient files opens its own window on a PDF while the agent's one is still on the page", async ({ page }) => {
+  await askSara(page, pdf(["First words.", "Second words."]), 2, [[{ page: 1, quote: "First words." }]]);
+  await ask(page, "One?");
+  await expect(page.locator(".record-mark")).not.toHaveCount(0);
+  await page.route(`**/api/clinic/patients/${SARA}/documents/jobs`, (route) => route.fulfill({ json: { jobs: [] } }));
+  await page.getByRole("button", { name: "Patient files" }).click();
+  await page.getByRole("button", { name: /^View / }).click();
+  const files = page.getByRole("complementary", { name: "Patient records" }).filter({ visible: true });
+  await files.getByRole("button", { name: "Next page" }).click();
+  await expect(files.getByRole("img", { name: "mri.pdf, page 2" })).toBeInViewport();
+});
+
 test("a second quote on the same page is scrolled into view", async ({ page }) => {
   const lines = [{ text: "Words at the top.", y: 800 }, { text: "Words at the bottom.", y: 40 }];
   await askSara(page, pdf([lines]), 1, [[{ page: 1, quote: "Words at the top." }, { page: 1, quote: "Words at the bottom." }]]);

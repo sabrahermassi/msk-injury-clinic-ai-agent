@@ -222,6 +222,10 @@ button.record-thumb[aria-current="true"] {
 }
 
 @media (max-width: 760px) {
+  .record-scroll {
+    padding-bottom: 128px; /* the floating tools wrap into two rows here */
+  }
+
   .record-menu a {
     min-height: var(--height-tap);
   }

@@ -87,7 +87,8 @@ export default function RecordViewer({ patientId, documents, target, looking, on
   // `down` puts that point of the page a third of the way into the view; without it the page starts at the top.
   function show(documentId: number, page: number, down?: number) {
     const box = scroller.current;
-    const sheet = window.document.getElementById(pageId(documentId, page));
+    // Searched in this viewer only: two viewers share these ids.
+    const sheet = box?.querySelector<HTMLElement>(`#${pageId(documentId, page)}`);
     if (!box || !sheet) return false;
     const top = sheet.offsetTop - box.offsetTop;
     box.scrollTop = down === undefined ? top : Math.max(top, top + down * sheet.offsetHeight - box.clientHeight / 3);
@@ -105,7 +106,7 @@ export default function RecordViewer({ patientId, documents, target, looking, on
   function keepPlace() {
     const box = scroller.current;
     const kept = place.current;
-    const sheet = kept && window.document.getElementById(kept.id);
+    const sheet = kept && box?.querySelector<HTMLElement>(`#${kept.id}`);
     if (box && sheet) box.scrollTop = sheet.offsetTop - box.offsetTop + kept.down * sheet.offsetHeight;
   }
 

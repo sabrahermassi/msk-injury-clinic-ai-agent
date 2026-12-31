@@ -654,6 +654,15 @@ textarea {
   animation-timing-function: var(--ease-calm);
 }
 
+/* The named parts glide; the screen as a whole never cross-fades. */
+::view-transition-old(root) {
+  display: none;
+}
+
+::view-transition-new(root) {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .record-page canvas {
     animation: fade-in var(--time-open) var(--ease-calm);

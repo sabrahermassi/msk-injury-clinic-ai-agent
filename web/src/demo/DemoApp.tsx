@@ -149,11 +149,6 @@ export default function DemoApp() {
             <main className="files-page">
               <FilesSplit key={patient.id} patientId={patient.id} documents={records.documents}>
                 <div className="files">
-                  <div className="files-actions">
-                    <button type="button" onClick={() => setPage("agent")}>
-                      Ask the AI agent
-                    </button>
-                  </div>
                   <section className="files-card">
                     <h2>Documents</h2>
                     <YearFilter documents={records.documents ?? []} value={year} onChange={(year) => setPicked({ patient: patient.id, year })} />

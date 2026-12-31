@@ -10,13 +10,12 @@ import type { SavedDocument } from "../documents/api";
 import "./PatientsPage.css";
 
 // Patient files: add the picked patient's PDFs on the left, see the saved ones on the right. The pick is in the top bar.
-export default function PatientsPage({ visit, patients, patient, onFiles, onWaiting, onAsk }: {
+export default function PatientsPage({ visit, patients, patient, onFiles, onWaiting }: {
   visit: number;
   patients: Patient[] | null; // null: not loaded yet
   patient: Patient | null;
   onFiles: () => void; // the patient's PDFs changed
   onWaiting: (patientId: string, count: number) => void; // files chosen, not yet uploaded
-  onAsk: () => void;
 }) {
   const chosen = patient?.id ?? "";
   const [picks, setPicks] = useState<Record<string, number>>({}); // by patient picked so far: a pick reloads that list only
@@ -35,25 +34,25 @@ export default function PatientsPage({ visit, patients, patient, onFiles, onWait
         ?.filter((patient) => patient.id in picks)
         .map((patient) => (
           <div key={patient.id} hidden={patient.id !== chosen}>
-            <PatientFiles patient={patient} reload={visit + picks[patient.id]} onFiles={onFiles} onWaiting={onWaiting} onAsk={onAsk} />
+            <PatientFiles patient={patient} reload={visit + picks[patient.id]} onFiles={onFiles} onWaiting={onWaiting} />
           </div>
         ))}
     </main>
   );
 }
 
-function PatientFiles({ patient, reload, onFiles, onWaiting, onAsk }: {
+function PatientFiles({ patient, reload, onFiles, onWaiting }: {
   patient: Patient;
   reload: number;
   onFiles: () => void;
   onWaiting: (patientId: string, count: number) => void;
-  onAsk: () => void;
 }) {
   const base = patientDocuments(patient.id);
   const uploads = useUploads(true, base);
   const [documents, setDocuments] = useState<SavedDocument[] | null>(null);
   const [adding, setAdding] = useState<boolean | null>(null); // null: not pressed yet
-  const open = uploads.busy || (adding ?? uploads.uploads.length > 0); // an upload under way stays in sight
+  // An upload, or a failed check on one, stays in sight.
+  const open = uploads.busy || (adding ?? (uploads.uploads.length > 0 || uploads.unreachable));
 
   useEffect(() => {
     if (uploads.finished > 0) onFiles();
@@ -67,9 +66,6 @@ function PatientFiles({ patient, reload, onFiles, onWaiting, onAsk }: {
         <div className="files-actions">
           <button type="button" className="secondary" aria-expanded={open} disabled={uploads.busy} onClick={() => setAdding(!open)}>
             Add PDFs
-          </button>
-          <button type="button" onClick={onAsk}>
-            Ask the AI agent
           </button>
         </div>
         {/* Only hidden, so files chosen and not yet uploaded are kept. */}

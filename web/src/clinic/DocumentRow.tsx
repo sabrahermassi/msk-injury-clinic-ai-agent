@@ -59,7 +59,9 @@ export default function DocumentRow({
           </button>
         </div>
       </div>
-      <Fold open={open}>
+      {/* A closed row being edited stays mounted, only hidden: closing it must not lose what was typed. */}
+      <div hidden={editing && !open}>
+      <Fold open={open || editing}>
         <p className="doc-file">{document.title}</p>
         <DocumentDetails document={document} base={base} editing={editing} onEditing={setEditing} onSaving={setSaving} onChanged={onChanged} />
         {!readOnly && (
@@ -78,6 +80,7 @@ export default function DocumentRow({
           </DeleteButton>
         )}
       </Fold>
+      </div>
     </li>
   );
 }

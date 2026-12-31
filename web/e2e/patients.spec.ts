@@ -91,11 +91,17 @@ test("opening, correcting and deleting a PDF use the chosen patient's address", 
     return route.fulfill({ json: { ...saved, doctor: "Dr. Made-up" } });
   });
   await pickFiles(page, "p-a");
+  const asked = page.waitForRequest((request) => new URL(request.url()).pathname === `${base}/7/file`); // this patient's PDF
   await page.getByRole("button", { name: /^View / }).click();
+  await asked;
   await page.getByRole("button", { name: "Close the document" }).click();
   await page.getByRole("button", { name: "More about Made up" }).click();
   await page.getByRole("button", { name: "Edit details" }).click();
   await page.getByLabel("Doctor").fill("Dr. Made-up");
+  await page.getByRole("button", { name: "More about Made up" }).click(); // closed and opened: what was typed stays
+  await expect(page.getByLabel("Doctor")).toBeHidden();
+  await page.getByRole("button", { name: "More about Made up" }).click();
+  await expect(page.getByLabel("Doctor")).toHaveValue("Dr. Made-up");
   await page.getByRole("button", { name: "Save fixes" }).click();
   await expect(page.getByRole("definition").filter({ hasText: "Dr. Made-up" })).toBeVisible();
   await page.getByRole("button", { name: "Delete this PDF" }).click();
@@ -295,4 +301,14 @@ test("the keyboard focus follows the PDF window, and Escape closes its menu befo
   await window.press("Escape");
   await expect(window).toHaveCount(0);
   await expect(view).toBeFocused();
+
+  // over the whole screen, Tab must not reach what is hidden behind it
+  await page.setViewportSize({ width: 800, height: 700 });
+  await view.click();
+  await expect(window).toBeFocused();
+  const inside = () => window.evaluate((box) => box.contains(document.activeElement));
+  for (const key of ["Shift+Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Tab"]) {
+    await page.keyboard.press(key);
+    expect(await inside()).toBe(true);
+  }
 });

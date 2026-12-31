@@ -48,6 +48,33 @@ def test_a_run_saves_the_answers_and_drops_files_of_earlier_runs(monkeypatch: py
     assert saved["patients"][0]["answers"] == {"What?": [answer]}
 
 
+def test_a_failed_run_leaves_the_published_recording_alone(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    fakes, out = tmp_path / "fakes", tmp_path / "out"
+    (fakes / "patients" / "pat").mkdir(parents=True)
+    (fakes / "patients" / "pat" / "mri.pdf").write_bytes(b"%PDF new")
+    (out / "files").mkdir(parents=True)
+    (out / "files" / "3.pdf").write_bytes(b"%PDF old")
+    questions = tmp_path / "questions.ts"
+    questions.write_text('"Pat Made-Up|1990-01-01": ["What?",],', encoding="utf-8")
+
+    def fail(question: str, owner_id: str) -> None:
+        raise RuntimeError("the model stopped")
+
+    monkeypatch.setattr(record_demo, "require_eval_database", lambda: "injury_eval")
+    monkeypatch.setattr(record_demo, "recorded_patients", lambda: {"Pat Made-Up|1990-01-01": ("pat", "Pat Made-Up", date(1990, 1, 1))})
+    monkeypatch.setattr(load_fake, "FAKES", fakes)
+    monkeypatch.setattr(load_fake, "patient_of", lambda folder, name, born: "owner")
+    monkeypatch.setattr(record_demo, "list_documents", lambda owner_id: [SimpleNamespace(id=3, title="mri.pdf")])
+    monkeypatch.setattr(record_demo, "record", fail)
+    monkeypatch.setattr(record_demo, "QUESTIONS", questions)
+    monkeypatch.setattr(record_demo, "OUT", out)
+
+    with pytest.raises(RuntimeError):
+        record_demo.main([])
+
+    assert (out / "files" / "3.pdf").read_bytes() == b"%PDF old"
+
+
 def test_each_event_is_kept_with_the_time_it_came(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ask, "runner", lambda *_: lambda emit, _stop: emit({"type": "step"}))
     monkeypatch.setattr(record_demo, "for_trace", lambda event: event)
