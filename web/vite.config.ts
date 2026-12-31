@@ -45,7 +45,10 @@ function pdfAssets(): Plugin {
 const refresh = createHash("sha256").update(react.preambleCode.replace("__BASE__", "/")).digest("base64");
 
 // https://vite.dev/config/
-export default defineConfig({
+// The demo alone carries the recording and its PDFs (demo-public/).
+export default defineConfig(({ mode }) => ({
+  publicDir: mode === "demo" ? "demo-public" : "public",
+  build: { outDir: mode === "demo" ? "dist-demo" : "dist" },
   plugins: [react(), pdfAssets()],
   server: {
     headers: headers(`'self' 'sha256-${refresh}'`, "'self' 'unsafe-inline'"),
@@ -55,4 +58,4 @@ export default defineConfig({
     },
   },
   preview: { headers: headers("'self'", "'self'") },
-});
+}));

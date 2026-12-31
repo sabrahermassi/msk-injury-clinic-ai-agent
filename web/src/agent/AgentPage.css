@@ -1021,6 +1021,11 @@ button.secondary.pane-close {
     flex: 1;
   }
 
+  /* The browser must not move the chat by itself: the page sets where it is. */
+  .desk .thread {
+    overflow-anchor: none;
+  }
+
   .desk .thread,
   .paper-wrap,
   .desk .rail-work {
@@ -1043,10 +1048,6 @@ button.secondary.pane-close {
 .request-id {
   font-size: var(--text-secondary);
   color: var(--muted);
-}
-
-.pane-head .badge {
-  white-space: nowrap;
 }
 
 /* A patient: the chat with the agent's steps in it, and the patient's records beside it. */
@@ -1104,11 +1105,6 @@ button.secondary.pane-close {
   border-color: var(--sage-text);
 }
 
-.starters.asks button[aria-disabled="true"] {
-  opacity: 0.55;
-  cursor: default;
-}
-
 /* A short window: the list shows three and scrolls, so the chat above keeps its room. */
 @media (max-height: 720px) {
   .desk.split .starters.asks {
@@ -1159,9 +1155,270 @@ button.secondary.pane-close {
   }
 }
 
-/* Beside the records the page is already in view. */
-@media (min-width: 1101px) {
-  .desk.split .see-page {
+.suggested {
+  flex: none;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.suggested p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-secondary);
+}
+
+.suggested select {
+  width: 100%;
+  min-height: var(--height-field);
+}
+
+.clinic .starters.asks {
+  flex: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 0 0;
+}
+
+.clinic .desk.split .starters.asks button {
+  justify-content: flex-start;
+  width: 100%;
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--text);
+  text-align: left;
+}
+
+.clinic .desk.split .starters.asks button:hover:not(:disabled) {
+  border-color: var(--sage-text);
+  background: var(--sage);
+}
+
+.clinic button.source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.source b,
+.source em {
+  color: var(--sage-text);
+}
+
+.source span {
+  color: var(--muted);
+}
+
+.source em {
+  margin-left: auto;
+  font-style: normal;
+}
+
+/* The demo's first screen: nothing asked yet, so one column in the middle with the questions as cards. */
+.desk.split.fresh {
+  grid-template-columns: minmax(0, 820px);
+  justify-content: center;
+}
+
+.desk.split.fresh .chat > .pane {
+  justify-content: center;
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+  background: none;
+}
+
+.desk.split.fresh .thread {
+  display: none;
+}
+
+.desk.split.fresh .pane-head {
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 0 0 32px;
+  border: 0;
+  text-align: center;
+}
+
+/* The tag sits at the top right of the last word, as a small label on the heading. */
+.pane-head h1 {
+  display: block;
+}
+
+.clinic h1 .agent-tag {
+  margin-left: 4px;
+  vertical-align: top;
+}
+
+.desk.split.fresh h1 {
+  margin: 0;
+  font-size: var(--text-title);
+}
+
+.agent-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--sage);
+  color: var(--sage-text);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.about {
+  max-width: 560px;
+  margin: 0;
+  color: var(--muted);
+}
+
+.desk.split.fresh .suggested {
+  padding: 0;
+  border: 0;
+}
+
+.desk.split.fresh .suggested p:first-child {
+  margin-bottom: 10px;
+  font-size: var(--text-small);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.clinic .desk.split.fresh .starters.asks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
+  gap: 12px;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+}
+
+.clinic .desk.split.fresh .starters.asks button {
+  align-items: center;
+  gap: 14px;
+  height: 100%;
+  padding: 14px 16px;
+  border-radius: var(--radius-ask);
+}
+
+.asks i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-card-icon);
+  height: var(--size-card-icon);
+  border-radius: var(--radius-control);
+  background: var(--sage);
+  color: var(--sage-text);
+}
+
+.asks button > span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.asks small {
+  color: var(--muted);
+  font-size: var(--text-secondary);
+  font-weight: 400;
+}
+
+.desk.split.fresh form.ask-line {
+  margin: 20px 0 0;
+}
+
+.desk.split.fresh .disclaimer {
+  margin: 10px 0 0;
+}
+
+@media (max-width: 760px) {
+  .clinic .desk.split.fresh .starters.asks {
+    grid-template-columns: 1fr;
+  }
+
+  /* A phone's first screen is for the questions. */
+  .desk.split.fresh .about {
     display: none;
+  }
+
+  .desk.split.fresh .pane-head {
+    padding-bottom: 16px;
+  }
+}
+
+/* Side by side, the answer is already in view. */
+@media (min-width: 1101px) {
+  .back-answer {
+    display: none;
+  }
+}
+
+/* One screen is never faded over another: the old one goes, and the new one comes in quickly. */
+@media (prefers-reduced-motion: no-preference) {
+  .desk.split.fresh > .chat {
+    animation: rise-in var(--time-glide) var(--ease-calm);
+  }
+
+  .desk.split.opened > .chat,
+  .desk.split.opened > .reading {
+    animation: fade-in var(--time-glide) var(--ease-calm);
+  }
+}
+
+.asks em {
+  color: var(--sage-text);
+  font-size: var(--text-small);
+  font-style: normal;
+}
+
+.search-row.ask-line:has(input:disabled) {
+  background: var(--bg);
+  box-shadow: none;
+}
+
+.unused summary {
+  color: var(--muted);
+  font-size: var(--text-secondary);
+  cursor: pointer;
+}
+
+.unused ul {
+  margin-top: 8px;
+}
+
+/* Every card fills its row, also beside the taller one. */
+.clinic .desk.split.fresh .starters.asks {
+  align-items: stretch;
+}
+
+.desk.split.fresh .suggested ~ .disclaimer:first-of-type {
+  margin-top: 20px;
+}
+
+/* The rows that unfold are as easy to press as a button. */
+.clinic .run summary {
+  min-height: var(--height-tap);
+  padding-block: calc((var(--height-tap) - 1lh) / 2);
+}
+
+@media (pointer: coarse) {
+  .clinic button:not(.menu-toggle),
+  .clinic .record-menu a,
+  .clinic .record-more summary {
+    min-width: var(--height-tap);
+    min-height: var(--height-tap);
   }
 }

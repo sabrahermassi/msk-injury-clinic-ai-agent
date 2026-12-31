@@ -30,6 +30,7 @@ const pick = (page: Page, id: string) => page.getByRole("combobox", { name: "Pat
 async function pickFiles(page: Page, id: string) {
   await pick(page, id);
   await page.getByRole("button", { name: "Patient files" }).click();
+  await page.getByRole("button", { name: "Add PDFs" }).click();
 }
 
 for (const role of [null, "staff", "admin"]) {
@@ -45,10 +46,9 @@ test("a clinician sees patient files and the notes pages", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: /^Ask/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Patient files" })).toHaveCount(0); // your notes: their pages only
   await pickFiles(page, "p-a");
-  await expect(page.getByRole("heading", { name: "Documents for Example Patient, born May 27, 1979" })).toBeVisible();
-  await expect(page.getByText("For Example Patient, born May 27, 1979 · up to")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Documents", exact: true })).toBeVisible();
   await expect(page.locator("option", { hasText: "born Nov 9, 1996" })).toHaveCount(1);
-  await expect(page.getByText("up to 50 MB and 500 pages each")).toBeVisible();
+  await expect(page.getByText("up to 50 MB and 500 pages")).toBeVisible();
   await expect(page.getByRole("button", { name: "Ask AI agent" })).toBeVisible();
   for (const name of ["New entry", "Your progress", "Search", "Doctor summary"]) {
     await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
@@ -91,7 +91,9 @@ test("opening, correcting and deleting a PDF use the chosen patient's address", 
     return route.fulfill({ json: { ...saved, doctor: "Dr. Made-up" } });
   });
   await pickFiles(page, "p-a");
-  await expect(page.getByRole("link", { name: "View" })).toHaveAttribute("href", `${base}/7/file`);
+  await page.getByRole("button", { name: /^View / }).click();
+  await page.getByRole("button", { name: "Close the document" }).click();
+  await page.getByRole("button", { name: "More about Made up" }).click();
   await page.getByRole("button", { name: "Edit details" }).click();
   await page.getByLabel("Doctor").fill("Dr. Made-up");
   await page.getByRole("button", { name: "Save fixes" }).click();
@@ -112,10 +114,11 @@ test("a delete refused because access was removed keeps the PDF on the page", as
   await page.route(`**${base}`, (route) => route.fulfill({ json: { documents: [saved] } }));
   await page.route(`**${base}/7`, (route) => route.fulfill({ status: 404, json: { error: "Patient not found.", code: "no_patient" } }));
   await pickFiles(page, "p-a");
+  await page.getByRole("button", { name: "More about Made up" }).click();
   await page.getByRole("button", { name: "Delete this PDF" }).click();
   await page.getByRole("button", { name: "Yes, delete" }).click();
   await expect(page.getByRole("alert")).toContainText("nothing was deleted");
-  await expect(page.getByRole("heading", { name: "made-up.pdf" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Made up" })).toBeVisible();
 });
 
 test("switching patient leaves each upload with its own patient", async ({ page }) => {
@@ -161,6 +164,7 @@ test("the bar on top counts the patient's PDFs, also after a delete", async ({ p
   const bar = page.locator(".patient-bar");
   await expect(bar).toContainText("Documents2Pages5");
   const card = page.locator(".doc-card:visible").first();
+  await card.getByRole("button", { name: /^More about/ }).click();
   await card.getByRole("button", { name: "Edit details" }).click();
   await expect(card.getByRole("textbox", { name: "Body region" })).toBeVisible();
   await card.getByRole("button", { name: "Delete this PDF" }).click();
@@ -196,7 +200,7 @@ test("a picked patient opens on Ask, and chosen files are counted on the menu un
   await expect(page.getByRole("heading", { name: /^Ask about Example Patient/ })).toBeVisible();
   await page.getByRole("button", { name: "Add documents" }).click(); // none yet
   await page.locator(".file-input").setInputFiles({ name: "one.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
-  await page.getByRole("button", { name: /^Ask/ }).click();
+  await page.getByRole("button", { name: /^Ask AI agent/ }).click();
   await expect(page.locator(".nav-count")).toContainText("1 files waiting to be uploaded");
   await expect(page.getByRole("button", { name: /^Diagnosis/ })).toHaveCount(0);
 });
@@ -230,4 +234,65 @@ test("two PDFs that only look alike both wait, and the count stays on its menu r
   const count = (await page.locator(".nav-count").boundingBox())!;
   expect(count.y).toBeGreaterThanOrEqual(row.y);
   expect(count.y + count.height).toBeLessThanOrEqual(row.y + row.height);
+});
+
+test("a PDF is listed under a readable name, and its row opens what was read from it", async ({ page }) => {
+  await open(page, "clinician");
+  const saved = {
+    id: 7, title: "2023-01-18-mri-right-knee.pdf", page_count: 1, doc_date: "2023-01-18", doctor: null, clinic: null,
+    diagnosis: "made-up sprain", medications: null, follow_ups: null, body_part: "Knee", doc_type: "report",
+  };
+  await page.route("**/api/clinic/patients/p-a/documents", (route) => route.fulfill({ json: { documents: [saved] } }));
+  await pickFiles(page, "p-a");
+  await expect(page.getByRole("heading", { name: "MRI right knee" })).toBeVisible();
+  await expect(page.getByText("made-up sprain")).toBeHidden();
+  await page.getByText("1 page", { exact: true }).click();
+  await expect(page.getByText("made-up sprain")).toBeVisible();
+  await expect(page.getByText(saved.title)).toBeVisible();
+});
+
+test("deleting the last PDF of the picked year brings the whole list back", async ({ page }) => {
+  await open(page, "clinician");
+  const made = (id: number, doc_date: string | null) => ({
+    id, title: `made-up-${id}.pdf`, page_count: 1, doc_date, doctor: null, clinic: null,
+    diagnosis: null, medications: null, follow_ups: null, body_part: null, doc_type: null,
+  });
+  const base = "/api/clinic/patients/p-a/documents";
+  await page.route(`**${base}`, (route) => route.fulfill({ json: { documents: [made(1, "2022-03-02"), made(2, "2023-04-05"), made(3, null)] } }));
+  await page.route(`**${base}/1`, (route) => route.fulfill({ status: 204 }));
+  await pickFiles(page, "p-a");
+  const year = page.getByRole("combobox", { name: "Year" });
+  await expect(year.locator("option")).toHaveText(["All years", "2023", "2022", "No date"]);
+  await year.selectOption("2022");
+  await page.getByRole("button", { name: /^More about/ }).click();
+  await page.getByRole("button", { name: "Delete this PDF" }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(page.getByRole("heading", { name: "Made up 2" })).toBeVisible();
+  await expect(year).toHaveValue("");
+});
+
+test("the keyboard focus follows the PDF window, and Escape closes its menu before the window", async ({ page }) => {
+  await open(page, "clinician");
+  const saved = {
+    id: 7, title: "made-up.pdf", page_count: 1, doc_date: null, doctor: null, clinic: null,
+    diagnosis: null, medications: null, follow_ups: null, body_part: null, doc_type: null,
+  };
+  await page.route("**/api/clinic/patients/p-a/documents", (route) => route.fulfill({ json: { documents: [saved] } }));
+  await pickFiles(page, "p-a");
+  const view = page.getByRole("button", { name: /^View / });
+  const window = page.getByRole("complementary", { name: "Patient records" });
+  const download = page.getByRole("link", { name: "Download" });
+
+  await view.click();
+  await expect(window).toBeFocused();
+  await window.getByLabel("More").click();
+  await page.keyboard.press("Escape");
+  await expect(download).toBeHidden();
+  await expect(window).toBeVisible();
+  await window.getByLabel("More").click();
+  await window.getByRole("heading", { name: "Patient records" }).click();
+  await expect(download).toBeHidden();
+  await window.press("Escape");
+  await expect(window).toHaveCount(0);
+  await expect(view).toBeFocused();
 });

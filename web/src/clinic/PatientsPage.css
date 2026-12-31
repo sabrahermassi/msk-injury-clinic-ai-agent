@@ -1,4 +1,4 @@
-/* Patient files: adding on the left, the saved PDFs on the right. Only variables from index.css. */
+/* Patient files: the saved PDFs as a table, adding behind a button. Only variables from index.css. */
 .files-page {
   max-width: none;
   padding: 16px;
@@ -9,15 +9,20 @@
   gap: 16px;
 }
 
-@media (min-width: 1101px) {
-  .files {
-    grid-template-columns: minmax(360px, 1fr) minmax(0, 1.15fr);
-    height: calc(100dvh - 32px - var(--height-patient-bar));
-  }
+/* Closed, it takes its gap with it. */
+.files > .fold {
+  margin-bottom: 0;
+}
 
-  .files-card {
-    overflow: auto;
-  }
+.files > .fold.closing {
+  margin-bottom: -16px;
+}
+
+.files-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .files-card {
@@ -26,11 +31,12 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   padding: 20px 24px;
+  container-type: inline-size;
 }
 
 .files-card h2 {
   margin: 0 0 16px;
-  font-size: var(--text-section);
+  font-size: var(--text-card);
 }
 
 .drop-zone {
@@ -109,21 +115,170 @@
 }
 
 .files-card .upload-status {
-  margin: 0 0 16px;
+  margin-top: 24px;
 }
 
 .files-card .doc-card {
-  margin-bottom: 8px;
-  padding: 12px 14px;
-  border-radius: var(--radius-control);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
 }
 
-.files-card .doc-head h3 {
+.doc-columns,
+.doc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 168px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+}
+
+.doc-columns {
+  padding-top: 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.doc-row {
+  font-size: var(--text-secondary);
+  cursor: pointer;
+}
+
+.doc-row > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.doc-row h3 {
+  margin: 0;
   font-size: var(--text-body);
 }
 
-.files-card .doc-head {
+.doc-row small,
+.doc-file {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.doc-row .doc-actions {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+
+.doc-row .doc-actions > * {
+  flex: none;
+  white-space: nowrap;
+}
+
+.doc-file {
+  margin: 0;
+  padding: 0 12px;
+  overflow-wrap: anywhere;
+}
+
+.files-card .doc-card .fold .doc-fields,
+.files-card .doc-card .fold .doc-form,
+.files-card .doc-card .fold > * > .doc-actions,
+.files-card .doc-card .delete-confirm {
+  padding: 0 12px;
+}
+
+.files-card .doc-card .fold > * > .doc-actions {
+  margin: 16px 0;
+}
+
+/* A narrow column has no room for five: the facts go under the name. */
+@container (max-width: 640px) {
+  .doc-columns {
+    display: none;
+  }
+
+  .doc-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+
+  .doc-row > :not(.doc-actions) {
+    grid-column: 1;
+  }
+
+  .doc-row .doc-actions {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+  }
+}
+
+/* A phone: beside the text, the buttons leave no room for a word, so they go under it. */
+@container (max-width: 420px) {
+  .doc-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .doc-row .doc-actions {
+    grid-column: 1;
+    grid-row: auto;
+    justify-content: flex-start;
+  }
+}
+
+.files-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.files-viewer.card {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.year-filter {
+  display: flex;
   align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: var(--text-secondary);
+}
+
+@media (min-width: 1101px) {
+  .files-split.viewing {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .files-viewer {
+    position: sticky;
+    top: 16px;
+    height: calc(100vh - 32px);
+  }
+
+  .files-split:has(.records.big) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .files-split:has(.records.big) > .files {
+    display: none;
+  }
+}
+
+/* In one column the window covers the list, which keeps its place for when it closes. */
+@media (max-width: 1100px) {
+  .files-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    border-radius: 0;
+  }
+
+  .files-viewer .record-scroll {
+    max-height: none;
+  }
 }
 
 /* What was read from the PDF stays in sight, small: a wrong field is otherwise easy to miss. */
@@ -139,10 +294,6 @@
 }
 
 @media (max-width: 760px) {
-  .files-card .button-link {
-    min-height: var(--height-tap);
-  }
-
   .staged li button {
     height: var(--height-tap);
   }

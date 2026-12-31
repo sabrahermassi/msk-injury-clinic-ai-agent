@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import ClinicIcon from "./ClinicIcon";
 
 const size = (bytes: number) =>
@@ -6,11 +6,12 @@ const size = (bytes: number) =>
 const isPdf = (file: File) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
 
 // Files wait here until "Start upload", so a wrong one can be taken out before it reaches the patient.
-export default function PatientUpload({ hint, busy, onUpload, onCount }: {
+export default function PatientUpload({ hint, busy, onUpload, onCount, children }: {
   hint: string;
   busy: boolean;
   onUpload: (files: File[]) => void;
   onCount: (waiting: number) => void;
+  children?: ReactNode; // how each upload went
 }) {
   const [staged, setStaged] = useState<{ id: string; file: File }[]>([]);
   const [skipped, setSkipped] = useState(0); // dropped files that are not PDFs
@@ -100,6 +101,7 @@ export default function PatientUpload({ hint, busy, onUpload, onCount }: {
           </ul>
         </>
       )}
+      {children}
     </section>
   );
 }

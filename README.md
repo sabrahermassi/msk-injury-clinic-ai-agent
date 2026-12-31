@@ -16,6 +16,55 @@ An AI agent for clinicians. Pick a patient, ask about their medical PDFs, and ge
 - The emergency check runs before any model.
 - The agent saves and changes nothing without your Confirm.
 
+## How it works
+
+A PDF is uploaded:
+
+```mermaid
+flowchart LR
+    A[Pick PDFs] --> B{Safe to save?}
+    B -->|no| X[Refused]
+    B -->|yes| C[Worker reads]
+    C --> R{Has text?}
+    R -->|no| Z[Not saved]
+    R -->|yes| D[Cut by page]
+    D --> E[Read metadata]
+    E --> F[Embed pieces]
+    F --> G[(Saved)]
+    classDef ask fill:#fff8e6,stroke:#c99a2e,color:#17181a
+    classDef stop fill:#fdecec,stroke:#c2504a,color:#17181a
+    classDef good fill:#e8f7f5,stroke:#0b6b62,color:#17181a
+    class B,R ask
+    class X,Z stop
+    class G good
+```
+
+A question is asked:
+
+```mermaid
+flowchart LR
+    Q[Question] --> S{Safe to ask?}
+    S -->|crisis| HM[Help message]
+    S -->|no| X[Refused]
+    S -->|yes| A[Agent]
+    A --> H[Search PDFs]
+    H --> M[Model writes]
+    M --> D{Found it?}
+    D -.->|no, once| H
+    D -->|still no| N[Not found]
+    D -->|yes| C{Checks pass?}
+    C -->|yes| OK[Cited answer]
+    C -->|no| NO[Refused]
+    classDef ask fill:#fff8e6,stroke:#c99a2e,color:#17181a
+    classDef stop fill:#fdecec,stroke:#c2504a,color:#17181a
+    classDef good fill:#e8f7f5,stroke:#0b6b62,color:#17181a
+    class S,D,C ask
+    class HM,X,N,NO stop
+    class OK good
+```
+
+The full steps are in the [clinic design](docs/clinic/README.md#upload).
+
 ## Architecture
 
 ```mermaid

@@ -45,6 +45,7 @@ The [clinic demo](docs/clinic/README.md) replaces what is left of P4.2 and P4.3;
 - Unused code: `scripts/unused.sh` (`vulture` for Python, `knip` for the TS API and React)
 - All of the above at once: `scripts/check.sh`. It names each failed check and counts the skipped tests
 - Run: `uv run --env-file .env fastapi dev app/api.py`, `cd api && npm run dev`, `cd web && npm run dev`
+- The static demo, with no server or model: `cd web && npm run demo`
 - To show a page to the owner, use the `run-app` skill: it starts the app on the made-up notes and takes screenshots
 
 ## Required after edits

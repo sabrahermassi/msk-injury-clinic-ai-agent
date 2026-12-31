@@ -3,10 +3,13 @@ import Fold from "../Fold";
 import Failed from "../journal/Failed";
 import SendButton from "../SendButton";
 import { fetchNote, NoteNotFound, type Note } from "../ask-notes/api";
-import { documentFileUrl, type SavedDocument, shortDate } from "../documents/api";
+import { documentFileUrl, type SavedDocument, shortDate, readableName } from "../documents/api";
 import RecordViewer from "../clinic/RecordViewer";
-import { patientDocuments, patientLabel, type Patient } from "../clinic/api";
+import Elapsed from "./Elapsed";
+import { patientDocuments, type Patient } from "../clinic/api";
 import { DEMO_QUESTIONS } from "../clinic/demoQuestions";
+import { AgentTag, FilesCard, QuestionCard } from "../demo/AskCard";
+import { RECORDED } from "../demo/mode";
 import { sentenceCase } from "../journal/words";
 import { messageFor } from "../server-message";
 import {
@@ -166,7 +169,7 @@ function filesOf(turn: Turn): Found[] {
 
 const fileName = (item: Found) =>
   item.kind === "pdf"
-    ? item.title
+    ? readableName(item.title)
     : [item.date && shortDate(item.date), item.body_part && sentenceCase(item.body_part)].filter(Boolean).join(" · ") || "Note";
 
 function working(steps: Step[]): string {
@@ -378,13 +381,14 @@ const PATIENT_STARTERS = [
 ].map((starter) => ({ ...starter, text: starter.start }));
 
 // Before the first question: a centred ask box. After it: each question with its steps and answer, its sources beside them.
-export default function AgentPage({ visible, askFor, onSearch, patient, records, onAddDocuments }: {
+export default function AgentPage({ visible, askFor, onSearch, patient, records, onAddDocuments, welcome }: {
   visible: boolean;
   askFor: { text: string } | null; // words from Search, put in the box but not sent
   onSearch: (text: string) => void;
   patient: Patient | null; // null: your own journal
   records: { documents: SavedDocument[] | null; error: string; retry: () => void }; // the patient's PDFs
   onAddDocuments: () => void;
+  welcome?: { about?: string; onFiles: () => void }; // the demo's first screen: what this patient tests, and the files
 }) {
   const [conversationId] = useState(() => crypto.randomUUID()); // memory lives on the server, per id
   const [question, setQuestion] = useState("");
@@ -408,8 +412,12 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
   const [shownCard, setShownCard] = useState(0); // goes up when you press a PDF source
   const autoRead = useRef(false); // one found file already shows while this run works
   const highlight = useRef<HTMLElement>(null); // the quoted words in the open note
+  const backTo = useRef<HTMLElement | null>(null); // the source pressed, to go back to in one column
   const newest = useRef<HTMLElement>(null); // the latest question and its answer
   const thread = useRef<HTMLDivElement>(null);
+  const suggested = useRef<HTMLSelectElement>(null); // the suggested questions, once one was asked
+  const refocus = useRef(false); // the pressed question is gone: its focus goes to the drop-down
+  const lastTop = useRef(0); // where the chat was at its last scroll
   const follow = useRef(true); // false once you scroll away from the newest text
 
   useEffect(() => () => controller.current?.abort(), []);
@@ -430,7 +438,10 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
       const turn = newest.current;
       if (!box || !turn) return;
       if (box.scrollHeight > box.clientHeight) {
-        follow.current = box.scrollHeight - box.scrollTop - box.clientHeight < FOLLOW_SLACK;
+        // Only scrolling up stops the follow: a glide down to the newest line passes places far from the end.
+        if (box.scrollHeight - box.scrollTop - box.clientHeight < FOLLOW_SLACK) follow.current = true;
+        else if (box.scrollTop < lastTop.current) follow.current = false;
+        lastTop.current = box.scrollTop;
       } else {
         const { bottom } = turn.getBoundingClientRect();
         follow.current = bottom >= 0 && bottom <= window.innerHeight + FOLLOW_SLACK;
@@ -442,6 +453,25 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
 
   const latest = turns[turns.length - 1];
   const warned = !!(latest?.emergency ?? latest?.done?.emergency);
+  useEffect(() => {
+    if (!refocus.current || turns.length === 0) return;
+    refocus.current = false;
+    suggested.current?.focus({ preventScroll: true });
+  }, [turns.length]);
+
+  // While the agent works, each new step pushes the earlier ones up: the newest line stays in view.
+  useEffect(() => {
+    const box = thread.current;
+    const turn = newest.current;
+    if (!running || latest?.done || !box || !turn) return; // a finished answer is shown from its question
+    const glide = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    const observer = new ResizeObserver(() => {
+      if (follow.current && box.scrollHeight > box.clientHeight) box.scrollTo({ top: box.scrollHeight, behavior: glide });
+    });
+    observer.observe(turn);
+    return () => observer.disconnect();
+  }, [running, turns.length, latest?.done]);
+
   // A medical warning is at the top of the answer: it is shown once, and the text below must not push it off the screen.
   useLayoutEffect(() => {
     if (warned) newest.current?.scrollIntoView({ block: "start" });
@@ -451,7 +481,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
     const box = thread.current;
     const turn = newest.current;
     if (warned || !follow.current || !box || !turn) return;
-    if (box.scrollHeight > box.clientHeight) box.scrollTop = forPatient && latest?.done ? turn.offsetTop : box.scrollHeight;
+    if (box.scrollHeight > box.clientHeight) box.scrollTop = forPatient && latest?.done ? turn.offsetTop - parseFloat(getComputedStyle(box).paddingTop) : box.scrollHeight;
     // only ever downwards: the end still on screen may mean you are reading the steps below it
     else if (turn.getBoundingClientRect().bottom > window.innerHeight) turn.scrollIntoView({ block: "end" });
   }, [turns.length, latest?.draft, latest?.done, latest?.error, latest?.decision, warned, forPatient]);
@@ -641,7 +671,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
     setRunning(false);
     update(turns.length - 1, { error: "Stopped.", draft: "" });
     dropAutoRead(turns.length - 1);
-    input.current?.focus();
+    (RECORDED ? suggested : input).current?.focus(); // the demo's ask box is off
   }
 
   async function decide(index: number, { key, tool }: { key: string; tool: string }, decision: "confirm" | "cancel") {
@@ -686,6 +716,13 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
   // A card's sentence with nothing added yet is not a question.
   const unfinished = STARTERS.some((starter) => starter.start.trim() === question.trim());
 
+  // A new pick ends the answer under way, so a press never does nothing.
+  function askSuggested(text: string) {
+    refocus.current = turns.length === 0;
+    if (running) stop();
+    void ask(text);
+  }
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     const text = question.trim();
@@ -693,6 +730,8 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
   }
 
   const empty = turns.length === 0;
+  // The demo starts with the questions alone: the records open with the first one.
+  const fresh = RECORDED && !!patient && empty && !records.error;
   const demo = patient && DEMO_QUESTIONS[`${patient.name}|${patient.born}`];
   const shownIndex = sourcesOf ?? turns.length - 1;
   const shown = turns[shownIndex];
@@ -736,6 +775,18 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
 
   const recordsColumn = patient && (
     <aside className="column card pane reading" aria-label="Patient records" ref={panel} tabIndex={-1} key="read">
+      {shownCard > 0 && (
+        <button
+          type="button"
+          className="secondary back-answer"
+          onClick={() => {
+            backTo.current?.scrollIntoView({ block: "center" });
+            backTo.current?.focus({ preventScroll: true });
+          }}
+        >
+          ← Back to the answer
+        </button>
+      )}
       {!records.documents?.length && (
         <div className="pane-head">
           <h2>Patient records</h2>
@@ -857,18 +908,58 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
       </p>
 
       {/* One tree before and after the first question, so the ask box keeps the focus. */}
-      <div className={patient ? "desk split" : empty ? "start ask-start" : !desk ? "desk alone" : hasRead ? "desk" : "desk no-reading"}>
+      <div className={patient ? (fresh ? "desk split fresh" : RECORDED ? "desk split opened" : "desk split") : empty ? "start ask-start" : !desk ? "desk alone" : hasRead ? "desk" : "desk no-reading"}>
         <div className="column chat" key="chat">
           <div className={empty && !patient ? "chat-start" : "card pane"}>
             <header className={empty && !patient ? "page-head start-head" : "pane-head"}>
               <h1>
-                {patient ? `Ask about ${patientLabel(patient)}` : "Ask"} <span className="badge">AI agent</span>
+                {/* The name alone: the birth date is in the bar above it. */}
+                {patient ? `Ask about ${patient.name}` : "Ask"} <AgentTag />
               </h1>
               {empty && !patient && <p>Ask about your notes and PDFs, or tell it to save a note.</p>}
+              {fresh && welcome?.about && <p className="about">{welcome.about}</p>}
             </header>
 
+            {demo && records.documents?.length !== 0 && (
+              <div className="suggested">
+                {turns.length === 0 ? (
+                  <>
+                    <p>Quick questions</p>
+                    <ul className="starters asks">
+                      {demo.map((text) => (
+                        <li key={text}>
+                          <button type="button" className="secondary" onClick={() => askSuggested(text)}>
+                            {fresh ? <QuestionCard question={text} /> : text}
+                          </button>
+                        </li>
+                      ))}
+                      {fresh && welcome && (
+                        <li>
+                          <button type="button" className="secondary" onClick={welcome.onFiles}>
+                            <FilesCard count={records.documents?.length} />
+                          </button>
+                        </li>
+                      )}
+                    </ul>
+                  </>
+                ) : (
+                  <span className="drop">
+                    <select ref={suggested} aria-label="Quick questions" value="" onChange={(event) => askSuggested(event.target.value)}>
+                      <option value="" disabled hidden>
+                        Quick questions
+                      </option>
+                      {demo.map((text) => (
+                        <option key={text} value={text}>
+                          {text}
+                        </option>
+                      ))}
+                    </select>
+                  </span>
+                )}
+              </div>
+            )}
+
             <div className="thread" ref={thread}>
-              {empty && patient && <p className="side-empty">Ask about this patient's PDFs.</p>}
               {turns.map((turn, index) => {
                 const crisis = turn.done?.emergency?.level === "crisis";
                 // A patient's steps sit in the chat, open: above what is being written, under the finished answer.
@@ -893,6 +984,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
                           <Steps
                             turn={turn}
                             rows={stepRows(turn, true)}
+                            foldUnused
                             current={turn.file ? foundKey(turn.file) : turn.shownQuote}
                             onQuote={(quoteIndex, citation) => showSource(index, quoteIndex, citation)}
                             onFile={(item) => showFile(index, item)}
@@ -961,11 +1053,16 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
                           </button>
                         )}
                         {patient && turn.done.answer === NOT_IN_DOCUMENTS && (
-                          <p className="stopped">Try other words, or look through the records.</p>
+                          <p className="stopped">Try other words, or look through the documents.</p>
                         )}
-                        {patient && turn.done.citations.filter(isDocumentCitation).slice(0, 1).map((citation) => (
-                          <button key="page" type="button" className="secondary see-page" onClick={() => showSource(index, 0, citation)}>
-                            See page {citation.page} in the records
+                        {patient && turn.done.citations.map((citation, quoteIndex) => isDocumentCitation(citation) && (
+                          <button key={quoteIndex} type="button" className="secondary source" onClick={(event) => {
+                            backTo.current = event.currentTarget;
+                            showSource(index, quoteIndex, citation);
+                          }}>
+                            <b>{readableName(citation.title)}</b>
+                            <span>{citation.doc_date ? `${shortDate(citation.doc_date)} · ` : ""}page {citation.page}</span>
+                            <em>Show the page →</em>
                           </button>
                         ))}
                         {turn.done.pending && (
@@ -997,31 +1094,24 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
               })}
             </div>
 
-            {demo && records.documents?.length !== 0 && (
-              <ul className="starters asks">
-                {demo.map((text) => (
-                  <li key={text}>
-                    {/* Not `disabled`: that would drop the keyboard focus to the top of the page. */}
-                    <button type="button" className="secondary" aria-disabled={running} onClick={() => !running && void ask(text)}>
-                      {text}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
 
+            {/* The demo shows the box switched off: its answers are recorded, so there is nothing to type. */}
             <form onSubmit={handleSubmit} className={empty && !patient ? "search-row soft-box ask-box" : "search-row soft-box ask-line"}>
               <input
                 ref={input}
                 type="search"
-                placeholder="Ask a question…"
+                aria-label={RECORDED ? "Ask a question (off in this demo)" : undefined}
+                placeholder={RECORDED ? "Typing is off in this demo" : "Ask a question…"}
+                disabled={RECORDED}
                 value={question}
                 maxLength={MAX_QUESTION_LENGTH}
                 onChange={(event) => setQuestion(event.target.value)}
               />
-              <SendButton label="Ask" disabled={!question.trim() || unfinished} onStop={running ? stop : undefined} />
+              <SendButton label="Ask" disabled={RECORDED || !question.trim() || unfinished} onStop={running ? stop : undefined} />
             </form>
-            <p className="disclaimer">Not a medical professional. Check every answer in its source document.</p>
+            <p className="disclaimer">
+              {RECORDED ? "Not a medical professional: check each source. Recorded answers, made-up patients." : "Not a medical professional. Check every answer in its source document."}
+            </p>
 
             {(patient ? records.documents?.length !== 0 : empty) && (
               <>
@@ -1062,7 +1152,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
         </div>
 
         {/* In one column the steps come before what is being read; beside each other, after it. */}
-        {patient ? recordsColumn : desk && (wide ? [readColumn, workColumn] : [workColumn, readColumn])}
+        {patient ? !fresh && recordsColumn : desk && (wide ? [readColumn, workColumn] : [workColumn, readColumn])}
       </div>
     </main>
   );
@@ -1088,10 +1178,22 @@ type StepsProps = {
   current: string | number; // the file picked, or the number of the quote that is open
   onQuote: (index: number, citation: Citation) => void;
   onFile: (item: Found) => void;
+  foldUnused?: boolean; // a patient's chat: the pages left out are folded away
 };
 
+// What was searched and left out is folded away under the answer: it must not bury it.
+function Listed({ folded, children }: { folded?: string; children: React.ReactNode }) {
+  if (!folded) return children;
+  return (
+    <details className="step-body unused">
+      <summary>{folded}</summary>
+      {children}
+    </details>
+  );
+}
+
 // Every step of one question, one under the other. The developer's log is folded below.
-function Steps({ turn, rows, current, onQuote, onFile }: StepsProps) {
+function Steps({ turn, rows, current, onQuote, onFile, foldUnused }: StepsProps) {
   const files = filesOf(turn);
   const used = citedKeys(turn);
   const nameOf = (key: string) => {
@@ -1118,6 +1220,7 @@ function Steps({ turn, rows, current, onQuote, onFile }: StepsProps) {
               </span>
               <span className="step-label">{row.label}</span>
               {row.time && <span className="time">{row.time}</span>}
+              {row.state === "working" && <Elapsed key={row.label} />}
               {row.detail && <p>{row.detail}</p>}
               {row.sql && <pre className="step-body sql">{row.sql}</pre>}
               {row.result && !parsed && <pre className="step-body sql">{row.result}</pre>}
@@ -1157,16 +1260,18 @@ function Steps({ turn, rows, current, onQuote, onFile }: StepsProps) {
                 </ul>
               )}
               {listed && listed.length > 0 && (
-                <ul className="step-body used" aria-label={row.used ? "Read, not used" : "Found"}>
-                  {listed.map((item) => (
-                    <li key={foundKey(item)}>
-                      <button type="button" className="use" aria-current={current === foundKey(item)} onClick={() => onFile(item)}>
-                        <b>{fileName(item)}</b>
-                        <small>{row.used ? "not used" : item.kind === "pdf" ? `PDF p. ${item.page}` : "Note"}</small>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                <Listed folded={foldUnused && row.used ? `${listed.length} searched, not used in the answer` : undefined}>
+                  <ul className="step-body used" aria-label={row.used ? "Read, not used" : "Found"}>
+                    {listed.map((item) => (
+                      <li key={foundKey(item)}>
+                        <button type="button" className="use" aria-current={current === foundKey(item)} onClick={() => onFile(item)}>
+                          <b>{fileName(item)}</b>
+                          <small>{item.kind === "pdf" ? `PDF p. ${item.page}` : "Note"}</small>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </Listed>
               )}
             </li>
           );

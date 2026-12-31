@@ -13,11 +13,14 @@ function blankPagesNote(pages: number[]): string {
   return ` ${pages.length === 1 ? `Page ${pages[0]} has` : `Pages ${pages.join(", ")} have`} no text, so ${pages.length === 1 ? "it is" : "they are"} not searchable.`;
 }
 
-function fromJob(job: Job): Pick<Upload, "status" | "message"> {
+// Staff are told what they can do now; your own page keeps the count.
+const savedNote = (chunks: number | null, base: string) => (base === MY_DOCUMENTS ? `${chunks} sections made searchable.` : "Ready to ask about.");
+
+function fromJob(job: Job, base: string): Pick<Upload, "status" | "message"> {
   if (job.state === "waiting" && job.tries > 0) return { status: "retrying", message: "" };
   if (job.state === "uploading" || job.state === "waiting") return { status: "waiting", message: "" };
   if (job.state === "running") return { status: "reading", message: "" };
-  if (job.state === "done") return { status: "saved", message: `${job.chunks} sections made searchable.` + blankPagesNote(job.blank_pages) };
+  if (job.state === "done") return { status: "saved", message: savedNote(job.chunks, base) + blankPagesNote(job.blank_pages) };
   return { status: "refused", message: job.message ?? "Upload it again." };
 }
 
@@ -58,7 +61,7 @@ export function useUploads(opened: boolean, base = MY_DOCUMENTS) {
             if (!current) return;
             setUnreachable(false);
             setListed(true);
-            setUploads((all) => merge(all, jobs, asked, () => nextKey.current++));
+            setUploads((all) => merge(all, jobs, asked, base, () => nextKey.current++));
             const saved = jobs.filter((job) => job.state === "done" && !savedJobs.current.has(job.id));
             for (const job of saved) savedJobs.current.add(job.id);
             const gone = [...asked].some((id) => !jobs.some((job) => job.id === id)); // it may have been saved
@@ -100,7 +103,7 @@ export function useUploads(opened: boolean, base = MY_DOCUMENTS) {
           );
           continue;
         }
-        const first = result.created ? `${result.chunks} sections made searchable.` : "This file was saved before.";
+        const first = result.created ? savedNote(result.chunks, base) : "This file was saved before.";
         change(key, { status: result.created ? "saved" : "already", message: first + blankPagesNote(result.blank_pages) });
       } catch (failure) {
         const unsure = failure instanceof UploadFailed && failure.uncertain;
@@ -114,15 +117,15 @@ export function useUploads(opened: boolean, base = MY_DOCUMENTS) {
 }
 
 // The jobs the server lists, put into the rows. A watched job no longer listed may be saved: a done job is listed for a day.
-function merge(uploads: Upload[], jobs: Job[], asked: Set<number>, newKey: () => number): Upload[] {
+function merge(uploads: Upload[], jobs: Job[], asked: Set<number>, base: string, newKey: () => number): Upload[] {
   const byId = new Map(jobs.map((job) => [job.id, job]));
   const shown = new Set(uploads.map((upload) => upload.jobId));
   const rows = uploads.map((upload): Upload => {
     if (upload.jobId === undefined) return upload;
     const job = byId.get(upload.jobId);
-    if (job) return { ...upload, ...fromJob(job) };
+    if (job) return { ...upload, ...fromJob(job, base) };
     return asked.has(upload.jobId) ? { ...upload, status: "unsure", message: "Look in the saved documents before uploading it again." } : upload;
   });
   const others = jobs.filter((job) => !shown.has(job.id));
-  return [...rows, ...others.map((job) => ({ key: newKey(), name: job.title, jobId: job.id, ...fromJob(job) }))];
+  return [...rows, ...others.map((job) => ({ key: newKey(), name: job.title, jobId: job.id, ...fromJob(job, base) }))];
 }

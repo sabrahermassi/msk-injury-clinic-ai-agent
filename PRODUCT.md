@@ -30,7 +30,7 @@ Answers carry citations checked word for word against the saved documents, the a
 - New entry saves a note or a medical PDF; the fields read from it can be corrected.
 - The doctor summary is printed or saved as PDF for a visit.
 - Settings: your email, log out and delete your account.
-- The app runs on local models and Postgres on the owner's machine. The live demo is planned.
+- The app runs on local models and Postgres on the owner's machine. A static demo with recorded answers is built; it is not hosted yet, and the live demo is planned.
 
 ## Capabilities and Constraints
 

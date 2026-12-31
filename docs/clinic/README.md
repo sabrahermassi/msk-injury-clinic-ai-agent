@@ -53,8 +53,9 @@ one user today.
 **The clinic's web routes** list my patients, and upload, list, edit, delete and open one patient's PDFs, with the
 upload status, and ask about a patient. A clinician picks the patient once, under "Patient" in the menu (then in the bar on top), for both
 Patient files and the Ask page; each patient starts an empty chat. With a patient picked the menu shows only those two
-pages; with "My notes" it shows the notes pages. The four demo patients have five ready-made questions above the ask box,
-taken from the eval question files and sent when pressed; other patients get three general ones.
+pages; with "My notes" it shows the notes pages. The four demo patients have five ready-made questions under "Quick questions"
+at the top of the chat (a drop-down after the first one), taken from the eval question files and sent when pressed; other
+patients get three general ones.
 
 The addresses (Python has the same paths without `/api`):
 
@@ -111,6 +112,58 @@ flowchart LR
 
 ## Upload
 
+```mermaid
+flowchart TB
+    subgraph U1["1. At once"]
+        direction LR
+        A[Pick PDFs] --> B{Your patient?}
+        B -->|yes| C{PDF, in size?}
+        C -->|yes| D{Saved before?}
+        D -->|no| E{Under limits?}
+        E -->|yes| Q[Queue a job]
+        B -->|no| X[Refused]
+        C -->|no| X
+        E -->|no| X
+        D -->|yes| Y[Already saved]
+    end
+    subgraph U2["2. Read"]
+        direction LR
+        W[Take the job] --> G{Readable?}
+        G -->|yes| H{Has text?}
+        G -->|no| Z[Not saved]
+        H -->|no, a scan| Z
+    end
+    subgraph U3["3. Index"]
+        direction LR
+        I[Cut by page] --> J[Read metadata] --> K[Join tiny ones] --> L[Add header] --> M[Embed pieces]
+    end
+    subgraph U4["4. Save"]
+        direction LR
+        N{Anything fail?}
+        N -->|no| O[(Metadata)]
+        N -->|no| P[(Pieces)]
+        N -->|no| R[(Audit row)]
+        O --> S[Keep the file]
+        P --> S
+        R --> S
+        S --> T[Shown as saved]
+        N -->|yes| V{Try again?}
+        V -->|up to 4x| AG[Back in queue]
+        V -->|no| Z2[Not saved]
+    end
+    U1 --> U2 --> U3 --> U4
+    class B,C,D,E,G,H,N,V ask
+    class X,Z,Z2 stop
+    class T,Y good
+    classDef ask fill:#fff8e6,stroke:#c99a2e,color:#17181a
+    classDef stop fill:#fdecec,stroke:#c2504a,color:#17181a
+    classDef good fill:#e8f7f5,stroke:#0b6b62,color:#17181a
+    style U1 fill:#f6f8f8,stroke:#d5dede,color:#17181a
+    style U2 fill:#f6f8f8,stroke:#d5dede,color:#17181a
+    style U3 fill:#f6f8f8,stroke:#d5dede,color:#17181a
+    style U4 fill:#f6f8f8,stroke:#d5dede,color:#17181a
+```
+
 1. The clinician picks a patient and chooses many PDFs.
 2. The access check gives the owner id.
 3. Each file is checked, then queued as a job, as today.
@@ -124,6 +177,79 @@ run since the change.
 Uploading the same file twice for one patient saves it once. The same file for two patients makes two documents.
 
 ## Ask
+
+The green tool leads on to step 3. "Write again" goes back through the same checks.
+
+```mermaid
+flowchart TB
+    subgraph A1["1. First"]
+        direction LR
+        Q[Question] --> C{Own crisis?}
+        C -->|no| P{Your patient?}
+        P -->|yes| AU[Log who asked]
+        AU --> L{Under limit?}
+        L -->|yes| G{Other person?}
+        C -->|yes| H[Help message]
+        P -->|no| X[Refused]
+        L -->|no| X
+        G -->|yes| R[Fixed reply]
+    end
+    subgraph A2["2. Tools"]
+        direction LR
+        T1[List PDFs] ~~~ T2[Search PDFs] ~~~ T3[Read a page] ~~~ T4[Calculator] ~~~ T5[Ask you back] ~~~ T6[Ask the PDFs]
+    end
+    subgraph A3["3. Search"]
+        direction LR
+        AD{Wants advice?} -->|no| NF[Name or date?]
+        AD -->|yes| RF[Refused]
+        NF --> W[Word search]
+        NF --> V[Meaning search]
+        W --> F[Fuse 30/70]
+        V --> F
+    end
+    subgraph A4["4. Rank"]
+        direction LR
+        RR[Rerank, top 5] --> CU[Drop weak ones] --> BP[Same body part] --> NB[Add context]
+    end
+    subgraph A5["5. Write"]
+        direction LR
+        M[Model writes] --> FD{Found it?}
+        FD -->|no| SL[Read more once]
+        SL --> F2{Found now?}
+        F2 -->|no| NO[Not found]
+        F2 -->|yes| DR[Draft answer]
+        FD -->|yes| DR
+    end
+    subgraph A6["6. Check"]
+        direction LR
+        K1{Quotes real?} -->|yes| K2{Facts match?}
+        K2 -->|yes| K3{No advice?}
+        K3 -->|yes| OK[Cited answer]
+        K1 -->|no| RT{Retried yet?}
+        K2 -->|no| RT
+        K3 -->|no| RT
+        RT -->|no| AG[Write again]
+        RT -->|yes| NO2[Refused]
+    end
+    subgraph A7["7. Show it"]
+        direction LR
+        S1[Add a caveat] --> S2[Log the run] --> S3[Keep the chat] --> S4[Page to read]
+    end
+    A1 --> A2 --> A3 --> A4 --> A5 --> A6 --> A7
+    class C,P,L,G,AD,FD,F2,K1,K2,K3,RT ask
+    class H,X,R,RF,NO,NO2 stop
+    class T6,OK good
+    classDef ask fill:#fff8e6,stroke:#c99a2e,color:#17181a
+    classDef stop fill:#fdecec,stroke:#c2504a,color:#17181a
+    classDef good fill:#e8f7f5,stroke:#0b6b62,color:#17181a
+    style A1 fill:#f6f8f8,stroke:#d5dede,color:#17181a
+    style A2 fill:#f6f8f8,stroke:#d5dede,color:#17181a
+    style A3 fill:#f6f8f8,stroke:#d5dede,color:#17181a
+    style A4 fill:#f6f8f8,stroke:#d5dede,color:#17181a
+    style A5 fill:#f6f8f8,stroke:#d5dede,color:#17181a
+    style A6 fill:#f6f8f8,stroke:#d5dede,color:#17181a
+    style A7 fill:#f6f8f8,stroke:#d5dede,color:#17181a
+```
 
 1. The clinician picks a patient and asks.
 2. The crisis check runs first, then the access check. Only the writer's own crisis stops a question ("I want to die").
@@ -188,6 +314,17 @@ part got none. Ask each part on its own.
 with 8 injections across 8 PDFs may get 5 counted, or an older one named as the last. Until then, such an answer, and the
 answer to each of the three general ready-made questions, says it covers only the passages found. The agent reads the [treatment timeline](#treatment-timeline) for these questions once
 [#345](https://github.com/sabrahermassi/msk-injury-clinic-ai-agent/issues/345) is built.
+
+## Static demo
+
+A page for recruiters with no log in, server or model: `cd web && npm run build:demo` writes it to `web/dist-demo/`
+(`npm run demo` serves it while editing). It opens on the agent with a made-up doctor, four made-up patients and five
+questions each. A pressed question replays the recorded events at the pace they were recorded, and opens the PDFs
+beside the chat. The page says the answers were recorded. "Patient files" lists the
+patient's PDFs to view. The ask box is shown switched off. Uploading, editing and every other page are left out.
+
+Record again with `uv run --env-file .env.eval python -m app.clinic.record_demo`. It runs the real agent and writes
+the answers and the PDFs to `web/demo-public/`, and removes PDFs left there by an earlier run.
 
 ## Treatment timeline
 
