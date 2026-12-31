@@ -450,7 +450,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
     const box = thread.current;
     const turn = newest.current;
     if (warned || !follow.current || !box || !turn) return;
-    if (box.scrollHeight > box.clientHeight) box.scrollTop = forPatient && latest?.done ? turn.offsetTop - box.offsetTop : box.scrollHeight;
+    if (box.scrollHeight > box.clientHeight) box.scrollTop = forPatient && latest?.done ? turn.offsetTop : box.scrollHeight;
     // only ever downwards: the end still on screen may mean you are reading the steps below it
     else if (turn.getBoundingClientRect().bottom > window.innerHeight) turn.scrollIntoView({ block: "end" });
   }, [turns.length, latest?.draft, latest?.done, latest?.error, latest?.decision, warned, forPatient]);

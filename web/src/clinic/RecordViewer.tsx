@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { callApi } from "../call-api";
 import ClinicIcon, { type ClinicIconName } from "./ClinicIcon";
@@ -90,7 +90,7 @@ export default function RecordViewer({ patientId, documents, target, looking }: 
     show(target.documentId, target.page, down);
   }
 
-  // By page, not by pixels: a hidden view loses its scroll, and an older PDF is listed above the page being read.
+  // By page, not by pixels: a hidden view loses its scroll, pages change height, and an older PDF is listed above.
   function keepPlace() {
     const box = scroller.current;
     const kept = place.current;
@@ -99,13 +99,13 @@ export default function RecordViewer({ patientId, documents, target, looking }: 
   }
 
   const jump = target?.key;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!width || !scroller.current) return;
     if (!target || applied.current === target.key) keepPlace();
     else if (show(target.documentId, target.page, quoteAt.current?.key === target.key ? quoteAt.current.down : undefined))
       applied.current = target.key; // a page that is not listed yet is tried again when the list changes
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new key jumps; scrolling away must not be undone
-  }, [jump, width > 0, pages.length]);
+  }, [jump, width * zoom, pages.length]);
 
   function onScroll() {
     const box = scroller.current;

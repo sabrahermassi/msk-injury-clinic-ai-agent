@@ -16,7 +16,7 @@ export function pdf(pages: (string | { text: string; y: number }[])[], y = 760):
 // One page that is a scan: a black square stored the way a fax is (CCITT Group 4), which needs PDF.js's decoder files.
 export function scannedPdf(): Buffer {
   const bits = `001${"00110101"}${"000101"}${"11".repeat(7)}`; // the first row all black, the other seven the same
-  const image = String.fromCharCode(...bits.padEnd(Math.ceil(bits.length / 8) * 8, "0").match(/.{8}/g)!.map((byte) => parseInt(byte, 2)));
+  const image = String.fromCharCode(...bits.padEnd(Math.ceil(bits.length / 8) * 8, "0").match(/.{8}/g)!.map((byte) => Number.parseInt(byte, 2)));
   const draw = "q 400 0 0 400 97 221 cm /Im1 Do Q";
   return file([
     "<< /Type /Catalog /Pages 2 0 R >>",

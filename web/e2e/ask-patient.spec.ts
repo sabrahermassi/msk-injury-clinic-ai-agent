@@ -227,3 +227,37 @@ for (const [added, date] of [["a later", "2024-01-01"], ["an older", "2020-01-01
     await expect.poll(async () => Math.abs((await where()) - place)).toBeLessThan(2);
   });
 }
+
+test("zooming and making the records bigger keep the page in view", async ({ page }) => {
+  await askSara(page, pdf(Array.from({ length: 20 }, (_, i) => `Words of page ${i + 1}.`)), 20, []);
+  const records = page.getByRole("region", { name: "Pages of the records" });
+  await page.getByLabel("Page number").fill("10");
+  await page.getByLabel("Page number").press("Enter");
+  // how much of page 10 is above the top of the view, as a part of the page
+  const where = async () => {
+    const sheet = (await page.locator("#record-3-10").boundingBox())!;
+    return ((await records.boundingBox())!.y - sheet.y) / sheet.height;
+  };
+  const before = await where();
+  for (const name of ["Zoom in", "Zoom out", "Zoom out", "Make the records bigger", "Make the records smaller"]) {
+    const width = (await page.locator("#record-3-10").boundingBox())!.width;
+    await page.getByRole("button", { name }).click();
+    await expect.poll(async () => (await page.locator("#record-3-10").boundingBox())!.width).not.toBe(width);
+    await expect.poll(async () => Math.abs((await where()) - before), name).toBeLessThan(0.02);
+  }
+});
+
+test("a finished answer starts the chat at its question", async ({ page }) => {
+  await askSara(page, pdf(["First page."]), 1, []);
+  const done = { ...events[1], citations: [], answer: Array.from({ length: 40 }, () => ANSWER).join("\n\n") };
+  await page.route(`**/api/clinic/patients/${SARA}/agent/stream`, (route) => route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(done)}\n\n` }));
+  // how far below the top of the chat the latest question is
+  const below = () =>
+    page.locator(".thread:visible").evaluate((box) => [...box.querySelectorAll(".question")].at(-1)!.getBoundingClientRect().top - box.getBoundingClientRect().top);
+  await ask(page, "One?");
+  await expect(page.locator(".answer")).toHaveCount(1);
+  await ask(page, "Two?");
+  await expect(page.locator(".answer")).toHaveCount(2);
+  await expect.poll(below).toBeGreaterThanOrEqual(0);
+  await expect.poll(below).toBeLessThan(40);
+});
