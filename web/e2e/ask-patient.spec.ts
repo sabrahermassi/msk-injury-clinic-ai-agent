@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { answerToday, openAsk } from "./first-page.ts";
-import { pdf } from "./pdf.ts";
+import { pdf, scannedPdf } from "./pdf.ts";
 
 // The API is answered here with made-up data: no Python, no database, no model.
 const SARA = `pt_${"a".repeat(24)}`;
@@ -146,3 +146,81 @@ for (const [name, onPage, check] of [
     await expect(page.locator(check).first()).toBeInViewport();
   });
 }
+
+// Sara, her PDF, and one answer for each question in turn, citing the given quotes.
+async function askSara(page: Page, file: Buffer, pageCount: number, answers: { page: number; quote: string }[][]) {
+  await answerToday(page);
+  await page.route("**/api/auth/me", (route) => route.fulfill({ json: { email: "name@example.com", role: "clinician" } }));
+  await page.route("**/api/clinic/patients", (route) => route.fulfill({ json: { patients: [{ id: SARA, name: "Sara Example", born: "1988-02-03" }] } }));
+  let asked = 0;
+  await page.route(`**/api/clinic/patients/${SARA}/agent/stream`, (route) => {
+    const citations = answers[asked++].map((cited, i) => ({ document_id: 3, chunk_id: i + 1, section_title: null, title: "mri.pdf", doc_date: "2022-06-20", ...cited }));
+    const done = { ...events[1], citations };
+    return route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(done)}\n\n` });
+  });
+  await page.route(`**/api/clinic/patients/${SARA}/documents`, (route) => route.fulfill({ json: { documents: [{ id: 3, title: "mri.pdf", doc_date: "2022-06-20", page_count: pageCount }] } }));
+  await page.route(`**/api/clinic/patients/${SARA}/documents/3/file`, (route) => route.fulfill({ contentType: "application/pdf", body: file }));
+  await openAsk(page);
+  await page.getByLabel("Patient", { exact: true }).selectOption(SARA);
+}
+
+async function ask(page: Page, question: string) {
+  await page.getByPlaceholder("Ask a question").filter({ visible: true }).fill(question);
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+}
+
+test("a source under an earlier answer shows that answer's page", async ({ page }) => {
+  await askSara(page, pdf(["First words.", "Second words."]), 2, [[{ page: 1, quote: "First words." }], [{ page: 2, quote: "Second words." }]]);
+  await ask(page, "One?");
+  await expect(page.locator("#record-3-1 .record-mark")).not.toHaveCount(0);
+  await ask(page, "Two?");
+  await expect(page.locator("#record-3-2 .record-mark")).not.toHaveCount(0);
+  await page.locator("button.use", { hasText: "First words." }).click();
+  await expect(page.locator("#record-3-1 .record-mark")).not.toHaveCount(0);
+  await expect(page.locator("#record-3-2 .record-mark")).toHaveCount(0);
+});
+
+test("a second quote on the same page is scrolled into view", async ({ page }) => {
+  const lines = [{ text: "Words at the top.", y: 800 }, { text: "Words at the bottom.", y: 40 }];
+  await askSara(page, pdf([lines]), 1, [[{ page: 1, quote: "Words at the top." }, { page: 1, quote: "Words at the bottom." }]]);
+  await ask(page, "Both?");
+  await expect(page.locator(".record-mark")).toBeInViewport();
+  await page.getByRole("button", { name: "Zoom in" }).click(); // far enough apart not to fit together
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await page.locator("button.use", { hasText: "Words at the bottom." }).click();
+  // the new mark, not the one still on screen from before
+  await expect.poll(() => page.locator(".record-mark").first().evaluate((mark: HTMLElement) => parseFloat(mark.style.top)).catch(() => 0)).toBeGreaterThan(80);
+  await expect(page.locator(".record-mark")).toBeInViewport();
+});
+
+test("a scanned page is drawn", async ({ page }) => {
+  await askSara(page, scannedPdf(), 1, []);
+  const middle = () =>
+    page.locator("#record-3-1 canvas").evaluate((canvas: HTMLCanvasElement) => canvas.getContext("2d")!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data.join(" "));
+  await expect.poll(middle).toBe("0 0 0 255"); // black and drawn: an untouched canvas is see-through
+});
+
+test("a change to the list of documents does not jump back to the quote", async ({ page }) => {
+  await askSara(page, pdf(["First words.", "Second words.", "Third words."]), 3, [[{ page: 1, quote: "First words." }]]);
+  await ask(page, "One?");
+  await expect(page.locator(".record-mark")).not.toHaveCount(0);
+  const records = page.getByRole("region", { name: "Pages of the records" });
+  const scrolled = () => records.evaluate((box) => box.scrollTop);
+  await records.evaluate((box) => (box.scrollTop = box.scrollHeight));
+  const place = await scrolled();
+  await page.route(`**/api/clinic/patients/${SARA}/documents`, (route) =>
+    route.fulfill({
+      json: {
+        documents: [
+          { id: 3, title: "mri.pdf", doc_date: "2022-06-20", page_count: 3 },
+          { id: 4, title: "later.pdf", doc_date: "2024-01-01", page_count: 1 },
+        ],
+      },
+    }),
+  );
+  await page.route(`**/api/clinic/patients/${SARA}/documents/jobs`, (route) => route.fulfill({ json: { jobs: [] } }));
+  await page.getByRole("button", { name: "Patient files" }).click();
+  await page.getByRole("button", { name: "Ask AI agent" }).click();
+  await expect(page.locator("#record-4-1")).toBeAttached();
+  await expect.poll(scrolled).toBe(place);
+});

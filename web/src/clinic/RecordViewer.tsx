@@ -24,7 +24,9 @@ async function openPdf(url: string): Promise<PDFDocumentProxy> {
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
   const response = await callApi(url);
   if (!response.ok) throw new Error("not loaded");
-  return pdfjs.getDocument({ data: await response.arrayBuffer() }).promise;
+  // Scans and some fonts need these files (vite.config.ts serves them); without them a page draws blank.
+  const assets = new URL("/pdfjs/", window.location.href).href;
+  return pdfjs.getDocument({ data: await response.arrayBuffer(), wasmUrl: `${assets}wasm/`, cMapUrl: `${assets}cmaps/` }).promise;
 }
 
 // All of a patient's PDFs as one scroll. A page is drawn only while it is near the screen.
@@ -44,6 +46,8 @@ export default function RecordViewer({ patientId, documents, target, looking }: 
   const scroller = useRef<HTMLDivElement>(null);
   const files = useRef(new Map<number, Promise<PDFDocumentProxy>>());
   const quoteAt = useRef<{ key: string; down: number } | null>(null); // how far down its page the marked quote is, 0 to 1
+  const applied = useRef(""); // the key of the last jump made
+  const place = useRef(0); // the scroll position, which a hidden view can lose
   const base = patientDocuments(patientId);
 
   function load(documentId: number) {
@@ -73,9 +77,10 @@ export default function RecordViewer({ patientId, documents, target, looking }: 
   function show(documentId: number, page: number, down?: number) {
     const box = scroller.current;
     const sheet = window.document.getElementById(pageId(documentId, page));
-    if (!box || !sheet) return;
+    if (!box || !sheet) return false;
     const top = sheet.offsetTop - box.offsetTop;
     box.scrollTop = down === undefined ? top : Math.max(top, top + down * sheet.offsetHeight - box.clientHeight / 3);
+    return true;
   }
 
   // Once for each jump: scrolling away from the quote must not be undone when its page is drawn again.
@@ -87,13 +92,17 @@ export default function RecordViewer({ patientId, documents, target, looking }: 
 
   const jump = target?.key;
   useEffect(() => {
-    if (target) show(target.documentId, target.page, quoteAt.current?.key === target.key ? quoteAt.current.down : undefined);
+    if (!width || !scroller.current) return;
+    if (!target || applied.current === target.key) scroller.current.scrollTop = place.current;
+    else if (show(target.documentId, target.page, quoteAt.current?.key === target.key ? quoteAt.current.down : undefined))
+      applied.current = target.key; // a page that is not listed yet is tried again when the list changes
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new key jumps; scrolling away must not be undone
   }, [jump, width > 0, pages.length]);
 
   function onScroll() {
     const box = scroller.current;
     if (!box) return;
+    place.current = box.scrollTop;
     const middle = box.scrollTop + box.clientHeight / 3;
     const sheets = [...box.children] as HTMLElement[];
     const below = sheets.findIndex((sheet) => sheet.offsetTop - box.offsetTop > middle);
@@ -229,7 +238,8 @@ function Sheet({ id, label, load, page, width, quote, jump, onMarked }: {
   const [near, setNear] = useState(false);
   const [ratio, setRatio] = useState(297 / 210); // A4 until the page says otherwise, so the scroll bar is about right
   const [failed, setFailed] = useState(false);
-  const [boxes, setBoxes] = useState<Box[] | null>(null); // null: nothing to mark, or not looked yet
+  const [found, setFound] = useState<{ quote: string; boxes: Box[] } | null>(null);
+  const boxes = found && found.quote === quote ? found.boxes : null; // null: nothing to mark, or not looked yet
 
   useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { rootMargin: "800px 0px" });
@@ -271,10 +281,9 @@ function Sheet({ id, label, load, page, width, quote, jump, onMarked }: {
     let current = true;
     load()
       .then((pdf) => quoteBoxes(pdf, page, quote))
-      .then((found) => current && setBoxes(found), () => current && setBoxes([]));
+      .then((boxes) => current && setFound({ quote, boxes }), () => current && setFound({ quote, boxes: [] }));
     return () => {
       current = false;
-      setBoxes(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
   }, [near, quote, page]);

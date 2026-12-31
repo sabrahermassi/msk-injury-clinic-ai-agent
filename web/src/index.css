@@ -153,6 +153,7 @@ button.new-entry[aria-current="page"] {
 }
 
 button.nav-item {
+  position: relative; /* holds its count */
   min-height: 48px;
   justify-content: flex-start;
   gap: 9px;
@@ -303,7 +304,6 @@ button.nav-item[aria-current="page"]:hover:not(:disabled) {
   }
 
   .clinic button.nav-item {
-    position: relative;
     flex-direction: column;
     gap: 4px;
     justify-content: center;

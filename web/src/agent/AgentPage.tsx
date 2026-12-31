@@ -492,8 +492,15 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
     setNoteProblem(null);
   }
 
+  // A source pressed under an earlier answer makes that question the shown one.
+  function pickTurn(index: number) {
+    setSourcesOf(index);
+    viewed.current = index;
+  }
+
   // A note opens in the middle column. A PDF shows a card there, with a link that opens the file.
   function showSource(index: number, shownQuote: number, citation: Citation) {
+    pickTurn(index);
     setClosed(false);
     if (isDocumentCitation(citation)) setShownCard((times) => times + 1);
     readSource(index, shownQuote, citation);
@@ -513,6 +520,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
     const citations = turns[index].done?.citations ?? [];
     const quote = citations.findIndex((cited) => citedKey(cited) === foundKey(item));
     if (quote >= 0) return showSource(index, quote, citations[quote]);
+    pickTurn(index);
     setClosed(false);
     picked.current.add(index);
     update(index, { file: item });

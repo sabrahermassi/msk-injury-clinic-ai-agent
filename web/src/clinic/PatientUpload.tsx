@@ -4,7 +4,6 @@ import ClinicIcon from "./ClinicIcon";
 const size = (bytes: number) =>
   bytes < 100 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 const isPdf = (file: File) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-const same = (a: File, b: File) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
 
 // Files wait here until "Start upload", so a wrong one can be taken out before it reaches the patient.
 export default function PatientUpload({ hint, busy, onUpload, onCount }: {
@@ -13,7 +12,7 @@ export default function PatientUpload({ hint, busy, onUpload, onCount }: {
   onUpload: (files: File[]) => void;
   onCount: (waiting: number) => void;
 }) {
-  const [staged, setStaged] = useState<File[]>([]);
+  const [staged, setStaged] = useState<{ id: string; file: File }[]>([]);
   const [skipped, setSkipped] = useState(0); // dropped files that are not PDFs
 
   useEffect(() => onCount(staged.length), [staged.length, onCount]);
@@ -21,7 +20,7 @@ export default function PatientUpload({ hint, busy, onUpload, onCount }: {
   function add(files: File[]) {
     const pdfs = files.filter(isPdf);
     setSkipped(files.length - pdfs.length);
-    setStaged((all) => [...all, ...pdfs.filter((file) => !all.some((kept) => same(kept, file)))]);
+    setStaged((all) => [...all, ...pdfs.map((file) => ({ id: crypto.randomUUID(), file }))]);
   }
 
   return (
@@ -63,7 +62,7 @@ export default function PatientUpload({ hint, busy, onUpload, onCount }: {
         <>
           <div className="staged-head">
             <h3>
-              Ready to upload ({staged.length} · {size(staged.reduce((sum, file) => sum + file.size, 0))})
+              Ready to upload ({staged.length} · {size(staged.reduce((sum, item) => sum + item.file.size, 0))})
             </h3>
             <div>
               <button
@@ -80,7 +79,7 @@ export default function PatientUpload({ hint, busy, onUpload, onCount }: {
                 type="button"
                 disabled={busy}
                 onClick={() => {
-                  onUpload(staged);
+                  onUpload(staged.map((item) => item.file));
                   setStaged([]);
                 }}
               >
@@ -89,11 +88,11 @@ export default function PatientUpload({ hint, busy, onUpload, onCount }: {
             </div>
           </div>
           <ul className="staged">
-            {staged.map((file) => (
-              <li key={`${file.name}-${file.size}-${file.lastModified}`}>
+            {staged.map(({ id, file }) => (
+              <li key={id}>
                 <span>{file.name}</span>
                 <small>{size(file.size)}</small>
-                <button type="button" aria-label={`Remove ${file.name}`} title="Remove" onClick={() => setStaged((all) => all.filter((kept) => kept !== file))}>
+                <button type="button" aria-label={`Remove ${file.name}`} title="Remove" onClick={() => setStaged((all) => all.filter((kept) => kept.id !== id))}>
                   <ClinicIcon name="trash" />
                 </button>
               </li>

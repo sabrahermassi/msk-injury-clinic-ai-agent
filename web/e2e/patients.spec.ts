@@ -213,3 +213,18 @@ test("records that fail to load can be asked for again", async ({ page }) => {
   await records.getByRole("button", { name: "Try again" }).click();
   await expect(records.getByText("No documents yet.")).toBeVisible();
 });
+
+test("two PDFs that only look alike both wait, and the count stays on its menu row on a phone", async ({ page }) => {
+  await open(page, "clinician");
+  await pickFiles(page, "p-a");
+  const twin = { name: "report.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF"), lastModified: 1 };
+  await page.locator(".file-input").setInputFiles(twin);
+  await page.locator(".file-input").setInputFiles(twin);
+  await expect(page.getByRole("button", { name: "Remove report.pdf" })).toHaveCount(2);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  const row = (await page.getByRole("button", { name: /Patient files$/ }).boundingBox())!;
+  const count = (await page.locator(".nav-count").boundingBox())!;
+  expect(count.y).toBeGreaterThanOrEqual(row.y);
+  expect(count.y + count.height).toBeLessThanOrEqual(row.y + row.height);
+});
