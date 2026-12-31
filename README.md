@@ -14,7 +14,7 @@ An AI agent for clinicians. Pick a patient, ask about their medical PDFs, and ge
 - Answers cite their notes and PDF pages, and the quotes the search returns are checked word for word.
 - When the records don't hold the answer, it says so.
 - The emergency check runs before any model.
-- Nothing is saved or changed without your Confirm.
+- The agent saves and changes nothing without your Confirm.
 
 ## Architecture
 
@@ -91,8 +91,8 @@ These come from the notes and PDF search tests, not from the clinic app, whose q
 | What was measured | Result |
 | --- | --- |
 | Right note in the top 5 (80 golden questions) | 99%, against 91% for plain hybrid search |
-| Right page in the top 5 (40-question PDF golden set) | 91% |
-| Answers citing the right document and page | 27 of 32 |
+| Right page in the top 5 (40-question PDF golden set) | 94% |
+| Answers citing the right document and page | 28 of 32 |
 | Questions with no answer, correctly refused | 8 of 8 |
 | Prompt injection attacks | 12 of 12 passed |
 

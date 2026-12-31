@@ -177,8 +177,9 @@ test("a source under an earlier answer shows that answer's page", async ({ page 
   await expect(page.locator("#record-3-1 .record-mark")).not.toHaveCount(0);
   await ask(page, "Two?");
   await expect(page.locator("#record-3-2 .record-mark")).not.toHaveCount(0);
+  await expect(page.locator("#record-3-1 .record-mark")).not.toBeInViewport();
   await page.locator("button.use", { hasText: "First words." }).click();
-  await expect(page.locator("#record-3-1 .record-mark")).not.toHaveCount(0);
+  await expect(page.locator("#record-3-1 .record-mark")).toBeInViewport();
   await expect(page.locator("#record-3-2 .record-mark")).toHaveCount(0);
 });
 
@@ -312,4 +313,14 @@ test("a patient with a demo patient's name and another birth date gets the gener
   await page.getByLabel("Patient", { exact: true }).selectOption(SARA);
   await expect(page.getByRole("button", { name: /^Diagnosis/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /knee reconstruction/ })).toHaveCount(0);
+});
+
+test("a page just off screen is drawn before it is scrolled to, and a far one is not", async ({ page }) => {
+  await askSara(page, pdf(Array.from({ length: 20 }, (_, i) => `Words of page ${i + 1}.`)), 20, []);
+  for (const width of [1440, 900]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.locator("#record-3-2 canvas")).toBeAttached();
+    await expect(page.locator("#record-3-2 canvas")).not.toBeInViewport();
+    await expect(page.locator("#record-3-20 canvas")).toHaveCount(0);
+  }
 });

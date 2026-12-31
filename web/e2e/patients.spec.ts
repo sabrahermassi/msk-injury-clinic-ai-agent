@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { answerToday } from "./first-page.ts";
 
@@ -214,10 +215,12 @@ test("records that fail to load can be asked for again", async ({ page }) => {
   await expect(records.getByText("No documents yet.")).toBeVisible();
 });
 
-test("two PDFs that only look alike both wait, and the count stays on its menu row on a phone", async ({ page }) => {
+test("two PDFs that only look alike both wait, and the count stays on its menu row on a phone", async ({ page }, testInfo) => {
   await open(page, "clinician");
   await pickFiles(page, "p-a");
-  const twin = { name: "report.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF"), lastModified: 1 };
+  // one file picked twice: the same name, size and time
+  const twin = testInfo.outputPath("report.pdf");
+  writeFileSync(twin, "%PDF");
   await page.locator(".file-input").setInputFiles(twin);
   await page.locator(".file-input").setInputFiles(twin);
   await expect(page.getByRole("button", { name: "Remove report.pdf" })).toHaveCount(2);

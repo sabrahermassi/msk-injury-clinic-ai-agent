@@ -253,7 +253,9 @@ function Sheet({ id, label, load, page, width, quote, jump, onMarked }: {
   const boxes = found && found.quote === quote ? found.boxes : null; // null: nothing to mark, or not looked yet
 
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { rootMargin: "800px 0px" });
+    // The margin only widens its `root`: left as the window, a page inside a scroller is not drawn until it is on screen.
+    const root = sheet.current!.closest(".record-scroll, .record-side");
+    const observer = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { root, rootMargin: "800px 0px" });
     observer.observe(sheet.current!);
     return () => observer.disconnect();
   }, []);
