@@ -133,3 +133,17 @@
   margin-top: 10px;
   font-size: var(--text-secondary);
 }
+
+.staged li small {
+  font-size: var(--text-small);
+}
+
+@media (max-width: 760px) {
+  .files-card .button-link {
+    min-height: var(--height-tap);
+  }
+
+  .staged li button {
+    height: var(--height-tap);
+  }
+}

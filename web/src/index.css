@@ -262,7 +262,7 @@ button.nav-item[aria-current="page"]:hover:not(:disabled) {
 :root:has(.app.clinic) {
   --bg: #f5f5f5;
   --text: #111111;
-  --muted: #6b6b6b;
+  --muted: #666666;
   --border: #e5e5e5;
   --input: #d4d4d4;
   --accent: #111111;
@@ -1215,6 +1215,16 @@ dd.pain-high {
   html .file-pick-button,
   .entry-kinds button.secondary {
     min-height: var(--height-tap);
+  }
+}
+
+.clinic button.use small {
+  font-size: var(--text-small);
+}
+
+@media (max-width: 760px) {
+  .clinic .menu-button {
+    min-width: var(--height-tap);
   }
 }
 

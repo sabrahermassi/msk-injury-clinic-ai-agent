@@ -248,3 +248,25 @@ button.record-thumb[aria-current="true"] {
     overscroll-behavior-y: contain;
   }
 }
+
+.record-tools select:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+@media (max-width: 760px) {
+  .record-download,
+  .record-more a {
+    min-height: var(--height-tap);
+  }
+
+  .record-more a {
+    display: flex;
+    align-items: center;
+  }
+
+  button.record-tool,
+  .record-more summary {
+    width: var(--height-tap);
+    height: var(--height-tap);
+  }
+}

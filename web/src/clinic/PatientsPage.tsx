@@ -24,6 +24,7 @@ export default function PatientsPage({ visit, patients, patient, onFiles, onWait
 
   return (
     <main className="files-page">
+      <h1 className="visually-hidden">Patient files</h1>
       {/* One per patient, only hidden on a switch, so an upload stays with the patient it was chosen for.
           A patient no longer on the list is removed, with what was loaded. */}
       {patients
