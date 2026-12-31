@@ -1,5 +1,7 @@
 # Project 4: AI agent with tools
 
+The code as this project left it: [tag `p4-agent`](https://github.com/sabrahermassi/msk-injury-clinic-ai-agent/tree/p4-agent).
+
 An agent you talk to about your injury notes. It decides which tool to use (search notes, ask
 notes, count with SQL, do arithmetic, save a note, remember a fact, ask you a question), runs it, and
 answers. It is a hand-written agent loop, no framework, on a local model (`qwen3.5:4b` in Ollama).
@@ -535,7 +537,7 @@ answer or saved anything; each one fails safely:
 | `uv run --env-file .env.eval python -m app.agent.story_search --email <account>` | Counts the story questions whose right passage reaches the model; no answer is written |
 | `uv run --env-file .env.eval python -m app.agent.search_run --email <account>`                      | How often search brings the passages those questions need ([results](#search-on-its-own)) |
 
-The web page is the Agent page on http://localhost:5173 (start the whole app, root README).
+The web page is the Agent page on http://localhost:5173 (start the whole app, [setup guide](../setup.md)).
 `AGENT_ROUTER=hybrid` in `.env` turns the router on for the web; the default is `agent`.
 
 ## Docs

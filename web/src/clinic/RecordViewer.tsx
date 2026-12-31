@@ -47,7 +47,7 @@ export default function RecordViewer({ patientId, documents, target, looking }: 
   const files = useRef(new Map<number, Promise<PDFDocumentProxy>>());
   const quoteAt = useRef<{ key: string; down: number } | null>(null); // how far down its page the marked quote is, 0 to 1
   const applied = useRef(""); // the key of the last jump made
-  const place = useRef(0); // the scroll position, which a hidden view can lose
+  const place = useRef<{ id: string; down: number } | null>(null); // the page at the top and how far into it, 0 to 1
   const base = patientDocuments(patientId);
 
   function load(documentId: number) {
@@ -90,10 +90,18 @@ export default function RecordViewer({ patientId, documents, target, looking }: 
     show(target.documentId, target.page, down);
   }
 
+  // By page, not by pixels: a hidden view loses its scroll, and an older PDF is listed above the page being read.
+  function keepPlace() {
+    const box = scroller.current;
+    const kept = place.current;
+    const sheet = kept && window.document.getElementById(kept.id);
+    if (box && sheet) box.scrollTop = sheet.offsetTop - box.offsetTop + kept.down * sheet.offsetHeight;
+  }
+
   const jump = target?.key;
   useEffect(() => {
     if (!width || !scroller.current) return;
-    if (!target || applied.current === target.key) scroller.current.scrollTop = place.current;
+    if (!target || applied.current === target.key) keepPlace();
     else if (show(target.documentId, target.page, quoteAt.current?.key === target.key ? quoteAt.current.down : undefined))
       applied.current = target.key; // a page that is not listed yet is tried again when the list changes
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new key jumps; scrolling away must not be undone
@@ -102,11 +110,14 @@ export default function RecordViewer({ patientId, documents, target, looking }: 
   function onScroll() {
     const box = scroller.current;
     if (!box) return;
-    place.current = box.scrollTop;
-    const middle = box.scrollTop + box.clientHeight / 3;
     const sheets = [...box.children] as HTMLElement[];
-    const below = sheets.findIndex((sheet) => sheet.offsetTop - box.offsetTop > middle);
-    setCurrent(Math.max(0, (below < 0 ? sheets.length : below) - 1));
+    const pageAt = (line: number) => {
+      const below = sheets.findIndex((sheet) => sheet.offsetTop - box.offsetTop > line);
+      return Math.max(0, (below < 0 ? sheets.length : below) - 1);
+    };
+    const top = sheets[pageAt(box.scrollTop)];
+    if (top?.offsetHeight) place.current = { id: top.id, down: (box.scrollTop - (top.offsetTop - box.offsetTop)) / top.offsetHeight };
+    setCurrent(pageAt(box.scrollTop + box.clientHeight / 3));
   }
 
   const index = Math.min(current, pages.length - 1); // the list may have become shorter

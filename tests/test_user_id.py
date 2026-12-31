@@ -33,7 +33,7 @@ from app.semantic_search.extraction.schema import Injury
 APP = Path(__file__).parents[1] / "app"
 MODEL = "nomic-embed-text"
 SAME = [1.0] + [0.0] * 767  # every text means the same, so only the user filter can keep two users apart
-needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
+needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see docs/setup.md)")
 
 
 # ---------- no default user ----------

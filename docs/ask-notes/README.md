@@ -213,7 +213,7 @@ uv run --env-file .env.eval python -m app.ask_notes.evaluation.quote_support
 
 ## Run locally
 
-Set up the whole app first (root README): it starts Postgres and creates the tables. Look inside the database:
+Set up the whole app first ([setup guide](../setup.md)): it starts Postgres and creates the tables. Look inside the database:
 
 ```bash
 docker compose exec db psql -U injury -d injury_ai -c "\dt" -c "\d chunks"

@@ -17,5 +17,5 @@ What the app does, in the user's words, and where each part lives. Every web rou
 | **Patient files** | Clinicians only: pick an assigned patient under "Patient" in the menu, drag or choose their PDFs (up to 50 MB and 500 pages each), press "Start upload", and correct, view or delete the saved ones. The bar on top shows the patient's counts. | "Patient files" in the sidebar | `web/src/clinic/` | `GET /api/clinic/patients`, `/api/clinic/patients/{patient}/documents` |
 
 - **The agent** is what answers on the Ask page. It is never called an assistant.
-- **Limits:** asking, saving, uploading, summaries and logging in can each be refused for a while, and the page says when to try again (numbers in the root `README.md`).
+- **Limits:** asking, saving, uploading, summaries and logging in can each be refused for a while, and the page says when to try again (numbers in `docs/setup.md`).
 - **The Search page** uses no language model; a question goes to Ask.

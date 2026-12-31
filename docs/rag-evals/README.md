@@ -1,5 +1,7 @@
 # Project 3: RAG evals
 
+The code as this project left it: [tag `p3-rag-evals`](https://github.com/sabrahermassi/msk-injury-clinic-ai-agent/tree/p3-rag-evals).
+
 Measure how well the app finds the right passages in your notes, with numbers, then improve retrieval one technique at a time and keep only what the numbers support.
 
 ![Results chart: hit rate, MRR, faithfulness and answer relevance for each search mode](results.png)

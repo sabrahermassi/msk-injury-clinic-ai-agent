@@ -200,27 +200,30 @@ test("a scanned page is drawn", async ({ page }) => {
   await expect.poll(middle).toBe("0 0 0 255"); // black and drawn: an untouched canvas is see-through
 });
 
-test("a change to the list of documents does not jump back to the quote", async ({ page }) => {
-  await askSara(page, pdf(["First words.", "Second words.", "Third words."]), 3, [[{ page: 1, quote: "First words." }]]);
-  await ask(page, "One?");
-  await expect(page.locator(".record-mark")).not.toHaveCount(0);
-  const records = page.getByRole("region", { name: "Pages of the records" });
-  const scrolled = () => records.evaluate((box) => box.scrollTop);
-  await records.evaluate((box) => (box.scrollTop = box.scrollHeight));
-  const place = await scrolled();
-  await page.route(`**/api/clinic/patients/${SARA}/documents`, (route) =>
-    route.fulfill({
-      json: {
-        documents: [
-          { id: 3, title: "mri.pdf", doc_date: "2022-06-20", page_count: 3 },
-          { id: 4, title: "later.pdf", doc_date: "2024-01-01", page_count: 1 },
-        ],
-      },
-    }),
-  );
-  await page.route(`**/api/clinic/patients/${SARA}/documents/jobs`, (route) => route.fulfill({ json: { jobs: [] } }));
-  await page.getByRole("button", { name: "Patient files" }).click();
-  await page.getByRole("button", { name: "Ask AI agent" }).click();
-  await expect(page.locator("#record-4-1")).toBeAttached();
-  await expect.poll(scrolled).toBe(place);
-});
+for (const [added, date] of [["a later", "2024-01-01"], ["an older", "2020-01-01"]]) {
+  test(`${added} document added to the list keeps the page in view`, async ({ page }) => {
+    await askSara(page, pdf(["First words.", "Second words.", "Third words."]), 3, [[{ page: 1, quote: "First words." }]]);
+    await ask(page, "One?");
+    await expect(page.locator(".record-mark")).not.toHaveCount(0);
+    const records = page.getByRole("region", { name: "Pages of the records" });
+    // how far below the top of the view the last page starts
+    const where = async () => (await page.locator("#record-3-3").boundingBox())!.y - (await records.boundingBox())!.y;
+    await records.evaluate((box) => (box.scrollTop = box.scrollHeight));
+    const place = await where();
+    await page.route(`**/api/clinic/patients/${SARA}/documents`, (route) =>
+      route.fulfill({
+        json: {
+          documents: [
+            { id: 3, title: "mri.pdf", doc_date: "2022-06-20", page_count: 3 },
+            { id: 4, title: "added.pdf", doc_date: date, page_count: 1 },
+          ],
+        },
+      }),
+    );
+    await page.route(`**/api/clinic/patients/${SARA}/documents/jobs`, (route) => route.fulfill({ json: { jobs: [] } }));
+    await page.getByRole("button", { name: "Patient files" }).click();
+    await page.getByRole("button", { name: "Ask AI agent" }).click();
+    await expect(page.locator("#record-4-1")).toBeAttached();
+    await expect.poll(async () => Math.abs((await where()) - place)).toBeLessThan(2);
+  });
+}

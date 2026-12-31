@@ -15,7 +15,7 @@ Starts the three parts of the app on the eval database, which holds only made-up
 
 ## 1. Check
 
-- `.env.eval` must be there. List the folder's file names to see it, and never open it. If it is missing, stop and tell me to make it: the root `README.md`, "Eval database".
+- `.env.eval` must be there. List the folder's file names to see it, and never open it. If it is missing, stop and tell me to make it: `docs/setup.md`, "Eval database".
 - Nothing may be listening on ports 8000, 3000 and 5173: `lsof -nP -iTCP:8000 -iTCP:3000 -iTCP:5173 -sTCP:LISTEN`. If something is, stop and tell me which port. It may be my own app on my real notes, and the page would show those.
 - Postgres (port 5432) and Ollama (port 11434) must be running. If not, tell me.
 - `api/node_modules` and `web/node_modules` must be there. If not, run `npm ci` in that folder.

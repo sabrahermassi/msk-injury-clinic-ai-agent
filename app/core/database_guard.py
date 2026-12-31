@@ -44,6 +44,6 @@ def require_eval_database(env: Mapping[str, str] = os.environ, reader: bool = Fa
     if problems:
         raise SystemExit(
             f"The evals run only on an eval database, whose name ends in _eval, never on your real notes. {'; '.join(problems)}.\n"
-            "Use --env-file .env.eval. README.md, \"Eval database\", says how to create the database and that file."
+            "Use --env-file .env.eval. docs/setup.md, \"Eval database\", says how to create the database and that file."
         )
     return names.pop()

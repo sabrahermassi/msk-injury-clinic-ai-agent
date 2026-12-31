@@ -383,7 +383,7 @@ FastAPI answers on `:8000`. The page never calls it directly. FastAPI's own page
 
 ## Limits
 
-Over a limit, a route answers `429` with `Retry-After` (seconds). Python's body is `{"detail": {"code": "rate_limited", "message": ...}}`; the TS API answers `{"error": message, "code": "rate_limited"}` and keeps the header. Limited: questions, Doctor summary highlights, saving a note, PDF upload, log in, invite, reset and Delete my account. A full PDF library is `409` `library_full`. A crisis message is never refused, and a medical warning comes first, inside the stream. The numbers are in the root `README.md`.
+Over a limit, a route answers `429` with `Retry-After` (seconds). Python's body is `{"detail": {"code": "rate_limited", "message": ...}}`; the TS API answers `{"error": message, "code": "rate_limited"}` and keeps the header. Limited: questions, Doctor summary highlights, saving a note, PDF upload, log in, invite, reset and Delete my account. A full PDF library is `409` `library_full`. A crisis message is never refused, and a medical warning comes first, inside the stream. The numbers are in `docs/setup.md`.
 
 The TS API sends Python the browser's address in `X-Client-Address`, replacing anything the browser sent (`TRUSTED_PROXIES` when a proxy is in front).
 

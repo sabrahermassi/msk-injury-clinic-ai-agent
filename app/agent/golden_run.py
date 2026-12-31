@@ -15,7 +15,7 @@ One file per run goes in eval/agent/results/. It holds answers, so it is only al
 the run stops unless DATABASE_URL and READER_DATABASE_URL point to a database whose name ends in _eval.
 It runs as its own user, "golden": --load saves the 80 synthetic notes as that user in that database.
 
-Load the notes once, then run (needs Postgres and Ollama; README.md, "Eval database", says how to make the database):
+Load the notes once, then run (needs Postgres and Ollama; docs/setup.md, "Eval database", says how to make the database):
     uv run --env-file .env.eval python -m app.agent.golden_run --load
     uv run --env-file .env.eval python -m app.agent.golden_run
 """

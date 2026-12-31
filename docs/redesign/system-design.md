@@ -429,7 +429,7 @@ The choices for medical PDFs (reading in the request, chunking, storage, search,
 | Search | One search over notes and documents, one `chunks` table | Two searches and a merge of two result lists | **Reasoned:** the best search, the vector index and the quote check already read `chunks`; a second table means a second index and a merge ([data model](data-model.md), "Document tables"). | `note_id` and `document_id` are both nullable, with a check rule. Note and PDF chunks compete for the same 5 places (the effect is measured in the Medical PDFs step). PDF chunks need their own user filter (D28), and `retrieve.py` and `bm25.py` read both. |
 | Tables | The whole table as one chunk | One chunk per row with the header repeated (parent-child); rows rewritten as sentences | **Measured** on q05, q07 and q08 ([spec, "Tables"](pdf-ingestion-spec.md)): the same results, parent-child showed about 3 times less text for q07 and made 41 more chunks. Vector search only and only three questions, so it is to be checked again when the best search runs over documents. Whole keeps a row with its column titles. Sentences are rejected: a quote could never match word for word, and a small model can change a number. | A question about one row must find the whole table, which can lower precision. A table over the maximum length is split by rows, with the header repeated. |
 | Same document | The same file hash for the same user | Title plus date | **Reasoned:** two real reports can share a title and a date, and the same file twice is already caught by the hash. | A re-exported PDF of the same report has different bytes, so it is saved as a second document. |
-| Opening a cited page | The saved file, opened at `#page=N` in the browser's viewer | Rendering the page on the server, or saving the page text | **Reasoned:** the page has no saved text of its own (the cleaned text lives only in the chunks), and rendering needs a new library. | No highlight of the quote on the page, and it relies on the browser's viewer honouring `#page=N` (tested in Chrome, D32 in the [threat model](threat-model.md)). |
+| Opening a cited page | The saved file, opened at `#page=N` in the browser's viewer. The clinic Ask page instead draws the pages itself with PDF.js and highlights the quote | Rendering the page on the server, or saving the page text | **Reasoned:** the page has no saved text of its own (the cleaned text lives only in the chunks), and rendering needs a new library. | No highlight of the quote on the page, and it relies on the browser's viewer honouring `#page=N` (tested in Chrome, D32 in the [threat model](threat-model.md)). |
 
 ### Gaps against the non-functional requirements
 
@@ -554,7 +554,7 @@ reachable from the internet.
 
 ### Several people at once
 
-The limits are built (#235): one question at a time per user, the guard limit, and the others in the root `README.md`.
+The limits are built (#235): one question at a time per user, the guard limit, and the others in the [setup guide](../setup.md).
 The waiting line is dropped (#332): questions from different users go to Ollama as they come.
 
 - A second question from the same user is refused at once (`429`).

@@ -63,7 +63,7 @@ def test_an_injury_with_no_data_at_all_is_all_none() -> None:
 
 
 # These need a real Postgres (docker compose up -d). Without DATABASE_URL they are skipped.
-needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
+needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see docs/setup.md)")
 
 # (body part, severity, date, cause)
 NOTES = [
