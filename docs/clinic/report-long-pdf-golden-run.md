@@ -123,8 +123,8 @@ Per question.
 
 ## 6. Method notes
 
-- Three earlier runs of the same day reported 25 passes. Do not use their scores, saved in `clinic-20261231-024931.json`
-  and `clinic-20261231-030912.json`: 17 of the 29 PDFs that the scorer reads were not in the folder, so it failed 34 quotes. All three had 57 right answers with
+- Three earlier runs of the same day reported 25 passes, and their scores are not kept. 17 of the 29 PDFs that the
+  scorer reads were not in the folder, so it could not check 34 quotes and failed them. All three had 57 right answers with
   the right page and 25 refusals, as this run does.
 - The long PDFs are not in git. Make sure every file a question names is in `eval/clinic/patients/` before a run.
 - `app.clinic.search_eval` reads only the 75-question set. For section 3 its question loader was pointed at
