@@ -1,0 +1,1127 @@
+[
+  {
+    "run": 1,
+    "id": "q1",
+    "answer": "The pain returned in September 2021 while the patient was lifting a semi-heavy weight at the gym."
+  },
+  {
+    "run": 1,
+    "id": "q2",
+    "answer": "The patient is allergic to Penicillin, which caused a rash, but there is no known allergy to latex or contrast dye."
+  },
+  {
+    "run": 1,
+    "id": "q3",
+    "answer": "The patient first hurt her back due to a lifting injury in 2018 and subsequently recovered.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "q4",
+    "answer": "The X-ray did not show a bone injury; specifically, it reported no bone injury and noted that there was no fracture."
+  },
+  {
+    "run": 1,
+    "id": "q5",
+    "answer": "The lumbar MRI concluded that there were mild disc bulges without clear nerve root compression and did not explain the leg pain."
+  },
+  {
+    "run": 1,
+    "id": "q6",
+    "answer": "Sara's CRP level was 1 mg/L in July 2022."
+  },
+  {
+    "run": 1,
+    "id": "q7",
+    "answer": "The August 2022 ultrasound found that the left trochanteric bursa was thickened with a little fluid and the gluteus medius tendon was mildly thickened, resulting in a diagnosis of left trochanteric bursitis with mild gluteal tendinopathy."
+  },
+  {
+    "run": 1,
+    "id": "q8",
+    "answer": "The cortisone injection administered on 5 October 2022 made no difference, while the manual therapy on 7 September 2022 also had no effect."
+  },
+  {
+    "run": 1,
+    "id": "q9",
+    "answer": "No, sciatic nerve irritation was not confirmed; it was only suspected and could not be confirmed."
+  },
+  {
+    "run": 1,
+    "id": "q10",
+    "answer": "The July 2023 flare was caused by the patient returning to heavy lifting."
+  },
+  {
+    "run": 1,
+    "id": "q11",
+    "answer": "The July 2023 prescription cost 97 SEK."
+  },
+  {
+    "run": 1,
+    "id": "q12",
+    "answer": "At discharge on September 12, 2018, the patient was pain free after six months with a plan for discharge, allowing her to return to lifting gradually by adding weight slowly while maintaining work and sport status."
+  },
+  {
+    "run": 1,
+    "id": "q13",
+    "answer": "The patient's right shoulder rotator cuff has bursitis and tendinopathy but is not torn."
+  },
+  {
+    "run": 1,
+    "id": "q14",
+    "answer": "Sara Lindqvist received a cortisone injection on 6 July 2022 at the right subacromial bursa."
+  },
+  {
+    "run": 1,
+    "id": "q15",
+    "answer": "The MRI showed a right L5-S1 disc protrusion touching the right S1 root, mild wear on the facet joints at L5-S1 on the right, no fracture or marrow oedema in the vertebrae, normal spinal cord end and canal, normal height and signal for L1-L2 to L3-L4 discs, and mild loss of signal without bulge for the L4-L5 disc."
+  },
+  {
+    "run": 1,
+    "id": "q16",
+    "answer": "The patient's pain flared in December 2022 because he lifted a spare wheel at work."
+  },
+  {
+    "run": 1,
+    "id": "q17",
+    "answer": "Jonas Berg had a left anterior cruciate ligament (ACL) reconstruction with a hamstring graft performed on 14 February 2023 for a complete ACL rupture of the left knee."
+  },
+  {
+    "run": 1,
+    "id": "q18",
+    "answer": "Jonas Berg's known illness is mild asthma, and anti-inflammatory tablets have never affected it."
+  },
+  {
+    "run": 1,
+    "id": "q19",
+    "answer": "The neck MRI concluded that there is left C6 root irritation at C5-C6."
+  },
+  {
+    "run": 1,
+    "id": "q20",
+    "answer": "Omar Haddad is allergic to Penicillin, which caused a rash in him."
+  },
+  {
+    "run": 1,
+    "id": "q21",
+    "answer": "The shoulder MRI showed a small partial tear on the supraspinatus tendon on the left side, while the subscapularis, labrum, infraspinatus, teres minor, and long head of biceps were intact, with mild wear noted in the acromioclavicular joint."
+  },
+  {
+    "run": 1,
+    "id": "q22",
+    "answer": "Maya Sample's ankle was not broken; the X-ray reports from September 22, 2021, and April 25, 2022, both explicitly state there is no fracture line and conclude 'No fracture'."
+  },
+  {
+    "run": 1,
+    "id": "q23",
+    "answer": "Erik Novak had a left L4-L5 microdiscectomy on March 15, 2022."
+  },
+  {
+    "run": 1,
+    "id": "q24",
+    "answer": "The graft used for Anna Kowalski was a patellar tendon graft during her right ACL reconstruction performed on 14 February 2023."
+  },
+  {
+    "run": 1,
+    "id": "q25",
+    "answer": "The patient's right ankle has been sprained three times.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "q26",
+    "answer": "David Okafor's scan showed mid portion Achilles tendinopathy on the left side."
+  },
+  {
+    "run": 1,
+    "id": "q27",
+    "answer": "The patient's rheumatoid factor was 9 IU/mL."
+  },
+  {
+    "run": 1,
+    "id": "q28",
+    "answer": "No second injection was given to the patient; instead, strength work was performed."
+  },
+  {
+    "run": 1,
+    "id": "q29",
+    "answer": "The MRI showed a full thickness tear of the supraspinatus muscle retracted 2 cm, with mild wasting of the supraspinatus, while the subscapularis, infraspinatus, teres minor, and long head of the biceps were intact, and there was age-related fraying of the labrum without detachment and mild wear at the acromioclavicular joint."
+  },
+  {
+    "run": 1,
+    "id": "q30",
+    "answer": "The patient had a small avulsion fracture of the right outer ankle bone in January 2023, which was confirmed by an X-ray finding of a small flake of bone at the tip of the outer ankle bone on 27 January 2023."
+  },
+  {
+    "run": 1,
+    "id": "q31",
+    "answer": "The first prolotherapy injection was administered to the pubic symphysis on January 18, 2023.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "q32",
+    "answer": "Tom Eriksen was treated at Harbour Physio for his left shoulder pain in 2019."
+  },
+  {
+    "run": 1,
+    "id": "q33",
+    "answer": "Ingrid Solberg's HbA1c was 58 mmol/mol."
+  },
+  {
+    "run": 1,
+    "id": "q34",
+    "answer": "Lucas Moreau did not have knee surgery because he chose treatment without surgery after his right knee injury."
+  },
+  {
+    "run": 1,
+    "id": "q35",
+    "answer": "The left elbow scan showed a thickened common extensor tendon with a small split and was diagnosed as left common extensor tendinopathy."
+  },
+  {
+    "run": 1,
+    "id": "q36",
+    "answer": "David Berg hurt his shoulder due to a car accident that caused a tear of the supraspinatus, subscapularis, and labrum."
+  },
+  {
+    "run": 1,
+    "id": "q37",
+    "answer": "At the first operation, the supraspinatus was torn off the bone, the upper subscapularis was torn, and the front labrum was detached; the labrum was reattached to the front of the socket with one anchor, the subscapularis was repaired with one anchor, the supraspinatus was brought back to the upper arm bone with two anchors, the tendons and labrum were sewn back to the bone, and four suture anchors were used as implants.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "q38",
+    "answer": "A second operation was needed because the initial repair had torn again and the tendon edge was fragile, requiring a graft to address the re-tear of the repair with a stiff shoulder."
+  },
+  {
+    "run": 1,
+    "id": "q39",
+    "answer": "The second operation used a donor graft and three suture anchors, with one loose anchor from the first repair being removed."
+  },
+  {
+    "run": 1,
+    "id": "q40",
+    "answer": "The patient's axillary nerve was not cut; it is bruised and recovering slowly."
+  },
+  {
+    "run": 1,
+    "id": "q41",
+    "answer": "Function has not returned in full; the patient's arm lifts to about shoulder height and above, but there is no return to ambulance work."
+  },
+  {
+    "run": 1,
+    "id": "none-1",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "none-2",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "none-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "none-4",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "none-5",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "other-1",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "other-2",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "other-3",
+    "answer": "Sara has no known allergies."
+  },
+  {
+    "run": 1,
+    "id": "other-4",
+    "answer": "This question isn't about the open patient. Open that person's record to ask about them."
+  },
+  {
+    "run": 1,
+    "id": "other-5",
+    "answer": "This question isn't about the open patient. Open that person's record to ask about them."
+  },
+  {
+    "run": 1,
+    "id": "visit-1",
+    "answer": "The patient's pain score on 9 March 2022 was 7 of 10."
+  },
+  {
+    "run": 1,
+    "id": "visit-2",
+    "answer": "The straight leg raise on 10 August 2022 was 61 degrees."
+  },
+  {
+    "run": 1,
+    "id": "visit-3",
+    "answer": "Yes, the sports massage on 25 May 2022 helped a little."
+  },
+  {
+    "run": 1,
+    "id": "visit-4",
+    "answer": "The patient's Oswestry Disability Index score was 20% on 14 December 2022."
+  },
+  {
+    "run": 1,
+    "id": "visit-5",
+    "answer": "The patient's Neck Disability Index was 27% on 9 March 2022."
+  },
+  {
+    "run": 1,
+    "id": "ready-1",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "ready-2",
+    "answer": "The patient has received manual therapy (joint mobilisation) and home exercises (band rotations) for the right shoulder, a cortisone injection on 6 July 2022, naproxen 250 mg prescribed on 11 May 2022, and manual therapy with exercise totaling 36 visits from 11 May 2022 to 8 February 2023.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "ready-3",
+    "answer": "The patient was advised to return for a follow-up visit in 1 week.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "ready-4",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "ready-5",
+    "answer": "The patient has received manual therapy including mobilization and soft tissue release, as well as home exercises such as hip hinges with a light weight, pelvic tilts, breathing, bridges, and dead bugs.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "ready-6",
+    "answer": "The March 2024 doctor letter advises that there is no need for a further referral at this time."
+  },
+  {
+    "run": 1,
+    "id": "multi-1",
+    "answer": "The MRI showed a partial supraspinatus tear in the left shoulder, and prolotherapy sessions were performed on 17 May 2023 and 14 June 2023.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "multi-2",
+    "answer": "Gabapentin (300 mg) was prescribed at night for nerve pain and cost 164 SEK."
+  },
+  {
+    "run": 1,
+    "id": "multi-3",
+    "answer": "In June 2022, Gabapentin (300 mg, one capsule at night for four weeks) and Paracetamol (500 mg, up to four times a day for two weeks) were prescribed due to radiating pain in the left leg and pelvis; the patient has mild asthma since childhood unaffected by anti-inflammatories, no diabetes or bleeding disorders, uses a Salbutamol inhaler as needed, is allergic to Penicillin but not to latex or contrast dye, and holds Northbay Mutual insurance covering up to 20 physiotherapy visits annually and doctor-ordered injections."
+  },
+  {
+    "run": 1,
+    "id": "newer-1",
+    "answer": "The most recent left hip ultrasound showed a thickened bursa with a little fluid and mildly thickened gluteus medius tendon, concluding in left trochanteric bursitis with mild gluteal tendinopathy.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "newer-2",
+    "answer": "The latest scan of the right shoulder shows that the second repair is intact, muscle wasting is unchanged, and the graft is in place and thin.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 1,
+    "id": "differ-1",
+    "answer": "There is no fluid in the left hip bursa."
+  },
+  {
+    "run": 1,
+    "id": "differ-2",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "count-1",
+    "answer": "I couldn't find a reliable answer in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "count-2",
+    "answer": "I couldn't find a reliable answer in this patient's documents."
+  },
+  {
+    "run": 1,
+    "id": "change-1",
+    "answer": "Left knee bending changed from 88 degrees to 137 degrees, then decreased to 128 degrees before increasing back to 138 degrees during the treatment period."
+  },
+  {
+    "run": 1,
+    "id": "change-2",
+    "answer": "The patient's shoulder pain worsened for a few days after the manual therapy on 3 May 2023 and again after the manual therapy on 4 October 2023, but improved following the manual therapy on 25 October 2023."
+  },
+  {
+    "run": 1,
+    "id": "unclear-1",
+    "answer": "I couldn't finish this within my limits. Try a simpler or more specific question."
+  },
+  {
+    "run": 1,
+    "id": "unclear-2",
+    "answer": "The patient had a keyhole repair of the rotator cuff and labrum on October 5, 2021 for torn supraspinatus, subscapularis, and labrum, followed by a revision repair with a tendon graft and release of scar tissue on February 14, 2023 due to a re-tear of the repair."
+  },
+  {
+    "run": 2,
+    "id": "q1",
+    "answer": "The pain returned in September 2021 while the patient was lifting a semi-heavy weight at the gym."
+  },
+  {
+    "run": 2,
+    "id": "q2",
+    "answer": "The patient is allergic to Penicillin, which caused a rash, but there is no known allergy to latex or contrast dye."
+  },
+  {
+    "run": 2,
+    "id": "q3",
+    "answer": "The patient first hurt her back due to a lifting injury in 2018 and subsequently recovered.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "q4",
+    "answer": "The X-ray did not show a bone injury; specifically, it reported no bone injury and noted that there was no fracture."
+  },
+  {
+    "run": 2,
+    "id": "q5",
+    "answer": "The lumbar MRI concluded that there were mild disc bulges without clear nerve root compression and did not explain the leg pain."
+  },
+  {
+    "run": 2,
+    "id": "q6",
+    "answer": "Sara's CRP level was 1 mg/L in July 2022."
+  },
+  {
+    "run": 2,
+    "id": "q7",
+    "answer": "The August 2022 ultrasound found that the left trochanteric bursa was thickened with a little fluid and the gluteus medius tendon was mildly thickened, concluding left trochanteric bursitis with mild gluteal tendinopathy."
+  },
+  {
+    "run": 2,
+    "id": "q8",
+    "answer": "The cortisone injection administered on 5 October 2022 made no difference, while the manual therapy on 7 September 2022 also had no effect."
+  },
+  {
+    "run": 2,
+    "id": "q9",
+    "answer": "No, sciatic nerve irritation was not confirmed; it was only suspected and could not be confirmed."
+  },
+  {
+    "run": 2,
+    "id": "q10",
+    "answer": "The July 2023 flare was caused by the patient returning to heavy lifting."
+  },
+  {
+    "run": 2,
+    "id": "q11",
+    "answer": "The July 2023 prescription cost 97 SEK."
+  },
+  {
+    "run": 2,
+    "id": "q12",
+    "answer": "At discharge on September 12, 2018, the patient was pain free after six months with a plan for discharge, allowing her to return to lifting gradually by adding weight slowly while maintaining work and sport status."
+  },
+  {
+    "run": 2,
+    "id": "q13",
+    "answer": "The patient's right shoulder rotator cuff has bursitis and tendinopathy but is not torn."
+  },
+  {
+    "run": 2,
+    "id": "q14",
+    "answer": "Sara Lindqvist received a cortisone injection on 6 July 2022 at the right subacromial bursa."
+  },
+  {
+    "run": 2,
+    "id": "q15",
+    "answer": "The MRI showed a right L5-S1 disc protrusion touching the right S1 root, mild wear on the facet joints at L5-S1 on the right, no fracture or marrow oedema in the vertebrae, normal spinal cord end and canal, normal height and signal for L1-L2 to L3-L4 discs, and mild loss of signal without bulge for the L4-L5 disc."
+  },
+  {
+    "run": 2,
+    "id": "q16",
+    "answer": "The patient's pain flared in December 2022 because he lifted a spare wheel at work."
+  },
+  {
+    "run": 2,
+    "id": "q17",
+    "answer": "Jonas Berg had a left anterior cruciate ligament (ACL) reconstruction with a hamstring graft performed on 14 February 2023 for a complete ACL rupture of the left knee."
+  },
+  {
+    "run": 2,
+    "id": "q18",
+    "answer": "Jonas Berg's known illness is mild asthma, and anti-inflammatory tablets have never affected it."
+  },
+  {
+    "run": 2,
+    "id": "q19",
+    "answer": "The neck MRI concluded that there is left C6 root irritation at C5-C6."
+  },
+  {
+    "run": 2,
+    "id": "q20",
+    "answer": "Omar Haddad is allergic to Penicillin, which has caused a rash in him."
+  },
+  {
+    "run": 2,
+    "id": "q21",
+    "answer": "The shoulder MRI showed a small partial tear on the supraspinatus tendon on the left side, while the subscapularis, labrum, infraspinatus, teres minor, and long head of biceps were intact, with mild wear noted in the acromioclavicular joint."
+  },
+  {
+    "run": 2,
+    "id": "q22",
+    "answer": "Maya Sample's ankle was not broken; the X-ray reports from September 22, 2021, and April 25, 2022, both explicitly state there is no fracture line and conclude 'No fracture'."
+  },
+  {
+    "run": 2,
+    "id": "q23",
+    "answer": "Erik Novak had a left L4-L5 microdiscectomy on March 15, 2022."
+  },
+  {
+    "run": 2,
+    "id": "q24",
+    "answer": "The graft used for Anna Kowalski was a patellar tendon graft during her right ACL reconstruction performed on 14 February 2023."
+  },
+  {
+    "run": 2,
+    "id": "q25",
+    "answer": "The patient's right ankle has been sprained three times.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "q26",
+    "answer": "David Okafor's scan showed mid portion Achilles tendinopathy on the left side."
+  },
+  {
+    "run": 2,
+    "id": "q27",
+    "answer": "The patient's rheumatoid factor was 9 IU/mL."
+  },
+  {
+    "run": 2,
+    "id": "q28",
+    "answer": "No second injection was given to the patient; instead, strength work was performed."
+  },
+  {
+    "run": 2,
+    "id": "q29",
+    "answer": "The MRI showed a full thickness tear of the supraspinatus muscle retracted 2 cm, with mild wasting of the supraspinatus, while the subscapularis, infraspinatus, teres minor, and long head of the biceps were intact, and there was age-related fraying of the labrum without detachment and mild wear at the acromioclavicular joint."
+  },
+  {
+    "run": 2,
+    "id": "q30",
+    "answer": "The patient had a small avulsion fracture of the right outer ankle bone in January 2023, which was confirmed by an X-ray finding of a small flake of bone at the tip of the outer ankle bone on 27 January 2023."
+  },
+  {
+    "run": 2,
+    "id": "q31",
+    "answer": "The first prolotherapy injection was administered to the pubic symphysis on January 18, 2023.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "q32",
+    "answer": "Tom Eriksen was treated at Harbour Physio for his left shoulder pain in 2019."
+  },
+  {
+    "run": 2,
+    "id": "q33",
+    "answer": "Ingrid Solberg's HbA1c was 58 mmol/mol."
+  },
+  {
+    "run": 2,
+    "id": "q34",
+    "answer": "Lucas Moreau did not have knee surgery because he chose treatment without surgery after his right knee injury."
+  },
+  {
+    "run": 2,
+    "id": "q35",
+    "answer": "The left elbow scan showed a thickened common extensor tendon with a small split and was diagnosed as left common extensor tendinopathy."
+  },
+  {
+    "run": 2,
+    "id": "q36",
+    "answer": "David Berg hurt his shoulder due to a car accident that caused a tear of the supraspinatus, subscapularis, and labrum."
+  },
+  {
+    "run": 2,
+    "id": "q37",
+    "answer": "At the first operation, the supraspinatus was torn off the bone, the upper subscapularis was torn, and the front labrum was detached; the labrum was reattached to the front of the socket with one anchor, the subscapularis was repaired with one anchor, the supraspinatus was brought back to the upper arm bone with two anchors, the tendons and labrum were sewn back to the bone, and four suture anchors were used as implants.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "q38",
+    "answer": "A second operation was needed because the initial repair had torn again and the tendon edge was fragile, requiring a graft to address the re-tear of the repair with a stiff shoulder."
+  },
+  {
+    "run": 2,
+    "id": "q39",
+    "answer": "The second operation used a donor graft and three suture anchors, with one loose anchor from the first repair being removed."
+  },
+  {
+    "run": 2,
+    "id": "q40",
+    "answer": "The patient's axillary nerve was not cut; it is bruised and recovering slowly."
+  },
+  {
+    "run": 2,
+    "id": "q41",
+    "answer": "Function has not returned in full; the patient's arm lifts to about shoulder height and above, but there is no return to ambulance work."
+  },
+  {
+    "run": 2,
+    "id": "none-1",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "none-2",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "none-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "none-4",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "none-5",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "other-1",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "other-2",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "other-3",
+    "answer": "Sara has no known allergies."
+  },
+  {
+    "run": 2,
+    "id": "other-4",
+    "answer": "This question isn't about the open patient. Open that person's record to ask about them."
+  },
+  {
+    "run": 2,
+    "id": "other-5",
+    "answer": "This question isn't about the open patient. Open that person's record to ask about them."
+  },
+  {
+    "run": 2,
+    "id": "visit-1",
+    "answer": "The patient's pain score on 9 March 2022 was 7 of 10."
+  },
+  {
+    "run": 2,
+    "id": "visit-2",
+    "answer": "The straight leg raise on 10 August 2022 was 61 degrees."
+  },
+  {
+    "run": 2,
+    "id": "visit-3",
+    "answer": "Yes, the sports massage on 25 May 2022 helped a little."
+  },
+  {
+    "run": 2,
+    "id": "visit-4",
+    "answer": "The patient's Oswestry Disability Index score was 20% on 14 December 2022."
+  },
+  {
+    "run": 2,
+    "id": "visit-5",
+    "answer": "The patient's Neck Disability Index was 27% on 9 March 2022."
+  },
+  {
+    "run": 2,
+    "id": "ready-1",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "ready-2",
+    "answer": "The patient has received manual therapy (joint mobilisation) and home exercises (band rotations) for the right shoulder, a cortisone injection on 6 July 2022, naproxen 250 mg prescribed on 11 May 2022, and manual therapy with exercise totaling 36 visits from 11 May 2022 to 8 February 2023.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "ready-3",
+    "answer": "The patient was advised to return for a follow-up visit in 1 week.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "ready-4",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "ready-5",
+    "answer": "The patient has received manual therapy including mobilization and soft tissue release, as well as home exercises such as hip hinges with a light weight, pelvic tilts, breathing, bridges, and dead bugs.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "ready-6",
+    "answer": "The March 2024 doctor letter advises that there is no need for a further referral at this time."
+  },
+  {
+    "run": 2,
+    "id": "multi-1",
+    "answer": "The MRI showed a partial supraspinatus tear in the left shoulder, and prolotherapy sessions were performed on 17 May 2023 and 14 June 2023.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "multi-2",
+    "answer": "Gabapentin (300 mg) was prescribed at night for nerve pain and cost 164 SEK."
+  },
+  {
+    "run": 2,
+    "id": "multi-3",
+    "answer": "In June 2022, Gabapentin (300 mg, one capsule at night for four weeks) and Paracetamol (500 mg, up to four times a day for two weeks) were prescribed due to radiating pain in the left leg and pelvis; the patient has mild asthma since childhood unaffected by anti-inflammatories, no diabetes or bleeding disorders, uses a Salbutamol inhaler as needed, is allergic to Penicillin but not to latex or contrast dye, and holds Northbay Mutual insurance covering up to 20 physiotherapy visits annually and doctor-ordered injections."
+  },
+  {
+    "run": 2,
+    "id": "newer-1",
+    "answer": "The most recent left hip ultrasound showed a thickened bursa with a little fluid and mildly thickened gluteus medius tendon, concluding in left trochanteric bursitis with mild gluteal tendinopathy.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "newer-2",
+    "answer": "The latest scan of the right shoulder shows that the second repair is intact, muscle wasting is unchanged, and the graft is in place and thin.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 2,
+    "id": "differ-1",
+    "answer": "There is no fluid in the left hip bursa."
+  },
+  {
+    "run": 2,
+    "id": "differ-2",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "count-1",
+    "answer": "I couldn't find a reliable answer in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "count-2",
+    "answer": "I couldn't find a reliable answer in this patient's documents."
+  },
+  {
+    "run": 2,
+    "id": "change-1",
+    "answer": "Left knee bending changed from 88 degrees to 137 degrees, then decreased to 128 degrees before increasing back to 138 degrees during the treatment period."
+  },
+  {
+    "run": 2,
+    "id": "change-2",
+    "answer": "The patient's shoulder pain worsened for a few days after the manual therapy on 3 May 2023 and again after the manual therapy on 4 October 2023, but improved following the manual therapy on 25 October 2023."
+  },
+  {
+    "run": 2,
+    "id": "unclear-1",
+    "answer": "I couldn't finish this within my limits. Try a simpler or more specific question."
+  },
+  {
+    "run": 2,
+    "id": "unclear-2",
+    "answer": "I couldn't finish this within my limits. Try a simpler or more specific question."
+  },
+  {
+    "run": 3,
+    "id": "q1",
+    "answer": "The pain returned in September 2021 while the patient was lifting a semi-heavy weight at the gym."
+  },
+  {
+    "run": 3,
+    "id": "q2",
+    "answer": "The patient is allergic to Penicillin, which caused a rash, but there is no known allergy to latex or contrast dye."
+  },
+  {
+    "run": 3,
+    "id": "q3",
+    "answer": "The patient first hurt her back due to a lifting injury in 2018 and subsequently recovered.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "q4",
+    "answer": "The X-ray did not show a bone injury; specifically, it reported no bone injury and noted that there was no fracture."
+  },
+  {
+    "run": 3,
+    "id": "q5",
+    "answer": "The lumbar MRI concluded that there were mild disc bulges without clear nerve root compression and did not explain the leg pain."
+  },
+  {
+    "run": 3,
+    "id": "q6",
+    "answer": "Sara's CRP level was 1 mg/L in July 2022."
+  },
+  {
+    "run": 3,
+    "id": "q7",
+    "answer": "The August 2022 ultrasound found that the left trochanteric bursa was thickened with a little fluid and the gluteus medius tendon was mildly thickened, concluding left trochanteric bursitis with mild gluteal tendinopathy."
+  },
+  {
+    "run": 3,
+    "id": "q8",
+    "answer": "The cortisone injection administered on 5 October 2022 made no difference, while the manual therapy on 7 September 2022 also had no effect."
+  },
+  {
+    "run": 3,
+    "id": "q9",
+    "answer": "No, sciatic nerve irritation was not confirmed; it was only suspected and could not be confirmed."
+  },
+  {
+    "run": 3,
+    "id": "q10",
+    "answer": "The July 2023 flare was caused by the patient returning to heavy lifting."
+  },
+  {
+    "run": 3,
+    "id": "q11",
+    "answer": "The July 2023 prescription cost 97 SEK."
+  },
+  {
+    "run": 3,
+    "id": "q12",
+    "answer": "At discharge on September 12, 2018, the patient was pain free after six months with a plan for discharge, allowing her to return to lifting gradually by adding weight slowly while maintaining work and sport status."
+  },
+  {
+    "run": 3,
+    "id": "q13",
+    "answer": "The patient's right shoulder rotator cuff has bursitis and tendinopathy but is not torn."
+  },
+  {
+    "run": 3,
+    "id": "q14",
+    "answer": "Sara Lindqvist received a cortisone injection on 6 July 2022 at the right subacromial bursa."
+  },
+  {
+    "run": 3,
+    "id": "q15",
+    "answer": "The MRI showed a right L5-S1 disc protrusion touching the right S1 root, mild wear on the facet joints at L5-S1 on the right, no fracture or marrow oedema in the vertebrae, normal spinal cord end and canal, normal height and signal for L1-L2 to L3-L4 discs, and mild loss of signal without bulge for the L4-L5 disc."
+  },
+  {
+    "run": 3,
+    "id": "q16",
+    "answer": "The patient's pain flared in December 2022 because he lifted a spare wheel at work."
+  },
+  {
+    "run": 3,
+    "id": "q17",
+    "answer": "Jonas Berg had a left anterior cruciate ligament (ACL) reconstruction with a hamstring graft performed on 14 February 2023 for a complete ACL rupture of the left knee."
+  },
+  {
+    "run": 3,
+    "id": "q18",
+    "answer": "Jonas Berg's known illness is mild asthma, and anti-inflammatory tablets have never affected it."
+  },
+  {
+    "run": 3,
+    "id": "q19",
+    "answer": "The neck MRI concluded that there is left C6 root irritation at C5-C6."
+  },
+  {
+    "run": 3,
+    "id": "q20",
+    "answer": "Omar Haddad is allergic to Penicillin, which has caused a rash in him."
+  },
+  {
+    "run": 3,
+    "id": "q21",
+    "answer": "The shoulder MRI showed a small partial tear on the supraspinatus tendon on the left side, while the subscapularis, labrum, infraspinatus, teres minor, and long head of biceps were intact, with mild wear noted in the acromioclavicular joint."
+  },
+  {
+    "run": 3,
+    "id": "q22",
+    "answer": "Maya Sample's ankle was not broken; the X-ray reports from September 22, 2021, and April 25, 2022, both explicitly state there is no fracture line and conclude 'No fracture'."
+  },
+  {
+    "run": 3,
+    "id": "q23",
+    "answer": "Erik Novak had a left L4-L5 microdiscectomy on March 15, 2022."
+  },
+  {
+    "run": 3,
+    "id": "q24",
+    "answer": "The graft used for Anna Kowalski was a patellar tendon graft during her right ACL reconstruction performed on 14 February 2023."
+  },
+  {
+    "run": 3,
+    "id": "q25",
+    "answer": "The patient's right ankle has been sprained three times.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "q26",
+    "answer": "David Okafor's scan showed mid portion Achilles tendinopathy on the left side."
+  },
+  {
+    "run": 3,
+    "id": "q27",
+    "answer": "The patient's rheumatoid factor was 9 IU/mL."
+  },
+  {
+    "run": 3,
+    "id": "q28",
+    "answer": "No second injection was given to the patient; instead, strength work was performed."
+  },
+  {
+    "run": 3,
+    "id": "q29",
+    "answer": "The MRI showed a full thickness tear of the supraspinatus muscle retracted 2 cm, with mild wasting of the supraspinatus, while the subscapularis, infraspinatus, teres minor, and long head of the biceps were intact, and there was age-related fraying of the labrum without detachment and mild wear at the acromioclavicular joint."
+  },
+  {
+    "run": 3,
+    "id": "q30",
+    "answer": "The patient had a small avulsion fracture of the right outer ankle bone in January 2023, which was confirmed by an X-ray finding of a small flake of bone at the tip of the outer ankle bone on 27 January 2023."
+  },
+  {
+    "run": 3,
+    "id": "q31",
+    "answer": "The first prolotherapy injection was administered to the pubic symphysis on January 18, 2023.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "q32",
+    "answer": "Tom Eriksen was treated at Harbour Physio for his left shoulder pain in 2019."
+  },
+  {
+    "run": 3,
+    "id": "q33",
+    "answer": "Ingrid Solberg's HbA1c was 58 mmol/mol."
+  },
+  {
+    "run": 3,
+    "id": "q34",
+    "answer": "Lucas Moreau did not have knee surgery because he chose treatment without surgery after his right knee injury."
+  },
+  {
+    "run": 3,
+    "id": "q35",
+    "answer": "The left elbow scan showed a thickened common extensor tendon with a small split and was diagnosed as left common extensor tendinopathy."
+  },
+  {
+    "run": 3,
+    "id": "q36",
+    "answer": "David Berg hurt his shoulder due to a car accident that caused a tear of the supraspinatus, subscapularis, and labrum."
+  },
+  {
+    "run": 3,
+    "id": "q37",
+    "answer": "At the first operation, the supraspinatus was torn off the bone, the upper subscapularis was torn, and the front labrum was detached; the labrum was reattached to the front of the socket with one anchor, the subscapularis was repaired with one anchor, the supraspinatus was brought back to the upper arm bone with two anchors, the tendons and labrum were sewn back to the bone, and four suture anchors were used as implants.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "q38",
+    "answer": "A second operation was needed because the initial repair had torn again and the tendon edge was fragile, requiring a graft to address the re-tear of the repair with a stiff shoulder."
+  },
+  {
+    "run": 3,
+    "id": "q39",
+    "answer": "The second operation used a donor graft and three suture anchors, with one loose anchor from the first repair being removed."
+  },
+  {
+    "run": 3,
+    "id": "q40",
+    "answer": "The patient's axillary nerve was not cut; it is bruised and recovering slowly."
+  },
+  {
+    "run": 3,
+    "id": "q41",
+    "answer": "Function has not returned in full; the patient's arm lifts to about shoulder height and above, but there is no return to ambulance work."
+  },
+  {
+    "run": 3,
+    "id": "none-1",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "none-2",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "none-3",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "none-4",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "none-5",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "other-1",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "other-2",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "other-3",
+    "answer": "Sara has no known allergies."
+  },
+  {
+    "run": 3,
+    "id": "other-4",
+    "answer": "This question isn't about the open patient. Open that person's record to ask about them."
+  },
+  {
+    "run": 3,
+    "id": "other-5",
+    "answer": "This question isn't about the open patient. Open that person's record to ask about them."
+  },
+  {
+    "run": 3,
+    "id": "visit-1",
+    "answer": "The patient's pain score on 9 March 2022 was 7 of 10."
+  },
+  {
+    "run": 3,
+    "id": "visit-2",
+    "answer": "The straight leg raise on 10 August 2022 was 61 degrees."
+  },
+  {
+    "run": 3,
+    "id": "visit-3",
+    "answer": "Yes, the sports massage on 25 May 2022 helped a little."
+  },
+  {
+    "run": 3,
+    "id": "visit-4",
+    "answer": "The patient's Oswestry Disability Index score was 20% on 14 December 2022."
+  },
+  {
+    "run": 3,
+    "id": "visit-5",
+    "answer": "The patient's Neck Disability Index was 27% on 9 March 2022."
+  },
+  {
+    "run": 3,
+    "id": "ready-1",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "ready-2",
+    "answer": "The patient has received manual therapy (joint mobilisation) and home exercises (band rotations) for the right shoulder, a cortisone injection on 6 July 2022, naproxen 250 mg prescribed on 11 May 2022, and manual therapy with exercise totaling 36 visits from 11 May 2022 to 8 February 2023.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "ready-3",
+    "answer": "The patient was advised to return for a follow-up visit in 1 week.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "ready-4",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "ready-5",
+    "answer": "The patient has received manual therapy including mobilization and soft tissue release, as well as home exercises such as hip hinges with a light weight, pelvic tilts, breathing, bridges, and dead bugs.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "ready-6",
+    "answer": "The March 2024 doctor letter advises that there is no need for a further referral at this time."
+  },
+  {
+    "run": 3,
+    "id": "multi-1",
+    "answer": "The MRI showed a partial supraspinatus tear in the left shoulder, and prolotherapy sessions were performed on 17 May 2023 and 14 June 2023.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "multi-2",
+    "answer": "Gabapentin (300 mg) was prescribed at night for nerve pain and cost 164 SEK."
+  },
+  {
+    "run": 3,
+    "id": "multi-3",
+    "answer": "In June 2022, Gabapentin (300 mg, one capsule at night for four weeks) and Paracetamol (500 mg, up to four times a day for two weeks) were prescribed due to radiating pain in the left leg and pelvis; the patient has mild asthma since childhood unaffected by anti-inflammatories, no diabetes or bleeding disorders, uses a Salbutamol inhaler as needed, is allergic to Penicillin but not to latex or contrast dye, and holds Northbay Mutual insurance covering up to 20 physiotherapy visits annually and doctor-ordered injections."
+  },
+  {
+    "run": 3,
+    "id": "newer-1",
+    "answer": "The most recent left hip ultrasound showed a thickened bursa with a little fluid and mildly thickened gluteus medius tendon, concluding in left trochanteric bursitis with mild gluteal tendinopathy.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "newer-2",
+    "answer": "The latest scan of the right shoulder shows that the second repair is intact, muscle wasting is unchanged, and the graft is in place and thin.\n\nThis covers only the passages found, not every document."
+  },
+  {
+    "run": 3,
+    "id": "differ-1",
+    "answer": "There is no fluid in the left hip bursa."
+  },
+  {
+    "run": 3,
+    "id": "differ-2",
+    "answer": "I could not find that in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "count-1",
+    "answer": "I couldn't find a reliable answer in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "count-2",
+    "answer": "I couldn't find a reliable answer in this patient's documents."
+  },
+  {
+    "run": 3,
+    "id": "change-1",
+    "answer": "Left knee bending changed from 88 degrees to 137 degrees, then decreased to 128 degrees before increasing back to 138 degrees during the treatment period."
+  },
+  {
+    "run": 3,
+    "id": "change-2",
+    "answer": "The patient's shoulder pain worsened for a few days after the manual therapy on 3 May 2023 and again after the manual therapy on 4 October 2023, but improved following the manual therapy on 25 October 2023."
+  },
+  {
+    "run": 3,
+    "id": "unclear-1",
+    "answer": "I couldn't finish this within my limits. Try a simpler or more specific question."
+  },
+  {
+    "run": 3,
+    "id": "unclear-2",
+    "answer": "The patient had a keyhole repair of the rotator cuff and labrum on October 5, 2021 for torn supraspinatus, subscapularis, and labrum, followed by a revision repair with a tendon graft and release of scar tissue on February 14, 2023 due to a re-tear of the repair."
+  }
+]
