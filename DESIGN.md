@@ -124,18 +124,18 @@ Newsreader serif for headings, Figtree for everything read or pressed. The sizes
 - A main column with a 365px side column, which drops below at 1100px.
 - Log in, the invite and the new password are two equal halves: what the app does on sage with the leaf art, then the form in a card. The left half's pieces rise one after another; the form is there at once. At 760px only the form shows.
 - Ask fills the window after the first question: the chat, what is being read (only when there is something; its × closes it until you press a source) and a 360px agent history, each scrolling on its own.
-- A picked patient: the sidebar is a `--width-rail` menu of icons with their words under them, and a `--height-patient-bar` bar holds the patient picker and their details.
-- A picked patient also changes the look: black and white with the soft sage highlight, and IBM Plex Sans for headings and text. Your notes pages keep the colours and fonts above.
-- Ask about a patient has two columns from the start: the chat, with the agent's steps in it, and the patient's records. The records are every PDF page in one scroll, oldest document date first, with the quoted words on `--mark`. A picked patient opens on Ask, the finished answer shows above the steps, and below 1101px a button jumps to the quoted page.
-- Patient files has two columns: adding on the left, where chosen PDFs wait for Start upload, and the saved PDFs on the right.
+- A picked patient: the menu shows the clinician under the app's mark. It is a `--width-rail` strip of icons with their words under them on every patient screen, and an arrow on its edge puts it away and brings it back. The patient bar is a teal band: initials, the picker and the details, larger on Patient files.
+- A picked patient also changes the look: near-black text, white, a rich teal (`#0b6b62`) for buttons and the current page, a very light teal for question cards, tags and name circles, 4px and 6px corners, DM Sans throughout. The mark is a filled heart with a pulse line, with the app's name beside it. Your notes pages keep the colours and fonts above.
+- Ask about a patient has two columns from the start: the chat, with the agent's steps in it, and the patient's records. The records are every PDF page in one scroll, newest document date first, with the quoted words on `--mark`. Both columns start alike: a title (`Ask about <name>`, with the `AI agent` tag at its top right, and `Patient records`), then a drop-down (quick questions, and the document with bigger and `⋮` for Download and Open PDF), and the page number, zoom and small pages float over the bottom of the pages. Once a question is asked, the `Ask about <name>` title and its tag leave the screen. A picked patient opens on Ask, the finished answer shows above the steps, and below 1101px a button jumps to the quoted page.
+- Patient files is the saved PDFs as a table, named without their date and `.pdf`, joined to the patient band above as one sheet, which also shows the longest PDF. Its top row has the title, the count, a Year drop-down and "Add PDFs". Body regions are small tags, the first three and "+N". A row's `⋮` opens what was read from it, and View opens the PDF window on the right (over the whole screen below 1101px). "Add PDFs" opens the drop area under that row, where chosen PDFs wait for Start upload and each upload's result shows.
 - The patient screens use the Phosphor icons in `clinic/ClinicIcon.tsx`; your notes pages keep their own.
-- At 760px the sidebar becomes a menu and rows stack.
+- The static demo starts on the log-in page in the clinic colours, without the leaves, its fields filled in and locked. - At 760px the sidebar becomes a menu and rows stack.
 - Spacing is 8, 12, 16 or 24px: 8 inside a pair, 16 between boxes, 24 around a panel's edge and between sections.
 - The page's own padding is `--page-top`, `--page-side` and `--page-bottom`, smaller on a phone.
 - A field or drop-down is 44px high, with a small label above it, never inside it, and the same outline everywhere.
 - An open drop-down list is the app's own: a card with a soft shadow, the chosen row on `--sage` with a tick, a lighter one under the pointer. A browser without customizable selects shows its own list.
 - A pain level is always the slider, and its far left means none. Buttons in a form are 44px, the main one first.
-- The Search and Ask boxes are soft: rounded 20px, a pale edge, a light shadow, and an arrow that stays pale until there is something to send.
+- The Search and Ask boxes are soft: rounded 20px, a pale edge, a light shadow, and an arrow that stays pale until there is something to send. On the patient screens the arrow is always solid teal.
 - Outlines are pale by the owner's choice, below WCAG 2.2's 3:1 for a field's edge. A field being typed in darkens its edge; buttons keep a ring for the keyboard.
 - Every area that scrolls has the same thin bar, and a column at its end does not move the page. The browser's own bounce stays. Every page opens at its top.
 - Boxes in a row are equal columns, and a slider is one column wide.
@@ -143,7 +143,7 @@ Newsreader serif for headings, Figtree for everything read or pressed. The sizes
 
 ## Elevation & Depth
 
-**The Flat Rule.** No drop shadows, except a soft one under the Search and Ask boxes and an open drop-down list. Depth comes from a white card on the sage page and a hairline border.
+**The Flat Rule.** No drop shadows, except a soft one under the Search and Ask boxes, an open drop-down list, and what floats over the PDF pages (the page tools and their `⋮` menu). The clinic pages are the exception: their white boxes sit on a grey page (`--bg`) with a light shadow (`--shadow-card`), and the patient bar is a teal band (`--band`) with the facts spread evenly across it, no boxes, a small label over a big value. Depth comes from a white card on the sage page and a hairline border.
 
 ## Shapes
 
@@ -153,14 +153,14 @@ Gently rounded: 12px cards and lists, 8px buttons and fields, 6px tags.
 
 - **Buttons:** solid forest for the one main action of a task, white with an outline for the others; they shrink slightly when pressed.
 - **Button size:** main and other buttons are the same size and shape: 40px high (`--height-button`), 44px on a phone (`--height-tap`). Only colour sets them apart.
-- **Ready-made question:** pale sage, one a line, left, above the ask box; 32px high (`--height-chip`), 44px on a phone. Below 720px of window height the list shows about three and scrolls.
+- **Ready-made question:** pale sage, one a line, left, above the ask box; 32px high (`--height-chip`), 44px on a phone. Below 720px of window height the list shows about three and scrolls. With a patient picked they are a full-width list under `Quick questions`; after the first one they are the app's drop-down. The demo opens on one centred column: an `AI agent` tag with a star and fully round ends (`--radius-pill`), the patient's name, and the questions as cards with an icon (in a `--size-card-icon` box) and a short name, a little rounder than the other boxes (`--radius-ask`), with a `Patient files` card last. A question the records can't answer says so on its card. The demo shows the ask box switched off, its arrow turning into Stop while it answers; the pages searched and left out are folded away. Each answer has its sources under it, each with the document, date and page. The area around a PDF page is white.
 - **Switch:** choosing between two views is not a button; the pale sage flows to the chosen side.
 - **Delete:** red outline, and it asks first. On Patient files the button is plain, and red shows only in the confirm step.
 - **Fields:** white, outlined, 8px corners.
 - **Cards:** white, hairline border, 12px corners, no shadow.
 - **Tags:** small and soft; pain level tags use the pain colours.
-- **Menu:** the current page has a sage background and bold text.
-- **Motion:** pages and opened parts rise into place, and the room for what opens in place grows and shrinks (`Fold.tsx`), in one slide: its content is there before it opens and only fades; hover colours ease in.
+- **Menu:** the current page has a sage background and bold text; on the patient screens it is solid teal with white text.
+- **Motion:** pages and opened parts rise into place (every page inside `.page`), a patient's screens morph from one layout to the next (`slide.ts`: the records bigger, zoom, small pages; `--time-glide`, quicker than the rest). Whole screens never cross-fade: two on top of each other read as a fault, and the room for what opens in place grows and shrinks (`Fold.tsx`), in one slide: its content is there before it opens and only fades; hover colours ease in.
 
 ## Do's and Don'ts
 

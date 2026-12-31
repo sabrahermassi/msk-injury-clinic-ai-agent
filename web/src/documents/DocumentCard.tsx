@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { DOC_TYPE_LABELS, documentFileUrl, fixDocumentFields, MY_DOCUMENTS, shortDate, type DocType, type SavedDocument } from "./api";
+import { DOC_TYPE_LABELS, documentFileUrl, fixDocumentFields, MY_DOCUMENTS, pageCount, shortDate, type DocType, type SavedDocument } from "./api";
 import DeleteButton from "../DeleteButton";
 import Fold from "../Fold";
 import { FixRefused, messageFor } from "../server-message";
@@ -11,46 +11,19 @@ export default function DocumentCard({
   base,
   onChanged,
   onDeleted,
+  hidden = false,
 }: {
   document: SavedDocument;
   base: string;
   onChanged: (fixed: SavedDocument) => void;
   onDeleted: () => void;
+  hidden?: boolean; // filtered out of the list
 }) {
-  // staff read "Body region" on a patient's documents
-  const named = (key: keyof Form, label: string) => (key === "body_part" && base !== MY_DOCUMENTS ? "Body region" : label);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  // The fields as the form shows them (strings: "" = unknown).
-  const [form, setForm] = useState(() => toForm(document));
-
-  function change(field: keyof Form, value: string) {
-    setForm((current) => ({ ...current, [field]: value }));
-  }
-
-  function handleSave(event: FormEvent) {
-    event.preventDefault();
-    setSaving(true);
-    setError("");
-    fixDocumentFields(document.id, fromForm(form), base)
-      .then((fixed) => {
-        onChanged(fixed);
-        setForm(toForm(fixed));
-        setEditing(false);
-      })
-      .catch((failure: unknown) => setError(failure instanceof FixRefused ? failure.message : messageFor(failure, "Saving the fixes failed. Try again in a moment.")))
-      .finally(() => setSaving(false));
-  }
-
-  function startEditing() {
-    setForm(toForm(document));
-    setError("");
-    setEditing(true);
-  }
 
   return (
-    <li className="doc-card">
+    <li className="doc-card" hidden={hidden}>
       <DeleteButton url={`${base}/${document.id}`} what="PDF" onDeleted={onDeleted}>
         {(remove, question) => (
           <>
@@ -61,7 +34,7 @@ export default function DocumentCard({
                   {[
                     document.doc_type ? DOC_TYPE_LABELS[document.doc_type] : null,
                     document.doc_date ? shortDate(document.doc_date) : "No date",
-                    `${document.page_count} ${document.page_count === 1 ? "page" : "pages"}`,
+                    pageCount(document),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -69,15 +42,9 @@ export default function DocumentCard({
               </div>
               <div className="doc-actions">
                 <a className="button-link" href={documentFileUrl(document.id, undefined, base)} target="_blank" rel="noopener noreferrer">
-                  {base === MY_DOCUMENTS ? "Open PDF" : "View"}
+                  Open PDF
                 </a>
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={saving}
-                  aria-expanded={editing}
-                  onClick={() => (editing ? setEditing(false) : startEditing())}
-                >
+                <button type="button" className="secondary" disabled={saving} aria-expanded={editing} onClick={() => setEditing(!editing)}>
                   Edit details
                 </button>
                 {remove}
@@ -88,6 +55,68 @@ export default function DocumentCard({
         )}
       </DeleteButton>
 
+      <DocumentDetails document={document} base={base} editing={editing} onEditing={setEditing} onSaving={setSaving} onChanged={onChanged} />
+    </li>
+  );
+}
+
+// The fields read from the PDF, or the form that fixes them.
+export function DocumentDetails({
+  document,
+  base,
+  editing,
+  onEditing,
+  onSaving,
+  onChanged,
+}: {
+  document: SavedDocument;
+  base: string;
+  editing: boolean;
+  onEditing: (editing: boolean) => void;
+  onSaving: (saving: boolean) => void;
+  onChanged: (fixed: SavedDocument) => void;
+}) {
+  // staff read "Body region" on a patient's documents
+  const named = (key: keyof Form, label: string) => (key === "body_part" && base !== MY_DOCUMENTS ? "Body region" : label);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  // The fields as the form shows them (strings: "" = unknown).
+  const [form, setForm] = useState(() => toForm(document));
+
+  function change(field: keyof Form, value: string) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  // Each time the form opens it starts from what is saved, not from an edit that was cancelled.
+  const [open, setOpen] = useState(editing);
+  if (open !== editing) {
+    setOpen(editing);
+    if (editing) {
+      setForm(toForm(document));
+      setError("");
+    }
+  }
+
+  function handleSave(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    onSaving(true);
+    setError("");
+    fixDocumentFields(document.id, fromForm(form), base)
+      .then((fixed) => {
+        onChanged(fixed);
+        setForm(toForm(fixed));
+        onEditing(false);
+      })
+      .catch((failure: unknown) => setError(failure instanceof FixRefused ? failure.message : messageFor(failure, "Saving the fixes failed. Try again in a moment.")))
+      .finally(() => {
+        setSaving(false);
+        onSaving(false);
+      });
+  }
+
+  return (
+    <>
       <Fold open={!editing}>
         <dl className="doc-fields">
           {FIELDS.map(([key, label]) => (
@@ -133,7 +162,7 @@ export default function DocumentCard({
             <button type="submit" disabled={saving}>
               {saving ? "Saving…" : "Save fixes"}
             </button>
-            <button type="button" className="secondary" disabled={saving} onClick={() => setEditing(false)}>
+            <button type="button" className="secondary" disabled={saving} onClick={() => onEditing(false)}>
               Cancel
             </button>
           </div>
@@ -144,7 +173,7 @@ export default function DocumentCard({
           )}
         </form>
       </Fold>
-    </li>
+    </>
   );
 }
 

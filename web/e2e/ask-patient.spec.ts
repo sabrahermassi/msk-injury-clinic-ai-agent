@@ -39,7 +39,7 @@ test("a clinician asks about a patient, and changing back starts empty", async (
 
   await openAsk(page);
   await page.getByLabel("Patient", { exact: true }).selectOption(SARA);
-  await expect(page.getByRole("heading", { name: "Ask about Sara Example, born Feb 3, 1988" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ask about Sara Example" })).toBeVisible();
   await page.getByRole("button", { name: /^Diagnosis/ }).click();
   // written, not sent
   await expect(page.getByPlaceholder("Ask a question").filter({ visible: true })).toHaveValue("What has been diagnosed?");
@@ -54,15 +54,15 @@ test("a clinician asks about a patient, and changing back starts empty", async (
   // the records jump to the quoted page, drawn from the file, with the quote marked on it
   await expect(page.getByRole("img", { name: "mri.pdf, page 2" })).toBeInViewport();
   await expect(page.locator(".record-mark")).not.toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Download" })).toHaveAttribute("download", "mri.pdf");
   await page.getByLabel("More").click();
+  await expect(page.getByRole("link", { name: "Download" })).toHaveAttribute("download", "mri.pdf");
   await expect(page.getByRole("link", { name: "Open PDF" })).toHaveAttribute("href", `/api/clinic/patients/${SARA}/documents/3/file#page=2`);
 
   await page.route(`**/api/clinic/patients/${SARA}/documents**`, (route) =>
     route.fulfill({ json: route.request().url().endsWith("/jobs") ? { jobs: [] } : { documents: [] } }),
   );
   await page.getByRole("button", { name: "Patient files" }).click();
-  await expect(page.getByRole("heading", { name: "Documents for Sara Example, born Feb 3, 1988" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Documents", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Ask AI agent" }).click();
 
   await page.getByLabel("Patient", { exact: true }).selectOption("");
@@ -183,6 +183,18 @@ test("a source under an earlier answer shows that answer's page", async ({ page 
   await expect(page.locator("#record-3-2 .record-mark")).toHaveCount(0);
 });
 
+test("Patient files opens its own window on a PDF while the agent's one is still on the page", async ({ page }) => {
+  await askSara(page, pdf(["First words.", "Second words."]), 2, [[{ page: 1, quote: "First words." }]]);
+  await ask(page, "One?");
+  await expect(page.locator(".record-mark")).not.toHaveCount(0);
+  await page.route(`**/api/clinic/patients/${SARA}/documents/jobs`, (route) => route.fulfill({ json: { jobs: [] } }));
+  await page.getByRole("button", { name: "Patient files" }).click();
+  await page.getByRole("button", { name: /^View / }).click();
+  const files = page.getByRole("complementary", { name: "Patient records" }).filter({ visible: true });
+  await files.getByRole("button", { name: "Next page" }).click();
+  await expect(files.getByRole("img", { name: "mri.pdf, page 2" })).toBeInViewport();
+});
+
 test("a second quote on the same page is scrolled into view", async ({ page }) => {
   const lines = [{ text: "Words at the top.", y: 800 }, { text: "Words at the bottom.", y: 40 }];
   await askSara(page, pdf([lines]), 1, [[{ page: 1, quote: "Words at the top." }, { page: 1, quote: "Words at the bottom." }]]);
@@ -287,9 +299,11 @@ test("a demo patient's question is asked as soon as it is pressed", async ({ pag
   await page.keyboard.press("Enter");
   await expect(page.locator(".answer").getByText(ANSWER)).toBeVisible();
   await expect(box).toHaveValue("my own words");
-  await expect(question).toBeFocused();
+  const suggested = page.getByRole("combobox", { name: "Quick questions" });
+  await expect(suggested).toBeFocused(); // the buttons become one drop-down, which takes the focus
   expect(asked).toEqual(["What did the lumbar MRI conclude?"]);
-  await expect(page.getByRole("button", { name: "What was Sara's HbA1c?" })).toBeEnabled(); // the others stay, after the answer
+  await suggested.selectOption("What was Sara's HbA1c?"); // the others stay, after the answer
+  await expect.poll(() => asked.at(-1)).toBe("What was Sara's HbA1c?");
   await page.setViewportSize({ width: 1440, height: 600 });
   await expect.poll(() => page.locator(".thread:visible").evaluate((box) => box.clientHeight)).toBeGreaterThan(180);
 });

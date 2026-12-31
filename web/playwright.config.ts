@@ -8,5 +8,8 @@ export default defineConfig({
   forbidOnly: true, // a forgotten test.only would silently skip the rest
   use: { baseURL: url },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: { command: "npm run dev -- --host 127.0.0.1 --port 5199 --strictPort", url, reuseExistingServer: false },
+  webServer: [
+    { command: "npm run dev -- --host 127.0.0.1 --port 5199 --strictPort", url, reuseExistingServer: false },
+    { command: "npm run demo -- --host 127.0.0.1 --port 5198 --strictPort", url: "http://127.0.0.1:5198", reuseExistingServer: false },
+  ],
 });

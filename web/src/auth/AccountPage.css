@@ -202,8 +202,8 @@
 /* The left half arrives one piece after another. The form does not wait: it is there to be typed in. */
 @media (prefers-reduced-motion: no-preference) {
   .account aside :is(.brand, .headline, .warm, li) {
-    --step: 0.18s;
-    animation: rise-in var(--time-open) var(--ease-calm) both;
+    --step: 0.15s;
+    animation: rise-in calc(var(--time-open) * 0.85) var(--ease-calm) both;
   }
 
   .account aside .headline {

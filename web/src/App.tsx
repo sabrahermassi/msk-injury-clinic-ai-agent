@@ -16,7 +16,10 @@ import DeletePage from "./auth/DeletePage";
 import SettingsPage from "./auth/SettingsPage";
 import Brand from "./Brand";
 import ClinicIcon from "./clinic/ClinicIcon";
+import MenuToggle from "./clinic/MenuToggle";
 import Icon from "./Icon";
+import MenuIcon from "./MenuIcon";
+import { initials } from "./initials";
 
 type Page = "today" | "agent" | "new" | "journal" | "summary" | "patients" | "settings" | "delete";
 
@@ -44,6 +47,7 @@ function App({
 }) {
   const [page, setPage] = useState<Page>("today");
   const [menuOpen, setMenuOpen] = useState(false); // phone only: the sidebar slides in
+  const [menuHidden, setMenuHidden] = useState(false); // a patient's screens: the menu put away
   const menuButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -154,7 +158,7 @@ function App({
   );
 
   return (
-    <div className={patient ? "app clinic" : "app"}>
+    <div className={patient ? (menuHidden ? "app clinic icon-menu menu-hidden" : "app clinic icon-menu") : "app"}>
       <header className="topbar">
         <button
           ref={menuButton}
@@ -171,6 +175,18 @@ function App({
 
       <aside className={menuOpen ? "sidebar open" : "sidebar"}>
         <Brand />
+
+        {patient && (
+          <div className="staff">
+            <span className="avatar" aria-hidden="true">
+              {initials(email ?? "")}
+            </span>
+            <span>
+              <b title={email ?? undefined}>{email}</b>
+              <small>Clinician</small>
+            </span>
+          </div>
+        )}
 
         {isClinician && !patient && picker}
 
@@ -225,11 +241,12 @@ function App({
         </div>
       </aside>
       {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
+      {patient && <MenuToggle hidden={menuHidden} onToggle={() => setMenuHidden(!menuHidden)} />}
 
       {/* The Agent, Search, New entry and Settings stay mounted, only hidden: switching tabs keeps the conversation,
           the search results, a draft note, half-typed PDF corrections and a failed log out's message. */}
       <div className="content">
-        {patient && <PatientBar patient={patient} documents={records.documents} failed={!!records.error} picker={picker} />}
+        {patient && <PatientBar patient={patient} documents={records.documents} failed={!!records.error} picker={picker} large={page === "patients"} />}
         {page === "today" && (
           <div className="page">
             <TodayPage
@@ -309,10 +326,6 @@ function ClipboardIcon() {
 
 function GearIcon() {
   return <Icon><circle cx="12" cy="12" r="3" /><path d="M10.3 3h3.4l.5 2.6 1.6.9 2.5-.9 1.7 3-2 1.7v1.8l2 1.7-1.7 3-2.5-.9-1.6.9-.5 2.6h-3.4l-.5-2.6-1.6-.9-2.5.9-1.7-3 2-1.7v-1.8L4 8.6l1.7-3 2.5.9 1.6-.9z" /></Icon>;
-}
-
-function MenuIcon() {
-  return <Icon><path d="M4 6h16M4 12h16M4 18h16" /></Icon>;
 }
 
 export default App;

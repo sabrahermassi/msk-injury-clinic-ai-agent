@@ -11,7 +11,16 @@ export function newLogin(): void {
   login += 1;
 }
 
+// The demo answers from its recording instead of a server. null: not something it recorded, so it is fetched.
+let recorded: ((path: string, init?: RequestInit) => Response | null) | null = null;
+
+export function answerFromRecording(answer: typeof recorded): void {
+  recorded = answer;
+}
+
 export async function callApi(path: string, init?: RequestInit): Promise<Response> {
+  const made = recorded?.(path, init);
+  if (made) return made;
   const askedBy = login;
   const response = await fetch(path, init);
   if (response.status === 401) {

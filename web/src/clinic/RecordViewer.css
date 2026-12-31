@@ -1,4 +1,4 @@
-/* A patient's PDFs: the file bar, the tools, then every page in one scroll. */
+/* A patient's PDFs: the file bar, then every page in one scroll, with the page tools over it. */
 .records {
   display: flex;
   flex: 1;
@@ -6,76 +6,40 @@
   min-height: 0;
 }
 
-.record-head {
+.record-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 20px 12px;
-}
-
-.record-head h2 {
-  margin: 0;
-  font-weight: 500;
-  font-size: var(--text-section);
-}
-
-.record-download {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--height-button);
-  color: var(--text);
-  font-size: var(--text-secondary);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-decoration: none;
-  text-transform: uppercase;
+  gap: 4px;
+  padding: 8px 16px; /* as the quick questions beside it */
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
 }
 
 .record-file {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: var(--height-field);
-  margin: 0 12px 12px;
-  padding: 8px 16px;
-  border-radius: var(--radius-control);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
-  white-space: nowrap;
+  flex: 1;
 }
 
-.record-file:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.record-float .drop {
+  width: 96px; /* "100%" and the arrow */
 }
 
-.record-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-}
-
-.record-file select {
+.record-float {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.record-tools {
+  bottom: 16px;
+  left: 50%;
+  z-index: 3;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
+  justify-content: center;
+  gap: 0 16px;
+  width: max-content;
+  max-width: calc(100% - 16px);
   padding: 4px 12px;
-  background: var(--sage);
+  translate: -50% 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-box);
+  box-shadow: var(--shadow-soft);
   font-size: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -86,14 +50,9 @@
   gap: 8px;
 }
 
-.record-tools input {
-  width: 56px;
+.record-float input {
+  width: 72px; /* four digits: a patient can have thousands of pages */
   text-align: center;
-}
-
-.record-tools select {
-  border: 0;
-  background: transparent;
 }
 
 button.record-tool {
@@ -105,7 +64,7 @@ button.record-tool {
 }
 
 button.record-tool[aria-pressed="true"] {
-  background: var(--card);
+  background: var(--sage);
 }
 
 .record-more {
@@ -122,26 +81,38 @@ button.record-tool[aria-pressed="true"] {
   cursor: pointer;
 }
 
-.record-more a {
+.record-menu {
   position: absolute;
   top: 100%;
   right: 0;
-  z-index: 2;
-  padding: 8px 16px;
-  white-space: nowrap;
+  z-index: 4;
+  padding: 4px 0;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
+  box-shadow: var(--shadow-soft);
+}
+
+.record-menu a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--height-button);
+  padding: 0 16px;
   color: var(--text);
+  font-size: var(--text-secondary);
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 .record-body {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
 }
 
-/* The strip beside the pages: the button for small pages, and the small pages under it. */
+/* The strip of small pages, beside the pages. */
 .record-side {
   display: flex;
   flex-direction: column;
@@ -150,7 +121,8 @@ button.record-tool[aria-pressed="true"] {
   max-height: 80vh;
   overflow-y: auto;
   padding: 8px;
-  background: var(--sage);
+  background: var(--card);
+  border-right: 1px solid var(--border);
 }
 
 button.record-thumb {
@@ -184,7 +156,7 @@ button.record-thumb[aria-current="true"] {
 .record-looking {
   margin: 0;
   padding: 8px 16px;
-  background: var(--sage);
+  background: var(--card);
   color: var(--sage-text);
   font-size: var(--text-secondary);
   font-weight: 600;
@@ -195,8 +167,8 @@ button.record-thumb[aria-current="true"] {
   min-height: 0;
   max-height: 80vh;
   overflow: auto;
-  padding: 16px;
-  background: var(--bg);
+  padding: 8px 8px 72px; /* the last lines of the last page scroll clear of the floating tools */
+  background: var(--card);
 }
 
 .record-page {
@@ -249,19 +221,13 @@ button.record-thumb[aria-current="true"] {
   }
 }
 
-.record-tools select:focus-visible {
-  outline: 2px solid var(--accent);
-}
-
 @media (max-width: 760px) {
-  .record-download,
-  .record-more a {
-    min-height: var(--height-tap);
+  .record-scroll {
+    padding-bottom: 128px; /* the floating tools wrap into two rows here */
   }
 
-  .record-more a {
-    display: flex;
-    align-items: center;
+  .record-menu a {
+    min-height: var(--height-tap);
   }
 
   button.record-tool,

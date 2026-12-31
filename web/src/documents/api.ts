@@ -1,6 +1,7 @@
 // Medical PDFs: the shapes the TS API sends back, and the calls for them. `base` is whose PDFs: yours, or one patient's.
 
 import { callApi } from "../call-api";
+import { RECORDED } from "../demo/mode";
 import { failure, fixFailure } from "../server-message";
 
 export const MY_DOCUMENTS = "/api/documents";
@@ -104,7 +105,16 @@ export async function fixDocumentFields(id: number, fields: DocumentFields, base
 
 // The saved PDF, for the browser's own viewer. `#page=N` opens it at that page.
 export function documentFileUrl(id: number, page?: number, base = MY_DOCUMENTS): string {
-  return `${base}/${id}/file${page ? `#page=${page}` : ""}`;
+  const file = RECORDED ? `/demo/files/${id}.pdf` : `${base}/${id}/file`;
+  return `${file}${page ? `#page=${page}` : ""}`;
+}
+
+export const pageCount = (document: SavedDocument) => `${document.page_count} ${document.page_count === 1 ? "page" : "pages"}`;
+
+// "2024-02-07-physiotherapy-report.pdf" → "Physiotherapy report". The date has its own place beside the name.
+export function readableName(title: string): string {
+  const name = title.replace(/\.pdf$/i, "").replace(/^\d{4}-\d{2}-\d{2}/, "").replace(/[-_\s]+/g, " ").trim();
+  return name ? name.replace(/\bmri\b/gi, "MRI").replace(/^./, (first) => first.toUpperCase()) : title;
 }
 
 // "2026-04-02" → "Apr 2, 2026" in the browser's language. Read as a local date, so it never shifts a day.

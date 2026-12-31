@@ -22,11 +22,11 @@ const POINTS = [
     icon: <><path d="m9 11 3 3 8-8" /><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9" /></> },
 ];
 
-export function AccountCard({ title, intro, children }: { title: string; intro?: string; children: React.ReactNode }) {
+export function AccountCard({ title, intro, plain = false, children }: { title: string; intro?: string; plain?: boolean; children: React.ReactNode }) {
   return (
     <div className="account">
       <aside>
-        <img src={sprig} alt="" />
+        {!plain && <img src={sprig} alt="" />}
         <div>
           <Brand />
           <p className="headline">Every answer, with its page.</p>

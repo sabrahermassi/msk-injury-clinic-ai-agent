@@ -2,16 +2,17 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { callApi } from "../call-api";
 import ClinicIcon, { type ClinicIconName } from "./ClinicIcon";
-import { documentFileUrl, shortDate, type SavedDocument } from "../documents/api";
+import { documentFileUrl, readableName, shortDate, type SavedDocument } from "../documents/api";
 import { patientDocuments } from "./api";
 import { quoteBoxes, type Box } from "./quoteBoxes";
 import "./RecordViewer.css";
+import { slide } from "../slide";
 
 // The page to jump to, with the words to mark there. A new `key` jumps again.
 export type Target = { documentId: number; page: number; quote?: string; key: string };
 
-// Oldest document date first; a PDF with no date goes last.
-const byDate = (a: SavedDocument, b: SavedDocument) => (a.doc_date ?? "9999").localeCompare(b.doc_date ?? "9999") || a.id - b.id;
+// Newest first, so the view opens on the latest record; a PDF with no date goes last.
+const byDate = (a: SavedDocument, b: SavedDocument) => (b.doc_date ?? "").localeCompare(a.doc_date ?? "") || b.id - a.id;
 
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2]; // 1 is the width of the view
 const THUMBNAIL_WIDTH = 96;
@@ -30,11 +31,12 @@ async function openPdf(url: string): Promise<PDFDocumentProxy> {
 }
 
 // All of a patient's PDFs as one scroll. A page is drawn only while it is near the screen.
-export default function RecordViewer({ patientId, documents, target, looking }: {
+export default function RecordViewer({ patientId, documents, target, looking, onClose }: {
   patientId: string;
   documents: SavedDocument[];
   target: Target | null;
   looking: boolean; // the agent is working
+  onClose?: () => void; // only where the window was opened by a press
 }) {
   const sorted = useMemo(() => [...documents].sort(byDate), [documents]);
   const pages = useMemo(() => sorted.flatMap((document) => Array.from({ length: document.page_count }, (_, i) => ({ document, page: i + 1 }))), [sorted]);
@@ -44,6 +46,7 @@ export default function RecordViewer({ patientId, documents, target, looking }: 
   const [thumbnails, setThumbnails] = useState(false);
   const [big, setBig] = useState(false); // the records take the whole width, over the chat
   const scroller = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDetailsElement>(null);
   const files = useRef(new Map<number, Promise<PDFDocumentProxy>>());
   const quoteAt = useRef<{ key: string; down: number } | null>(null); // how far down its page the marked quote is, 0 to 1
   const applied = useRef(""); // the key of the last jump made
@@ -66,6 +69,14 @@ export default function RecordViewer({ patientId, documents, target, looking }: 
   }, []);
 
   useEffect(() => {
+    const away = (event: PointerEvent) => {
+      if (menu.current && !menu.current.contains(event.target as Node)) menu.current.open = false;
+    };
+    window.document.addEventListener("pointerdown", away);
+    return () => window.document.removeEventListener("pointerdown", away);
+  }, []);
+
+  useEffect(() => {
     const box = scroller.current;
     if (!box) return;
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
@@ -76,7 +87,8 @@ export default function RecordViewer({ patientId, documents, target, looking }: 
   // `down` puts that point of the page a third of the way into the view; without it the page starts at the top.
   function show(documentId: number, page: number, down?: number) {
     const box = scroller.current;
-    const sheet = window.document.getElementById(pageId(documentId, page));
+    // Searched in this viewer only: two viewers share these ids.
+    const sheet = box?.querySelector<HTMLElement>(`#${pageId(documentId, page)}`);
     if (!box || !sheet) return false;
     const top = sheet.offsetTop - box.offsetTop;
     box.scrollTop = down === undefined ? top : Math.max(top, top + down * sheet.offsetHeight - box.clientHeight / 3);
@@ -94,7 +106,7 @@ export default function RecordViewer({ patientId, documents, target, looking }: 
   function keepPlace() {
     const box = scroller.current;
     const kept = place.current;
-    const sheet = kept && window.document.getElementById(kept.id);
+    const sheet = kept && box?.querySelector<HTMLElement>(`#${kept.id}`);
     if (box && sheet) box.scrollTop = sheet.offsetTop - box.offsetTop + kept.down * sheet.offsetHeight;
   }
 
@@ -125,87 +137,76 @@ export default function RecordViewer({ patientId, documents, target, looking }: 
   const zoomStep = ZOOMS.indexOf(zoom);
 
   const file = documentFileUrl(at.document.id, undefined, base);
+  // Counted within the open PDF, as an answer's sources are.
+  const toPageOfFile = (page: number) => show(at.document.id, Math.min(Math.max(1, Math.round(page) || 1), at.document.page_count));
   const toPage = (index: number) => {
     const found = pages[index];
     if (found) show(found.document.id, found.page);
   };
 
   return (
-    <div className={big ? "records big" : "records"} onKeyDown={(event) => event.key === "Escape" && setBig(false)}>
-      <div className="record-head">
+    <div className={big ? "records big" : "records"} onKeyDown={(event) => event.key === "Escape" && big && slide(() => setBig(false))}>
+      <div className="pane-head">
         <h2>Patient records</h2>
-        <a className="record-download" href={file} download={at.document.title}>
-          <ClinicIcon name="download-simple" /> Download
-        </a>
+        {onClose && (
+          <button type="button" className="secondary pane-close" aria-label="Close the document" title="Close the document" onClick={onClose}>
+            ×
+          </button>
+        )}
       </div>
 
-      {/* The bar shows the name and date; the list itself lies over it, unseen, so it opens like any other. */}
-      <div className="record-file">
-        <span className="record-name">{at.document.title}</span>
-        <span>{at.document.doc_date ? shortDate(at.document.doc_date) : "No date"} ▾</span>
-        <select aria-label="Document" value={at.document.id} onChange={(event) => show(Number(event.target.value), 1)}>
-          {sorted.map((document) => (
-            <option key={document.id} value={document.id}>
-              {document.title} · {document.doc_date ? shortDate(document.doc_date) : "No date"}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="record-tools">
-        <span className="record-group">
-          <Tool label="Previous page" icon="caret-up" disabled={index === 0} onClick={() => toPage(index - 1)} />
-          <input
-            key={index}
-            aria-label="Page number"
-            inputMode="numeric"
-            defaultValue={index + 1}
-            onKeyDown={(event) => event.key === "Enter" && toPage(Number(event.currentTarget.value) - 1)}
-          />
-          <span>of {pages.length}</span>
-          <Tool label="Next page" icon="caret-down" disabled={index === pages.length - 1} onClick={() => toPage(index + 1)} />
-        </span>
-        <span className="record-group">
-          <Tool label="Zoom out" icon="magnifying-glass-minus" disabled={zoomStep === 0} onClick={() => setZoom(ZOOMS[zoomStep - 1])} />
-          <select aria-label="Zoom" value={zoom} onChange={(event) => setZoom(Number(event.target.value))}>
-            {ZOOMS.map((step) => (
-              <option key={step} value={step}>
-                {step * 100}%
+      <div className="record-top">
+        <span className="drop record-file">
+          <select aria-label="Document" value={at.document.id} onChange={(event) => show(Number(event.target.value), 1)}>
+            {sorted.map((document) => (
+              <option key={document.id} value={document.id}>
+                {readableName(document.title)} · {document.doc_date ? shortDate(document.doc_date) : "No date"}
               </option>
             ))}
           </select>
-          <Tool label="Zoom in" icon="magnifying-glass-plus" disabled={zoomStep === ZOOMS.length - 1} onClick={() => setZoom(ZOOMS[zoomStep + 1])} />
         </span>
-        <span className="record-group">
-          <Tool
-            label={big ? "Make the records smaller" : "Make the records bigger"}
-            icon={big ? "arrows-in" : "arrows-out"}
-            onClick={() => setBig(!big)}
-          />
-          <details className="record-more">
-            <summary aria-label="More">
-              <ClinicIcon name="dots-three-vertical" />
-            </summary>
+        <Tool
+          label={big ? "Make the records smaller" : "Make the records bigger"}
+          icon={big ? "arrows-in" : "arrows-out"}
+          onClick={() => slide(() => setBig(!big))}
+        />
+        <details
+          className="record-more"
+          ref={menu}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || !event.currentTarget.open) return;
+            event.stopPropagation(); // the menu alone, not the window around it
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector("summary")?.focus();
+          }}
+        >
+          <summary aria-label="More">
+            <ClinicIcon name="dots-three-vertical" />
+          </summary>
+          <div className="record-menu" onClick={() => menu.current && (menu.current.open = false)}>
+            <a href={file} download={at.document.title}>
+              <ClinicIcon name="download-simple" /> Download
+            </a>
             <a href={documentFileUrl(at.document.id, at.page, base)} target="_blank" rel="noopener noreferrer">
               Open PDF
             </a>
-          </details>
-        </span>
+          </div>
+        </details>
       </div>
 
       {looking && <p className="record-looking">The agent is looking for the answer…</p>}
 
       <div className="record-body">
-        <div className="record-side">
-          <Tool label="Small pages" icon="squares-four" pressed={thumbnails} onClick={() => setThumbnails(!thumbnails)} />
-          {thumbnails &&
-            pages.map(({ document, page }, i) => (
-              <button type="button" className="record-thumb" key={`${document.id}-${page}`} aria-label={`Go to page ${i + 1}`} aria-current={i === index} onClick={() => toPage(i)}>
+        {thumbnails && (
+          <div className="record-side">
+            {pages.map(({ document, page }, i) => (
+              <button type="button" className="record-thumb" key={`${document.id}-${page}`} aria-label={`Go to ${readableName(document.title)}, page ${page}`} aria-current={i === index} onClick={() => toPage(i)}>
                 <Sheet id={`thumb-${document.id}-${page}`} label="" load={() => load(document.id)} page={page} width={THUMBNAIL_WIDTH} quote={undefined} />
-                <small>{i + 1}</small>
+                <small>{page}</small>
               </button>
             ))}
-        </div>
+          </div>
+        )}
         <div className="record-scroll" ref={scroller} onScroll={onScroll} tabIndex={0} role="region" aria-label="Pages of the records">
           {pages.map(({ document, page }) => (
             <Sheet
@@ -220,6 +221,39 @@ export default function RecordViewer({ patientId, documents, target, looking }: 
               onMarked={marked}
             />
           ))}
+        </div>
+
+        {/* Over the pages, so they start right under the file bar. */}
+        <div className="record-float">
+          <span className="record-group">
+            <Tool label="Previous page" icon="caret-up" disabled={index === 0} onClick={() => toPage(index - 1)} />
+            <input
+              key={index}
+              aria-label="Page number"
+              inputMode="numeric"
+              defaultValue={at.page}
+              onKeyDown={(event) => event.key === "Enter" && toPageOfFile(Number(event.currentTarget.value))}
+            />
+            <span>of {at.document.page_count}</span>
+            <Tool label="Next page" icon="caret-down" disabled={index === pages.length - 1} onClick={() => toPage(index + 1)} />
+          </span>
+          <span className="record-group">
+            <Tool label="Zoom out" icon="magnifying-glass-minus" disabled={zoomStep === 0} onClick={() => slide(() => setZoom(ZOOMS[zoomStep - 1]))} />
+            <span className="drop">
+              <select aria-label="Zoom" value={zoom} onChange={(event) => {
+                  const picked = Number(event.target.value); // read now: by the time the glide runs, the list shows the old one
+                  slide(() => setZoom(picked));
+                }}>
+                {ZOOMS.map((step) => (
+                  <option key={step} value={step}>
+                    {step * 100}%
+                  </option>
+                ))}
+              </select>
+            </span>
+            <Tool label="Zoom in" icon="magnifying-glass-plus" disabled={zoomStep === ZOOMS.length - 1} onClick={() => slide(() => setZoom(ZOOMS[zoomStep + 1]))} />
+            <Tool label="Small pages" icon="squares-four" pressed={thumbnails} onClick={() => slide(() => setThumbnails(!thumbnails))} />
+          </span>
         </div>
       </div>
     </div>
