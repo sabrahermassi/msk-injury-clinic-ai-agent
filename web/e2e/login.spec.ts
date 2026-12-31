@@ -405,7 +405,7 @@ test("a wide screen says what the app does beside the form, and a phone shows on
   const headline = page.getByText("Every answer, with its page.");
   const lastPoint = page.getByRole("listitem").filter({ hasText: "You stay in charge" });
   await expect(headline).toBeVisible();
-  await expect(lastPoint).toHaveCSS("animation-delay", "0.9s"); // the pieces arrive one after another
+  await expect(lastPoint).toHaveCSS("animation-delay", "0.75s"); // the pieces arrive one after another
   await expect(page.locator(".account main")).toHaveCSS("animation-delay", "0s"); // the form does not wait
   await expect(page.locator(".account-form")).toHaveCSS("position", "static"); // not the Ask page's sticky column
 
