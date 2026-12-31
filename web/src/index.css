@@ -420,7 +420,7 @@ button.nav-item[aria-current="page"]:hover:not(:disabled) {
 }
 
 /* A clinic page, with a patient picked: black, white and very light teal, small corners. Your notes keep the look above. */
-:root:has(.app.clinic, .demo-failed) {
+:root:has(.app.clinic, .demo-failed, .demo-login) {
   --bg: #f1f3f4; /* grey, so the white boxes stand out from the page */
   --text: #17181a;
   --muted: #555c62;

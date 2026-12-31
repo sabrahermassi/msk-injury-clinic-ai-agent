@@ -914,7 +914,8 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
       <div className={patient ? (fresh ? "desk split fresh" : RECORDED ? "desk split opened" : "desk split") : empty ? "start ask-start" : !desk ? "desk alone" : hasRead ? "desk" : "desk no-reading"}>
         <div className="column chat" key="chat">
           <div className={empty && !patient ? "chat-start" : "card pane"}>
-            <header className={empty && !patient ? "page-head start-head" : "pane-head"}>
+            {/* Once a patient's question is asked the heading leaves the screen, and stays for screen readers. */}
+            <header className={patient && turns.length > 0 ? "visually-hidden" : empty && !patient ? "page-head start-head" : "pane-head"}>
               <h1>
                 {/* The name alone: the birth date is in the bar above it. */}
                 {patient ? `Ask about ${patient.name}` : "Ask"} <AgentTag />

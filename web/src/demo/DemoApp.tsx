@@ -6,6 +6,8 @@ import ClinicIcon from "../clinic/ClinicIcon";
 import DocumentRow, { DocumentHeading } from "../clinic/DocumentRow";
 import FilesSplit from "../clinic/FilesSplit";
 import ListHead from "../clinic/ListHead";
+import DemoLogin from "./DemoLogin";
+import Icon from "../Icon";
 import { yearOf } from "../clinic/yearOf";
 import MenuToggle from "../clinic/MenuToggle";
 import "../clinic/PatientsPage.css";
@@ -27,6 +29,26 @@ const ABOUT: Record<string, string | undefined> = {
   "Maya Thornfield|1994-04-09": "Ten years of records in 100 PDFs. It shows whether the agent finds one fact in a long history.",
 };
 
+// The log in is shown once in each browser. With storage blocked it is shown on each visit.
+const ENTERED = "demo-entered";
+
+function hasEntered(): boolean {
+  try {
+    return localStorage.getItem(ENTERED) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function rememberEntry(entered: boolean) {
+  try {
+    if (entered) localStorage.setItem(ENTERED, "yes");
+    else localStorage.removeItem(ENTERED);
+  } catch {
+    // storage is blocked: the demo still opens
+  }
+}
+
 const PAGES = [
   { id: "patients", label: "Patient files", icon: "files" },
   { id: "agent", label: "Ask AI agent", icon: "chat-text" },
@@ -41,6 +63,7 @@ export default function DemoApp() {
   const [picked, setPicked] = useState({ patient: "", year: "" }); // one patient's year means nothing for the next
   const [menuHidden, setMenuHidden] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false); // phone only: the sidebar slides in
+  const [entered, setEntered] = useState(hasEntered);
 
   useEffect(() => {
     const close = (event: KeyboardEvent) => event.key === "Escape" && setMenuOpen(false);
@@ -57,6 +80,15 @@ export default function DemoApp() {
 
   const year = picked.patient === patient?.id ? picked.year : "";
 
+  if (!entered)
+    return (
+      <DemoLogin
+        onEnter={() => {
+          rememberEntry(true);
+          setEntered(true);
+        }}
+      />
+    );
   if (failed)
     return (
       <main className="demo-failed">
@@ -106,6 +138,24 @@ export default function DemoApp() {
             </button>
           ))}
         </nav>
+        <div className="sidebar-foot">
+          <button
+            type="button"
+            className="nav-item"
+            title="Log out"
+            onClick={() => {
+              rememberEntry(false);
+              setEntered(false);
+              setPage("agent");
+              setMenuOpen(false);
+            }}
+          >
+            <Icon>
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+            </Icon>
+            <span className="nav-label">Log out</span>
+          </button>
+        </div>
       </aside>
       {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
       <MenuToggle hidden={menuHidden} onToggle={() => setMenuHidden(!menuHidden)} />

@@ -317,8 +317,9 @@ answer to each of the three general ready-made questions, says it covers only th
 
 ## Static demo
 
-A page for recruiters with no log in, server or model: `cd web && npm run build:demo` writes it to `web/dist-demo/`
-(`npm run demo` serves it while editing). It opens on the agent with a made-up doctor, four made-up patients and six
+A page for recruiters with no server or model: `cd web && npm run build:demo` writes it to `web/dist-demo/`
+(`npm run demo` serves it while editing). It starts with the app's log in, already filled in, which checks nothing and is shown once in each browser. Then it opens
+on the agent with a made-up doctor, four made-up patients and six
 questions each. A pressed question replays the recorded events at the pace they were recorded, and opens the PDFs
 beside the chat. The page says the answers were recorded. "Patient files" lists the
 patient's PDFs to view. The ask box is shown switched off. Uploading, editing and every other page are left out.

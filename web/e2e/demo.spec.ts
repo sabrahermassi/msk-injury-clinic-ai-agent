@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { pdf } from "./pdf.ts";
 
 // The static demo, on its own server, with a small made-up recording instead of the real one.
@@ -13,12 +13,30 @@ const patient = {
   answers: { [QUESTION]: [{ at: 0.1, event: done }] },
 };
 
+async function enter(page: Page) {
+  await page.goto("http://127.0.0.1:5198/");
+  await page.getByRole("button", { name: "Log in" }).click();
+}
+
+test("the demo's log in is filled in, locked and shown once", async ({ page }) => {
+  await page.route("**/demo/recording.json", (route) => route.fulfill({ json: { patients: [patient] } }));
+  await page.goto("http://127.0.0.1:5198/");
+  await expect(page.getByLabel("Email")).toHaveAttribute("readonly", "");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByRole("heading", { name: /^Ask about Sara Sample/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: /^Ask about Sara Sample/ })).toBeVisible();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
+});
+
 test("the newest step stays in view while the agent works", async ({ page }) => {
   const pages = Array.from({ length: 30 }, (_, n) => ({ kind: "pdf", document_id: 3, page: n + 1, title: "mri.pdf", date: "2022-06-20" }));
   const events = [{ at: 0.1, event: { type: "model_call", n: 1, seconds: 0.1, tools: ["askDocuments"] } }, { at: 0.6, event: { type: "found", items: pages } }, { at: 60, event: done }];
   const long = { ...patient, answers: { [QUESTION]: events } };
   await page.route("**/demo/recording.json", (route) => route.fulfill({ json: { patients: [long] } }));
-  await page.goto("http://127.0.0.1:5198/");
+  await enter(page);
   await page.getByRole("button", { name: QUESTION }).click();
   const thread = page.locator(".thread:visible");
   await expect.poll(() => thread.evaluate((box) => box.scrollHeight - box.clientHeight)).toBeGreaterThan(200);
@@ -34,7 +52,7 @@ test("the demo opens on the questions, replays an answer and never calls a serve
   const other = { ...patient, id: "david", name: "David Berg", born: "1983-04-18" };
   await page.route("**/demo/recording.json", (route) => route.fulfill({ json: { patients: [patient, other] } }));
   await page.route("**/demo/files/3.pdf", (route) => route.fulfill({ contentType: "application/pdf", body: pdf(["Mild disc bulges."]) }));
-  await page.goto("http://127.0.0.1:5198/");
+  await enter(page);
 
   await page.getByRole("combobox", { name: "Patient", exact: true }).selectOption("david");
   await expect(page.getByRole("heading", { name: "Ask about David Berg" })).toBeVisible();
@@ -70,7 +88,7 @@ test("on a phone the menu opens, and a second question ends the first", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   const slow = { ...patient, answers: { [QUESTION]: [{ at: 60, event: done }], "What was Sara's HbA1c?": [{ at: 0.1, event: done }] } };
   await page.route("**/demo/recording.json", (route) => route.fulfill({ json: { patients: [slow] } }));
-  await page.goto("http://127.0.0.1:5198/");
+  await enter(page);
   await page.getByRole("button", { name: QUESTION }).click();
   await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
   await page.getByRole("combobox", { name: "Quick questions" }).selectOption("What was Sara's HbA1c?");
