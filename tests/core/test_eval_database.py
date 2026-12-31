@@ -36,7 +36,7 @@ def test_any_other_database_is_refused_with_how_to_fix_it(key: str, url: str) ->
     with pytest.raises(SystemExit) as stopped:
         require_eval_database({"DATABASE_URL": EVAL, "READER_DATABASE_URL": EVAL, "ADMIN_DATABASE_URL": EVAL, key: url})
     said = str(stopped.value)
-    assert key in said and "ends in _eval" in said and "README.md" in said and "secret" not in said
+    assert key in said and "ends in _eval" in said and "docs/setup.md" in said and "secret" not in said
 
 
 def test_the_urls_must_name_the_same_database() -> None:

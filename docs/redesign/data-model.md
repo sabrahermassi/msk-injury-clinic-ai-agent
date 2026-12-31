@@ -268,7 +268,7 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 | The database has a number with no file (older code) | It prints a warning and goes on |
 | Creating the users fails | The migrations stay. Fix the setting and run it again |
 
-- **No migration tool:** plain SQL files and psycopg are enough for one database and one developer. What we give up: no automatic way back, so the owner makes a [backup](../../README.md#update-the-database) first.
+- **No migration tool:** plain SQL files and psycopg are enough for one database and one developer. What we give up: no automatic way back, so the owner makes a [backup](../setup.md#update-the-database) first.
 - **Tested:** `tests/core/test_migrate.py` compares the real tables of an old and a fresh database.
 
 `schema_migrations`: one row per applied migration.

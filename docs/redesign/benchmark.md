@@ -1,5 +1,7 @@
 # Benchmark: six ways to answer from the journal
 
+The code as this project left it: [tag `p4.1-redesign`](https://github.com/sabrahermassi/msk-injury-clinic-ai-agent/tree/p4.1-redesign).
+
 Project 4.1, step 1, "Compare the options on your data". This page records what was run and what came out.
 It does not choose: that is the next sub-step ("Choose and justify").
 

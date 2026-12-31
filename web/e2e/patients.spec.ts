@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { answerToday } from "./first-page.ts";
 
@@ -25,6 +26,11 @@ async function open(page: Page, role: string | null, assigned = patients) {
 }
 
 const pick = (page: Page, id: string) => page.getByRole("combobox", { name: "Patient" }).selectOption(id);
+// A pick opens Ask; the files are one click further.
+async function pickFiles(page: Page, id: string) {
+  await pick(page, id);
+  await page.getByRole("button", { name: "Patient files" }).click();
+}
 
 for (const role of [null, "staff", "admin"]) {
   test(`an account with the role ${role} sees no patient files`, async ({ page }) => {
@@ -38,7 +44,7 @@ test("a clinician sees patient files and the notes pages", async ({ page }) => {
   await open(page, "clinician");
   await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: /^Ask/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Patient files" })).toHaveCount(0); // your notes: their pages only
-  await pick(page, "p-a");
+  await pickFiles(page, "p-a");
   await expect(page.getByRole("heading", { name: "Documents for Example Patient, born May 27, 1979" })).toBeVisible();
   await expect(page.getByText("For Example Patient, born May 27, 1979 · up to")).toBeVisible();
   await expect(page.locator("option", { hasText: "born Nov 9, 1996" })).toHaveCount(1);
@@ -80,11 +86,12 @@ test("opening, correcting and deleting a PDF use the chosen patient's address", 
   const changes: string[] = [];
   await page.route(`**${base}`, (route) => route.fulfill({ json: { documents: [saved] } }));
   await page.route(`**${base}/7**`, (route) => {
-    changes.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
+    const method = route.request().method();
+    if (method !== "GET") changes.push(`${method} ${new URL(route.request().url()).pathname}`); // Ask reads the file
     return route.fulfill({ json: { ...saved, doctor: "Dr. Made-up" } });
   });
-  await pick(page, "p-a");
-  await expect(page.getByRole("link", { name: "Open PDF" })).toHaveAttribute("href", `${base}/7/file`);
+  await pickFiles(page, "p-a");
+  await expect(page.getByRole("link", { name: "View" })).toHaveAttribute("href", `${base}/7/file`);
   await page.getByRole("button", { name: "Edit details" }).click();
   await page.getByLabel("Doctor").fill("Dr. Made-up");
   await page.getByRole("button", { name: "Save fixes" }).click();
@@ -104,7 +111,7 @@ test("a delete refused because access was removed keeps the PDF on the page", as
   };
   await page.route(`**${base}`, (route) => route.fulfill({ json: { documents: [saved] } }));
   await page.route(`**${base}/7`, (route) => route.fulfill({ status: 404, json: { error: "Patient not found.", code: "no_patient" } }));
-  await pick(page, "p-a");
+  await pickFiles(page, "p-a");
   await page.getByRole("button", { name: "Delete this PDF" }).click();
   await page.getByRole("button", { name: "Yes, delete" }).click();
   await expect(page.getByRole("alert")).toContainText("nothing was deleted");
@@ -126,9 +133,11 @@ test("switching patient leaves each upload with its own patient", async ({ page 
   page.on("request", (request) => {
     if (request.method() === "POST" && request.url().includes("/p-b/")) posted.push(request.url());
   });
-  await pick(page, "p-a");
+  await pickFiles(page, "p-a");
   const file = (name: string) => ({ name, mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
   await page.locator(".file-input").setInputFiles([file("one.pdf"), file("two.pdf")]);
+  expect(posted).toEqual([]); // chosen files wait for Start upload
+  await page.getByRole("button", { name: "Start upload" }).click();
   await pick(page, "p-b");
   await expect(page.locator(".upload-status:visible")).toHaveCount(0);
   release();
@@ -136,29 +145,89 @@ test("switching patient leaves each upload with its own patient", async ({ page 
   expect(posted.every((url) => url.includes("/p-a/"))).toBe(true);
 });
 
-test("the patient's record counts their PDFs and names body regions", async ({ page }) => {
+test("the bar on top counts the patient's PDFs, also after a delete", async ({ page }) => {
   await open(page, "clinician");
-  const doc = (id: number, title: string, doc_date: string, body_part: string, page_count: number) => ({
-    id, title, page_count, doc_date, doctor: null, clinic: null, diagnosis: null, medications: null, follow_ups: null,
-    body_part, doc_type: "letter",
+  const doc = (id: number, title: string, page_count: number) => ({
+    id, title, page_count, doc_date: "2026-04-02", doctor: null, clinic: null, diagnosis: null, medications: null, follow_ups: null,
+    body_part: "Knee", doc_type: "letter",
   });
-  await page.route("**/api/clinic/patients/p-a/documents", (route) =>
-    route.fulfill({ json: { documents: [doc(1, "old.pdf", "2025-01-05", "Knee", 2), doc(2, "new.pdf", "2026-04-02", "left knee", 3)] } }),
-  );
-  await pick(page, "p-a");
-  const record = page.locator(".rail:visible");
-  await expect(record.locator(".record")).toContainText("PDFs2body regions1pages5");
-  await expect(record).toContainText("Knee · 2 PDFs");
-  await expect(record).toContainText("new.pdf");
-  await expect(page.getByRole("term").filter({ hasText: "Body region" }).first()).toBeVisible();
-  await expect(page.getByRole("term").filter({ hasText: "Body part" })).toHaveCount(0);
+  let documents = [doc(1, "old.pdf", 2), doc(2, "new.pdf", 3)];
+  await page.route("**/api/clinic/patients/p-a/documents", (route) => route.fulfill({ json: { documents } }));
+  await page.route("**/api/clinic/patients/p-a/documents/1", (route) => {
+    documents = documents.slice(1);
+    return route.fulfill({ json: {} });
+  });
+  await pickFiles(page, "p-a");
+  const bar = page.locator(".patient-bar");
+  await expect(bar).toContainText("Documents2Pages5");
   const card = page.locator(".doc-card:visible").first();
   await card.getByRole("button", { name: "Edit details" }).click();
   await expect(card.getByRole("textbox", { name: "Body region" })).toBeVisible();
-  await page.route("**/api/clinic/patients/p-a/documents/1", (route) => route.fulfill({ json: {} }));
   await card.getByRole("button", { name: "Delete this PDF" }).click();
   await page.getByRole("button", { name: "Yes, delete" }).click();
-  await expect(record.locator(".record")).toContainText("PDFs1body regions1pages3");
-  await pick(page, "p-b");
-  await expect(record.locator(".record")).toContainText("PDFs0");
+  await expect(bar).toContainText("Documents1Pages3");
+});
+
+test("a file that is not a PDF is left out, and a chosen one can be taken out again", async ({ page }) => {
+  await open(page, "clinician");
+  await pickFiles(page, "p-a");
+  const file = (name: string, mimeType: string) => ({ name, mimeType, buffer: Buffer.from("%PDF") });
+  await page.locator(".file-input").setInputFiles([file("one.pdf", "application/pdf"), file("notes.txt", "text/plain")]);
+  await expect(page.getByRole("alert")).toContainText("it is not a PDF");
+  await page.getByRole("button", { name: "Remove one.pdf" }).click();
+  await expect(page.getByRole("button", { name: "Start upload" })).toHaveCount(0);
+});
+
+test("a PDF dropped on the files screen waits there to be uploaded", async ({ page }) => {
+  await open(page, "clinician");
+  await pickFiles(page, "p-a");
+  const data = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["%PDF"], "dropped.pdf", { type: "application/pdf" }));
+    return transfer;
+  });
+  await page.getByRole("heading", { name: "Add documents" }).dispatchEvent("drop", { dataTransfer: data });
+  await expect(page.getByRole("button", { name: "Remove dropped.pdf" })).toBeVisible();
+});
+
+test("a picked patient opens on Ask, and chosen files are counted on the menu until uploaded", async ({ page }) => {
+  await open(page, "clinician");
+  await pick(page, "p-a");
+  await expect(page.getByRole("heading", { name: /^Ask about Example Patient/ })).toBeVisible();
+  await page.getByRole("button", { name: "Add documents" }).click(); // none yet
+  await page.locator(".file-input").setInputFiles({ name: "one.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
+  await page.getByRole("button", { name: /^Ask/ }).click();
+  await expect(page.locator(".nav-count")).toContainText("1 files waiting to be uploaded");
+  await expect(page.getByRole("button", { name: /^Diagnosis/ })).toHaveCount(0);
+});
+
+test("records that fail to load can be asked for again", async ({ page }) => {
+  await open(page, "clinician");
+  let broken = true;
+  await page.route("**/api/clinic/patients/p-a/documents", (route) =>
+    broken ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: { documents: [] } }),
+  );
+  await pick(page, "p-a");
+  const records = page.getByRole("complementary", { name: "Patient records" });
+  await expect(records.getByRole("alert")).toBeVisible();
+  broken = false;
+  await records.getByRole("button", { name: "Try again" }).click();
+  await expect(records.getByText("No documents yet.")).toBeVisible();
+});
+
+test("two PDFs that only look alike both wait, and the count stays on its menu row on a phone", async ({ page }, testInfo) => {
+  await open(page, "clinician");
+  await pickFiles(page, "p-a");
+  // one file picked twice: the same name, size and time
+  const twin = testInfo.outputPath("report.pdf");
+  writeFileSync(twin, "%PDF");
+  await page.locator(".file-input").setInputFiles(twin);
+  await page.locator(".file-input").setInputFiles(twin);
+  await expect(page.getByRole("button", { name: "Remove report.pdf" })).toHaveCount(2);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  const row = (await page.getByRole("button", { name: /Patient files$/ }).boundingBox())!;
+  const count = (await page.locator(".nav-count").boundingBox())!;
+  expect(count.y).toBeGreaterThanOrEqual(row.y);
+  expect(count.y + count.height).toBeLessThanOrEqual(row.y + row.height);
 });

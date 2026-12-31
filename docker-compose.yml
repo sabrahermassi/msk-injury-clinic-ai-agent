@@ -25,7 +25,7 @@ services:
       PHOENIX_TELEMETRY_ENABLED: "false"
       PHOENIX_ALLOW_EXTERNAL_RESOURCES: "false"
       PHOENIX_DISABLE_AGENT_ASSISTANT: "true"
-      # the login: off on your own computer; a server sets both (README)
+      # the login: off on your own computer; a server sets both (docs/setup.md)
       PHOENIX_ENABLE_AUTH: ${PHOENIX_ENABLE_AUTH:-false}
       PHOENIX_SECRET:
     ports:

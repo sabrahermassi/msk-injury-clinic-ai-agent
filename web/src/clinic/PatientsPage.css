@@ -1,0 +1,149 @@
+/* Patient files: adding on the left, the saved PDFs on the right. Only variables from index.css. */
+.files-page {
+  max-width: none;
+  padding: 16px;
+}
+
+.files {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 1101px) {
+  .files {
+    grid-template-columns: minmax(360px, 1fr) minmax(0, 1.15fr);
+    height: calc(100dvh - 32px - var(--height-patient-bar));
+  }
+
+  .files-card {
+    overflow: auto;
+  }
+}
+
+.files-card {
+  min-width: 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 20px 24px;
+}
+
+.files-card h2 {
+  margin: 0 0 16px;
+  font-size: var(--text-section);
+}
+
+.drop-zone {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 24px;
+  border: 1px dashed var(--input);
+  border-radius: var(--radius-card);
+  background: var(--sage);
+  text-align: center;
+}
+
+.drop-zone p {
+  margin: 0;
+}
+
+.drop-zone small {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.staged-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 24px 0 12px;
+}
+
+.staged-head h3 {
+  margin: 0;
+  font-size: var(--text-body);
+}
+
+.staged-head div {
+  display: flex;
+  gap: 8px;
+}
+
+.staged {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.staged li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 4px 4px 14px;
+  background: var(--sage);
+  border-radius: var(--radius-control);
+  font-size: var(--text-secondary);
+}
+
+.staged li small {
+  margin-left: auto;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.staged li button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--height-tap);
+  height: var(--height-button);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+}
+
+.files-card .upload-status {
+  margin: 0 0 16px;
+}
+
+.files-card .doc-card {
+  margin-bottom: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-control);
+}
+
+.files-card .doc-head h3 {
+  font-size: var(--text-body);
+}
+
+.files-card .doc-head {
+  align-items: center;
+}
+
+/* What was read from the PDF stays in sight, small: a wrong field is otherwise easy to miss. */
+.files-card .doc-fields {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px 16px;
+  margin-top: 10px;
+  font-size: var(--text-secondary);
+}
+
+.staged li small {
+  font-size: var(--text-small);
+}
+
+@media (max-width: 760px) {
+  .files-card .button-link {
+    min-height: var(--height-tap);
+  }
+
+  .staged li button {
+    height: var(--height-tap);
+  }
+}

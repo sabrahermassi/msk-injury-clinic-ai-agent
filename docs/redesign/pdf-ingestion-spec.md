@@ -662,3 +662,7 @@ One laptop. The build steps are checked against this list; the detail lives in t
 - **Latest run:** see "Section title in the search, measured".
 - **The run before it** (`pdf-golden-after-150.json`, 2026-12-23): hit@5 29 of 32 (91%), MRR 0.75, 27 of 32 cited the right page, 3 of 32 wrongly refused (q01, q30, q31), 8 of 8 unanswerable refused, 1 model failure of 40 (q28). q19 is now answered, because "how far could I" no longer counts as advice.
 - **Project 4.2** wraps the same `ingest()` in a background job, so the upload returns before the file is searchable.
+
+## Where Project 4.2 stands
+
+In progress. PDF upload and reading in a separate worker, search over notes and PDFs, cited answers with checked quotes, the Doctor summary, accounts with per-user data, per-user limits, health checks and traces are built. On the latest run of the 40-question PDF golden set, hit@5 is 30 of 32 (94%), 28 of 32 answerable questions cited the right page, 3 of 32 were wrongly refused and all 8 unanswerable ones were refused. Neighbour chunks and a model label against advice were tried and dropped. What is left is production hardening, going live and the remaining quality gaps, then Project 4.3: a load test, simulated users, red team and chaos tests on the live app.

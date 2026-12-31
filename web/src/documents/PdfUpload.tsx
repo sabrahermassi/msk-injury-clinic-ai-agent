@@ -38,6 +38,14 @@ export default function PdfUpload({
         <span className="file-pick-hint">{hint}</span>
       </label>
 
+      <UploadStatus uploads={uploads} unreachable={unreachable} />
+    </section>
+  );
+}
+
+export function UploadStatus({ uploads, unreachable }: Pick<ReturnType<typeof useUploads>, "uploads" | "unreachable">) {
+  return (
+    <>
       {unreachable && (
         <p className="upload-message error" role="alert">
           Could not check on your uploads. Trying again.
@@ -56,6 +64,6 @@ export default function PdfUpload({
           ))}
         </ul>
       )}
-    </section>
+    </>
   );
 }

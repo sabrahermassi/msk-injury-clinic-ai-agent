@@ -37,6 +37,6 @@ for name in "${names[@]}"; do
   printf '%-12s %s%s\n' "$name" "$result" "${count:+, $count skipped}"
   [ "$result" = ok ] || tail -40 "$logs/$name"
 done
-[ -f .env.test ] || echo "No .env.test here, so the database tests were skipped. README.md, \"Test database\", says how to make it."
+[ -f .env.test ] || echo "No .env.test here, so the database tests were skipped. docs/setup.md, \"Test database\", says how to make it."
 echo "Failed checks: $failed. Skipped tests: $skipped."
 [ "$failed" -eq 0 ]

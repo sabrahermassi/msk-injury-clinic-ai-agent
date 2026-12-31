@@ -69,7 +69,7 @@ export default function DocumentCard({
               </div>
               <div className="doc-actions">
                 <a className="button-link" href={documentFileUrl(document.id, undefined, base)} target="_blank" rel="noopener noreferrer">
-                  Open PDF
+                  {base === MY_DOCUMENTS ? "Open PDF" : "View"}
                 </a>
                 <button
                   type="button"

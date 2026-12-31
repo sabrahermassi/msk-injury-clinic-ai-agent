@@ -38,7 +38,7 @@ The [clinic demo](docs/clinic/README.md) replaces what is left of P4.2 and P4.3;
 
 ## Commands
 
-- Python: `uv run --env-file .env.test pytest -q -rs <test files>`, only the test files for what you changed (its own database, see the README; `-rs` lists the skipped tests). With no files it runs every test, which is for the owner and CI. Also `uv run mypy app tests` and `uv run ruff check app tests`
+- Python: `uv run --env-file .env.test pytest -q -rs <test files>`, only the test files for what you changed (its own database, see `docs/setup.md`; `-rs` lists the skipped tests). With no files it runs every test, which is for the owner and CI. Also `uv run mypy app tests` and `uv run ruff check app tests`
 - TS API: `cd api && npm test && npm run typecheck`
 - React: `cd web && npm run build && npm run lint`
 - Browser test: `cd web && npm run test:e2e` (the API answers are fakes; once: `npx playwright install chromium`)

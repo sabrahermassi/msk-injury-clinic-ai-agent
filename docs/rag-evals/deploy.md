@@ -39,7 +39,7 @@ Never `git add data/`: the hand-check file there holds answer text. `.gitignore`
    - **Main file path:** `app/rag_evals/ui.py`
 3. In the advanced settings, choose **Python 3.12**. Leave secrets empty: the page needs none.
 4. Deploy. The first build takes a few minutes.
-5. Add the app link to the root `README.md`, under "Project 3 results".
+5. Add the app link to the root `README.md`, under "Demos".
 
 **Which packages get installed:** Community Cloud looks for a requirements file next to the main file first, so it should install only the three packages. If the build log shows it installing everything (psycopg, ollama, fastapi), it used the root `uv.lock` instead. The page still works; the build is just slower.
 

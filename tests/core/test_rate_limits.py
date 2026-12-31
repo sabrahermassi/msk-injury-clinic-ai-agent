@@ -22,7 +22,7 @@ from app.core.db import connect
 count, give_back = rate_limits.count, rate_limits.give_back  # read before conftest turns counting off
 
 pytestmark = [
-    pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)"),
+    pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see docs/setup.md)"),
     pytest.mark.usefixtures("counting"),
 ]
 

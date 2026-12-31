@@ -39,7 +39,7 @@ def pytest_sessionstart() -> None:
         pytest.exit(
             f"The tests run only on a test database, whose name ends in _test (63 characters at most). {'; '.join(wrong)}.\n"
             "Create one with: docker compose exec db createdb -U injury injury_test\n"
-            "Then run: uv run --env-file .env.test pytest -q -rs   (README.md, \"Test database\", says what goes in .env.test)",
+            "Then run: uv run --env-file .env.test pytest -q -rs   (docs/setup.md, \"Test database\", says what goes in .env.test)",
             returncode=2,
         )
 
