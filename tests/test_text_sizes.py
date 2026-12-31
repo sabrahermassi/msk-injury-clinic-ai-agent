@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 WEB = Path(__file__).parents[1] / "web" / "src"
-NAMED = {f"var(--text-{name})" for name in ("body", "secondary", "small", "read", "card", "section")}
+NAMED = {f"var(--text-{name})" for name in ("body", "secondary", "small", "read", "card", "section", "title")}
 
 
 def allowed(value: str) -> bool:
