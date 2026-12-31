@@ -47,6 +47,8 @@
   --height-search: 60px; /* the main search box */
   --height-button: 40px; /* a button on a computer */
   --height-tap: 44px; /* the least a phone target is */
+  --height-patient-bar: 76px; /* the patient in view, on top of a clinic page */
+  --width-rail: 68px; /* the menu as icons only, on a clinic page */
   --page-top: 32px; /* the page's own padding, smaller on a phone */
   --page-side: 44px;
   --page-bottom: 56px;
@@ -187,6 +189,126 @@ button.nav-item[aria-current="page"]:hover:not(:disabled) {
   padding: 0 12px;
   color: var(--muted);
   font-size: var(--text-small);
+}
+
+.patient-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 32px;
+  min-height: var(--height-patient-bar);
+  padding: 8px 24px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+
+.patient-name {
+  position: relative;
+  align-items: center;
+  min-height: var(--height-field);
+  padding-right: 32px; /* the drop-down's own arrow sits here */
+  border-radius: var(--radius-control);
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.drop.patient-name select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.patient-name:has(select:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.patient-bar dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0;
+}
+
+.patient-bar dl div {
+  display: flex;
+  gap: 6px;
+}
+
+.patient-bar dt {
+  color: var(--muted);
+}
+
+.patient-bar dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.nav-count {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 20px;
+  border-radius: var(--radius-tag);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-small);
+  text-align: center;
+}
+
+/* A clinic page, with a patient picked: black, white and soft sage, in one plain font. Your notes keep the look above. */
+:root:has(.app.clinic) {
+  --bg: #f5f5f5;
+  --text: #111111;
+  --muted: #6b6b6b;
+  --border: #e5e5e5;
+  --input: #d4d4d4;
+  --accent: #111111;
+  --on-accent: #ffffff;
+  --on-mark: #111111;
+  --sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: var(--sans);
+}
+
+/* A clinic page: the menu is icons only. Each label stays for screen readers, and shows on hover. */
+@media (min-width: 761px) {
+  .app.clinic {
+    grid-template-columns: var(--width-rail) minmax(0, 1fr);
+  }
+
+  .clinic .sidebar {
+    align-items: center;
+  }
+
+  .clinic .brand > :not(.logo),
+  .clinic .nav-label .badge {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .clinic .sidebar-foot p {
+    display: none;
+  }
+
+  .clinic .nav-label {
+    font-size: var(--text-small);
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  .clinic button.nav-item {
+    position: relative;
+    flex-direction: column;
+    gap: 4px;
+    justify-content: center;
+    padding: 4px 12px;
+  }
 }
 
 .topbar,

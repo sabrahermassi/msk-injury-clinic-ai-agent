@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import Fold from "../Fold";
+import Failed from "../journal/Failed";
 import SendButton from "../SendButton";
 import { fetchNote, NoteNotFound, type Note } from "../ask-notes/api";
-import { documentFileUrl, shortDate } from "../documents/api";
+import { documentFileUrl, type SavedDocument, shortDate } from "../documents/api";
+import RecordViewer from "../clinic/RecordViewer";
 import { patientDocuments, patientLabel, type Patient } from "../clinic/api";
 import { sentenceCase } from "../journal/words";
 import { messageFor } from "../server-message";
@@ -11,6 +13,7 @@ import {
   InvalidQuestionError,
   MAX_QUESTION_LENGTH,
   NOT_FOUND,
+  NOT_IN_DOCUMENTS,
   streamTrace,
   UnsureDecision,
   type CheckEvent,
@@ -29,6 +32,7 @@ import {
   type TraceEvent,
 } from "./api";
 import Facts from "./Facts";
+import ClinicIcon from "../clinic/ClinicIcon";
 import Icon from "../Icon";
 import "./AgentPage.css";
 
@@ -367,17 +371,19 @@ const STARTERS = [
 
 // Staff asking about a patient start from a ready-made question.
 const PATIENT_STARTERS = [
-  { title: "Diagnosis", start: "What has been diagnosed?", icon: "M6 4h12v16H6zM9 9h6M12 6v6M9 16h6" },
-  { title: "Treatment", start: "What treatments has the patient had?", icon: "M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z" },
-  { title: "Follow-up", start: "What follow-up was advised?", icon: "M5 5h14v15H5zM5 9h14M9 3v4M15 3v4M9 14l2 2 4-4" },
+  { title: "Diagnosis", start: "What has been diagnosed?", glyph: "clipboard-text" as const },
+  { title: "Treatment", start: "What treatments has the patient had?", glyph: "first-aid" as const },
+  { title: "Follow-up", start: "What follow-up was advised?", glyph: "calendar-check" as const },
 ].map((starter) => ({ ...starter, text: starter.start }));
 
 // Before the first question: a centred ask box. After it: each question with its steps and answer, its sources beside them.
-export default function AgentPage({ visible, askFor, onSearch, patient }: {
+export default function AgentPage({ visible, askFor, onSearch, patient, records, onAddDocuments }: {
   visible: boolean;
   askFor: { text: string } | null; // words from Search, put in the box but not sent
   onSearch: (text: string) => void;
   patient: Patient | null; // null: your own journal
+  records: { documents: SavedDocument[] | null; error: string; retry: () => void }; // the patient's PDFs
+  onAddDocuments: () => void;
 }) {
   const [conversationId] = useState(() => crypto.randomUUID()); // memory lives on the server, per id
   const [question, setQuestion] = useState("");
@@ -397,6 +403,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
   const historyPane = useRef<HTMLElement>(null);
   const [folded, setFolded] = useState(false); // the open question of the history, closed by you
   const [closed, setClosed] = useState(false); // you closed the middle column: only a press on a source opens it
+  const [hiddenSteps, setHiddenSteps] = useState<ReadonlySet<number>>(new Set()); // a patient's questions you folded
   const [shownCard, setShownCard] = useState(0); // goes up when you press a PDF source
   const autoRead = useRef(false); // one found file already shows while this run works
   const highlight = useRef<HTMLElement>(null); // the quoted words in the open note
@@ -438,14 +445,15 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
   useLayoutEffect(() => {
     if (warned) newest.current?.scrollIntoView({ block: "start" });
   }, [turns.length, warned]);
+  const forPatient = !!patient;
   useLayoutEffect(() => {
     const box = thread.current;
     const turn = newest.current;
     if (warned || !follow.current || !box || !turn) return;
-    if (box.scrollHeight > box.clientHeight) box.scrollTop = box.scrollHeight;
+    if (box.scrollHeight > box.clientHeight) box.scrollTop = forPatient && latest?.done ? turn.offsetTop - box.offsetTop : box.scrollHeight;
     // only ever downwards: the end still on screen may mean you are reading the steps below it
     else if (turn.getBoundingClientRect().bottom > window.innerHeight) turn.scrollIntoView({ block: "end" });
-  }, [turns.length, latest?.draft, latest?.done, latest?.error, latest?.decision, warned]);
+  }, [turns.length, latest?.draft, latest?.done, latest?.error, latest?.decision, warned, forPatient]);
 
   const [seenAsk, setSeenAsk] = useState(askFor);
   if (askFor !== seenAsk) {
@@ -688,6 +696,58 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
   // No empty middle column: a counted or saved answer has nothing to read.
   const hasRead = desk && !closed && (citations.length > 0 || !!shown.file || !!reading || noteProblem?.turn === shownIndex || opening === shownIndex);
 
+  const pdfCard =
+    quote && isDocumentCitation(quote) ? (
+      <article className="paper">
+        <h3>{quote.title}</h3>
+        <p className="meta">{["PDF", `page ${quote.page}`, quote.section_title].filter(Boolean).join(" · ")}</p>
+        <p>
+          <mark>{quote.quote}</mark>
+        </p>
+        <a href={documentFileUrl(quote.document_id, quote.page, patient ? patientDocuments(patient.id) : undefined)} target="_blank" rel="noopener noreferrer">Open PDF</a>
+      </article>
+    ) : shown?.file?.kind === "pdf" ? (
+      <article className="paper">
+        <h3>{shown.file.title}</h3>
+        <p className="meta">PDF · page {shown.file.page}</p>
+        <p>Found by the search. Open it to read the page.</p>
+        <a href={documentFileUrl(shown.file.document_id, shown.file.page, patient ? patientDocuments(patient.id) : undefined)} target="_blank" rel="noopener noreferrer">Open PDF</a>
+      </article>
+    ) : null;
+
+  // The quoted page once the answer is ready; while the agent works, a page it found. No target: the scroll stays.
+  const target = !desk
+    ? null
+    : quote && isDocumentCitation(quote)
+      ? { documentId: quote.document_id, page: quote.page, quote: quote.quote, key: `${shownIndex}-${shown.shownQuote}-${shownCard}` }
+      : shown.file?.kind === "pdf"
+        ? { documentId: shown.file.document_id, page: shown.file.page, key: `${shownIndex}-${foundKey(shown.file)}-${shownCard}` }
+        : null;
+
+  const recordsColumn = patient && (
+    <aside className="column card pane reading" aria-label="Patient records" ref={panel} tabIndex={-1} key="read">
+      {!records.documents?.length && (
+        <div className="pane-head">
+          <h2>Patient records</h2>
+        </div>
+      )}
+      {records.error ? (
+        <Failed message={records.error} onRetry={records.retry} />
+      ) : !records.documents ? (
+        <p className="side-empty">Loading the documents…</p>
+      ) : !records.documents.length ? (
+        <div className="side-empty">
+          <p>No documents yet.</p>
+          <button type="button" onClick={onAddDocuments}>
+            Add documents
+          </button>
+        </div>
+      ) : (
+        <RecordViewer patientId={patient.id} documents={records.documents} target={target} looking={running} />
+      )}
+    </aside>
+  );
+
   const readColumn = hasRead && (
       <aside className="column card pane reading" aria-label="Sources" ref={panel} tabIndex={-1} key="read">
         <div className="pane-head">
@@ -706,22 +766,8 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
           </button>
         </div>
         <div className="paper-wrap">
-          {quote && isDocumentCitation(quote) ? (
-            <article className="paper">
-              <h3>{quote.title}</h3>
-              <p className="meta">{["PDF", `page ${quote.page}`, quote.section_title].filter(Boolean).join(" · ")}</p>
-              <p>
-                <mark>{quote.quote}</mark>
-              </p>
-              <a href={documentFileUrl(quote.document_id, quote.page, patient ? patientDocuments(patient.id) : undefined)} target="_blank" rel="noopener noreferrer">Open PDF</a>
-            </article>
-          ) : shown.file?.kind === "pdf" ? (
-            <article className="paper">
-              <h3>{shown.file.title}</h3>
-              <p className="meta">PDF · page {shown.file.page}</p>
-              <p>Found by the search. Open it to read the page.</p>
-              <a href={documentFileUrl(shown.file.document_id, shown.file.page, patient ? patientDocuments(patient.id) : undefined)} target="_blank" rel="noopener noreferrer">Open PDF</a>
-            </article>
+          {pdfCard ? (
+            pdfCard
           ) : reading ? (
             <article className="paper note">
               <h3>{reading.note.body_part ? sentenceCase(reading.note.body_part) : "Note"}</h3>
@@ -801,19 +847,50 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
       </p>
 
       {/* One tree before and after the first question, so the ask box keeps the focus. */}
-      <div className={empty ? "start ask-start" : !desk ? "desk alone" : hasRead ? "desk" : "desk no-reading"}>
+      <div className={patient ? "desk split" : empty ? "start ask-start" : !desk ? "desk alone" : hasRead ? "desk" : "desk no-reading"}>
         <div className="column chat" key="chat">
-          <div className={empty ? "chat-start" : "card pane"}>
-            <header className={empty ? "page-head start-head" : "pane-head"}>
+          <div className={empty && !patient ? "chat-start" : "card pane"}>
+            <header className={empty && !patient ? "page-head start-head" : "pane-head"}>
               <h1>
                 {patient ? `Ask about ${patientLabel(patient)}` : "Ask"} <span className="badge">AI agent</span>
               </h1>
-              {empty && <p>{patient ? "Ask about this patient's PDFs." : "Ask about your notes and PDFs, or tell it to save a note."}</p>}
+              {empty && !patient && <p>Ask about your notes and PDFs, or tell it to save a note.</p>}
             </header>
 
             <div className="thread" ref={thread}>
+              {empty && patient && <p className="side-empty">Ask about this patient's PDFs.</p>}
               {turns.map((turn, index) => {
                 const crisis = turn.done?.emergency?.level === "crisis";
+                // A patient's steps sit in the chat, open: above what is being written, under the finished answer.
+                const steps = patient && !crisis && (
+                      <section className="run" aria-label="Agent steps">
+                        <button
+                          type="button"
+                          className="steps-head"
+                          aria-expanded={!hiddenSteps.has(index)}
+                          onClick={() =>
+                            setHiddenSteps((all) => {
+                              const next = new Set(all);
+                              if (!next.delete(index)) next.add(index);
+                              return next;
+                            })
+                          }
+                        >
+                          <span>{turn.done ? "How the agent answered" : turn.error ? "The agent stopped" : "The agent is working"}</span>
+                          {turn.done && <small>{turn.done.seconds.toFixed(1)} s</small>}
+                        </button>
+                        <Fold open={!hiddenSteps.has(index)}>
+                          <Steps
+                            turn={turn}
+                            rows={stepRows(turn, true)}
+                            current={turn.file ? foundKey(turn.file) : turn.shownQuote}
+                            onQuote={(quoteIndex, citation) => showSource(index, quoteIndex, citation)}
+                            onFile={(item) => showFile(index, item)}
+                          />
+                        </Fold>
+                      </section>
+                    
+                );
                 return (
                   <section key={index} className="turn" ref={index === turns.length - 1 ? newest : undefined}>
                     <h2 className="question">
@@ -832,6 +909,8 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
                         <p>{(turn.done?.emergency ?? turn.emergency)!.message}</p>
                       </div>
                     )}
+
+                    {!turn.done && steps}
 
                     {/* The answer as it is written, or as far as it got. Only done.answer has passed the checks. */}
                     {!turn.done && turn.draft && (
@@ -871,6 +950,14 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
                             Search your notes for this
                           </button>
                         )}
+                        {patient && turn.done.answer === NOT_IN_DOCUMENTS && (
+                          <p className="stopped">Try other words, or look through the records.</p>
+                        )}
+                        {patient && turn.done.citations.filter(isDocumentCitation).slice(0, 1).map((citation) => (
+                          <button key="page" type="button" className="secondary see-page" onClick={() => showSource(index, 0, citation)}>
+                            See page {citation.page} in the records
+                          </button>
+                        ))}
                         {turn.done.pending && (
                           <ConfirmCardView
                             card={turn.done.pending.card}
@@ -880,6 +967,8 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
                         )}
                       </div>
                     )}
+
+                    {turn.done && steps}
 
                     {turn.error && (
                       <p className="error" role="alert">
@@ -898,7 +987,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
               })}
             </div>
 
-            <form onSubmit={handleSubmit} className={empty ? "search-row soft-box ask-box" : "search-row soft-box ask-line"}>
+            <form onSubmit={handleSubmit} className={empty && !patient ? "search-row soft-box ask-box" : "search-row soft-box ask-line"}>
               <input
                 ref={input}
                 type="search"
@@ -911,7 +1000,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
             </form>
             <p className="disclaimer">Not a medical professional. Check every answer in its source document.</p>
 
-            {empty && (
+            {(patient ? records.documents?.length !== 0 : empty) && (
               <>
                 <ul className="starters">
                   {(patient ? PATIENT_STARTERS : STARTERS).map((starter) => (
@@ -925,9 +1014,13 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
                         }}
                       >
                         <span className="starter-icon">
-                          <Icon>
-                            <path d={starter.icon} />
-                          </Icon>
+                          {"glyph" in starter ? (
+                            <ClinicIcon name={starter.glyph} />
+                          ) : (
+                            <Icon>
+                              <path d={starter.icon} />
+                            </Icon>
+                          )}
                         </span>
                         <span className="starter-title">{starter.title}</span>
                         <span className="starter-text">{starter.text}</span>
@@ -944,7 +1037,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient }: {
         </div>
 
         {/* In one column the steps come before what is being read; beside each other, after it. */}
-        {desk && (wide ? [readColumn, workColumn] : [workColumn, readColumn])}
+        {patient ? recordsColumn : desk && (wide ? [readColumn, workColumn] : [workColumn, readColumn])}
       </div>
     </main>
   );

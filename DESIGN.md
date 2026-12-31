@@ -120,10 +120,15 @@ Newsreader serif for headings, Figtree for everything read or pressed. The sizes
 
 ## Layout
 
-- A 256px sidebar beside the page; the page is at most 1200px wide.
+- A 256px sidebar beside the page; the page is at most 1200px wide. With a patient picked, the icon menu replaces the sidebar and the page takes the full width.
 - A main column with a 365px side column, which drops below at 1100px.
 - Log in, the invite and the new password are two equal halves: what the app does on sage with the leaf art, then the form in a card. The left half's pieces rise one after another; the form is there at once. At 760px only the form shows.
 - Ask fills the window after the first question: the chat, what is being read (only when there is something; its × closes it until you press a source) and a 360px agent history, each scrolling on its own.
+- A picked patient: the sidebar is a `--width-rail` menu of icons with their words under them, and a `--height-patient-bar` bar holds the patient picker and their details.
+- A picked patient also changes the look: black and white with the soft sage highlight, and IBM Plex Sans for headings and text. Your notes pages keep the colours and fonts above.
+- Ask about a patient has two columns from the start: the chat, with the agent's steps in it, and the patient's records. The records are every PDF page in one scroll, oldest document date first, with the quoted words on `--mark`. A picked patient opens on Ask, the finished answer shows above the steps, and below 1101px a button jumps to the quoted page.
+- Patient files has two columns: adding on the left, where chosen PDFs wait for Start upload, and the saved PDFs on the right.
+- The patient screens use the Phosphor icons in `clinic/ClinicIcon.tsx`; your notes pages keep their own.
 - At 760px the sidebar becomes a menu and rows stack.
 - Spacing is 8, 12, 16 or 24px: 8 inside a pair, 16 between boxes, 24 around a panel's edge and between sections.
 - The page's own padding is `--page-top`, `--page-side` and `--page-bottom`, smaller on a phone.
@@ -149,7 +154,7 @@ Gently rounded: 12px cards and lists, 8px buttons and fields, 6px tags.
 - **Buttons:** solid forest for the one main action of a task, white with an outline for the others; they shrink slightly when pressed.
 - **Button size:** main and other buttons are the same size and shape: 40px high (`--height-button`), 44px on a phone (`--height-tap`). Only colour sets them apart.
 - **Switch:** choosing between two views is not a button; the pale sage flows to the chosen side.
-- **Delete:** red outline, and it asks first.
+- **Delete:** red outline, and it asks first. On Patient files the button is plain, and red shows only in the confirm step.
 - **Fields:** white, outlined, 8px corners.
 - **Cards:** white, hairline border, 12px corners, no shadow.
 - **Tags:** small and soft; pain level tags use the pain colours.

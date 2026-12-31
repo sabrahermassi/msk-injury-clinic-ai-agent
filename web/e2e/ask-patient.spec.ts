@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { answerToday, openAsk } from "./first-page.ts";
+import { pdf } from "./pdf.ts";
 
 // The API is answered here with made-up data: no Python, no database, no model.
 const SARA = `pt_${"a".repeat(24)}`;
@@ -31,6 +32,9 @@ test("a clinician asks about a patient, and changing back starts empty", async (
     route.fulfill({ contentType: "text/event-stream", body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") }),
   );
 
+  await page.route(`**/api/clinic/patients/${SARA}/documents`, (route) => route.fulfill({ json: { documents: [{ id: 3, title: "mri.pdf", doc_date: "2022-06-20", page_count: 2 }] } }));
+  await page.route(`**/api/clinic/patients/${SARA}/documents/3/file`, (route) => route.fulfill({ contentType: "application/pdf", body: pdf(["First page.", QUOTE]) }));
+
   await openAsk(page);
   await page.getByLabel("Patient", { exact: true }).selectOption(SARA);
   await expect(page.getByRole("heading", { name: "Ask about Sara Example, born Feb 3, 1988" })).toBeVisible();
@@ -43,7 +47,13 @@ test("a clinician asks about a patient, and changing back starts empty", async (
 
   await expect(page.locator(".answer").getByText(ANSWER)).toBeVisible();
   await expect(page.getByText("Not a medical professional.").filter({ visible: true })).toBeVisible();
-  await expect(page.getByRole("list", { name: "What the agent did" })).toContainText("Read the documents");
+  // the steps are in the chat, open, with the agent's answer
+  await expect(page.getByRole("region", { name: "Agent steps" }).getByRole("list", { name: "What the agent did" })).toContainText("Read the documents");
+  // the records jump to the quoted page, drawn from the file, with the quote marked on it
+  await expect(page.getByRole("img", { name: "mri.pdf, page 2" })).toBeInViewport();
+  await expect(page.locator(".record-mark")).not.toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Download" })).toHaveAttribute("download", "mri.pdf");
+  await page.getByLabel("More").click();
   await expect(page.getByRole("link", { name: "Open PDF" })).toHaveAttribute("href", `/api/clinic/patients/${SARA}/documents/3/file#page=2`);
 
   await page.route(`**/api/clinic/patients/${SARA}/documents**`, (route) =>
@@ -115,3 +125,24 @@ test("changing from one patient to another starts an empty chat with a new conve
   await ask();
   expect(new Set(conversations).size).toBe(2);
 });
+
+for (const [name, onPage, check] of [
+  ["a quote low on its page is scrolled into view", QUOTE, ".record-mark"],
+  ["a quote that is not on the page is shown above it", "Something else.", ".record-quote"],
+] as const) {
+  test(name, async ({ page }) => {
+    await answerToday(page);
+    await page.route("**/api/auth/me", (route) => route.fulfill({ json: { email: "name@example.com", role: "clinician" } }));
+    await page.route("**/api/clinic/patients", (route) => route.fulfill({ json: { patients: [{ id: SARA, name: "Sara Example", born: "1988-02-03" }] } }));
+    await page.route(`**/api/clinic/patients/${SARA}/agent/stream`, (route) =>
+      route.fulfill({ contentType: "text/event-stream", body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") }),
+    );
+    await page.route(`**/api/clinic/patients/${SARA}/documents`, (route) => route.fulfill({ json: { documents: [{ id: 3, title: "mri.pdf", doc_date: "2022-06-20", page_count: 2 }] } }));
+    await page.route(`**/api/clinic/patients/${SARA}/documents/3/file`, (route) => route.fulfill({ contentType: "application/pdf", body: pdf(["First page.", onPage], 60) }));
+    await openAsk(page);
+    await page.getByLabel("Patient", { exact: true }).selectOption(SARA);
+    await page.getByPlaceholder("Ask a question").filter({ visible: true }).fill("What did the MRI conclude?");
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    await expect(page.locator(check).first()).toBeInViewport();
+  });
+}

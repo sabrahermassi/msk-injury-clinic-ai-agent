@@ -98,6 +98,7 @@ S spoofing (pretending to be someone), T tampering (changing data), R repudiatio
 | B7 PDF file to parser | T | A crafted PDF exploits the parser. | D17 (partly: the check runs in a child process that is killed after 5 s; no network or file-system limit) |
 | B7 | D | A huge or deeply nested PDF uses all memory. | D17 (partly: the size and page caps, a 5 s kill of the child process and, on Linux, its memory cap are built) |
 | B7 | E | An uploaded PDF served back inline (`GET /api/documents/:id/file`) runs a script, or is read as another file type, on the app's own address. | D32 (built; the `sandbox` header is left off) |
+| B7 | E | A patient's uploaded PDF is also read in the browser: the Ask page draws its pages with PDF.js, on the app's own address. | D36 (PDF.js draws pictures only; the policy lets only the app's own scripts run) |
 | B8 GitHub, CI | I | A secret is committed, or printed in a CI log. | D19, D23 |
 | B8 | T | A poisoned dependency runs in CI or on the laptop. | D20 (partly) |
 | B8 | E | A comment triggers the Claude workflow with write rights. | D21 |

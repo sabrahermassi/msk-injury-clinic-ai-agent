@@ -1,7 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import AskPage from "./agent/AskPage";
 import { patientLabel } from "./clinic/api";
+import PatientBar from "./clinic/PatientBar";
 import PatientsPage from "./clinic/PatientsPage";
+import usePatientDocuments from "./clinic/usePatientDocuments";
 import usePatients from "./clinic/usePatients";
 import Failed from "./journal/Failed";
 import type { Note } from "./ask-notes/api";
@@ -13,13 +15,14 @@ import TodayPage from "./journal/TodayPage";
 import DeletePage from "./auth/DeletePage";
 import SettingsPage from "./auth/SettingsPage";
 import Brand from "./Brand";
+import ClinicIcon from "./clinic/ClinicIcon";
 import Icon from "./Icon";
 
 type Page = "today" | "agent" | "new" | "journal" | "summary" | "patients" | "settings" | "delete";
 
 type NavItem = { id: Page; label: string; tag?: string; icon: React.ReactNode };
 
-const CLINIC_PAGES: NavItem[] = [{ id: "patients", label: "Patient files", icon: <FolderIcon /> }];
+const CLINIC_PAGES: NavItem[] = [{ id: "patients", label: "Patient files", icon: <ClinicIcon name="files" /> }];
 
 const PAGES: NavItem[] = [
   { id: "today", label: "Your progress", icon: <GridIcon /> },
@@ -65,16 +68,24 @@ function App({
   const { patients, error: patientsError, retry: retryPatients } = usePatients(isClinician, patientsVisit + askVisit);
   const [patientId, setPatientId] = useState("");
   const patient = patients?.find((found) => found.id === patientId) ?? null; // no longer assigned: no longer chosen
+  const [picked, setPicked] = useState(false); // the picker moves on a pick: focus follows it, not on the first load
+
+  const [filesVersion, setFilesVersion] = useState(0); // goes up when a patient's PDFs change: the bar and records reload
+  const filesChanged = useCallback(() => setFilesVersion((n) => n + 1), []);
+  const [waiting, setWaiting] = useState<Record<string, number>>({}); // chosen files not yet uploaded, by patient
+  const filesWaiting = useCallback((id: string, count: number) => setWaiting((all) => ({ ...all, [id]: count })), []);
+  const records = usePatientDocuments(patient?.id, askVisit + patientsVisit + filesVersion);
 
   // A patient picked shows the patient's pages, "My notes" shows yours. The other side's page is left.
   function pickPatient(id: string) {
     setPatientId(id);
-    if (id && page !== "agent" && page !== "settings" && page !== "delete") go("patients");
+    setPicked(true);
+    if (id && page !== "patients" && page !== "settings" && page !== "delete") go("agent");
     if (!id && page === "patients") go("today");
   }
   if (page === "patients" && patients !== null && !patient) setPage("today"); // no longer assigned
   const items = patient
-    ? [...CLINIC_PAGES, ...PAGES.filter((item) => item.id === "agent").map((item) => ({ ...item, label: "Ask" }))]
+    ? [...CLINIC_PAGES, ...PAGES.filter((item) => item.id === "agent").map((item) => ({ ...item, label: "Ask", icon: <ClinicIcon name="chat-text" /> }))]
     : PAGES;
 
   // Notes deleted on New entry or in Search. Kept here because Search keeps its results while it is hidden.
@@ -119,8 +130,31 @@ function App({
     setMenuOpen(false);
   }
 
+  // In the sidebar for your own notes, in the bar on top for a patient. Focus follows it to the bar.
+  const picker = (
+    <div className="patient-pick">
+      <label>
+        {!patient && "Patient"}
+        {/* For a patient: just the name and an arrow, with the list lying over them, unseen. */}
+        <span className={patient ? "drop patient-name" : "drop"}>
+          {patient && <span aria-hidden="true">{patient.name}</span>}
+          <select autoFocus={picked} aria-label="Patient" value={patient?.id ?? ""} onChange={(event) => pickPatient(event.target.value)}>
+            <option value="">My notes</option>
+            {patients?.map((found) => (
+              <option key={found.id} value={found.id}>
+                {patientLabel(found)}
+              </option>
+            ))}
+          </select>
+        </span>
+      </label>
+      {patientsError && <Failed message={patientsError} onRetry={retryPatients} />}
+      {patients?.length === 0 && <p>No patients are assigned to you yet. Ask your clinic's admin to assign one.</p>}
+    </div>
+  );
+
   return (
-    <div className="app">
+    <div className={patient ? "app clinic" : "app"}>
       <header className="topbar">
         <button
           ref={menuButton}
@@ -138,25 +172,7 @@ function App({
       <aside className={menuOpen ? "sidebar open" : "sidebar"}>
         <Brand />
 
-        {isClinician && (
-          <div className="patient-pick">
-            <label>
-              Patient
-              <span className="drop">
-                <select aria-label="Patient" value={patient?.id ?? ""} onChange={(event) => pickPatient(event.target.value)}>
-                  <option value="">My notes</option>
-                  {patients?.map((found) => (
-                    <option key={found.id} value={found.id}>
-                      {patientLabel(found)}
-                    </option>
-                  ))}
-                </select>
-              </span>
-            </label>
-            {patientsError && <Failed message={patientsError} onRetry={retryPatients} />}
-            {patients?.length === 0 && <p>No patients are assigned to you yet. Ask your clinic's admin to assign one.</p>}
-          </div>
-        )}
+        {isClinician && !patient && picker}
 
         {!patient && (
           <button
@@ -175,10 +191,17 @@ function App({
               key={item.id}
               type="button"
               className="nav-item"
+              title={patient ? item.label : undefined}
               aria-current={page === item.id ? "page" : undefined}
               onClick={() => go(item.id)}
             >
               {item.icon}
+              {item.id === "patients" && !!patient && !!waiting[patient.id] && (
+                <span className="nav-count">
+                  {waiting[patient.id]}
+                  <span className="visually-hidden"> files waiting to be uploaded</span>
+                </span>
+              )}
               <span className="nav-label">
                 {item.label}
                 {item.tag && <span className="badge">{item.tag}</span>}
@@ -191,10 +214,11 @@ function App({
           <button
             type="button"
             className="nav-item"
+            title={patient ? "Settings" : undefined}
             aria-current={page === "settings" || page === "delete" ? "page" : undefined}
             onClick={() => go("settings")}
           >
-            <GearIcon />
+            {patient ? <ClinicIcon name="gear" /> : <GearIcon />}
             <span className="nav-label">Settings</span>
           </button>
           <p>{patient ? "Only assigned staff see a patient's files." : "Your notes are shown only to you."}</p>
@@ -205,6 +229,7 @@ function App({
       {/* The Agent, Search, New entry and Settings stay mounted, only hidden: switching tabs keeps the conversation,
           the search results, a draft note, half-typed PDF corrections and a failed log out's message. */}
       <div className="content">
+        {patient && <PatientBar patient={patient} documents={records.documents} failed={!!records.error} picker={picker} />}
         {page === "today" && (
           <div className="page">
             <TodayPage
@@ -220,6 +245,8 @@ function App({
         <div className="page" hidden={page !== "agent"}>
           <AskPage
             patient={patient}
+            records={records}
+            onAddDocuments={() => go("patients")}
             visible={page === "agent"}
             askFor={askFor}
             onSearch={(text) => {
@@ -235,7 +262,7 @@ function App({
         )}
         {patientsVisit > 0 && (
           <div className="page" hidden={page !== "patients"}>
-            <PatientsPage visit={patientsVisit} patients={patients} patient={patient} />
+            <PatientsPage visit={patientsVisit} patients={patients} patient={patient} onFiles={filesChanged} onWaiting={filesWaiting} />
           </div>
         )}
         <div className="page" hidden={page !== "journal"}>
@@ -278,10 +305,6 @@ function SearchIcon() {
 
 function ClipboardIcon() {
   return <Icon><rect x="6" y="4" width="12" height="17" rx="2" /><path d="M9 4V3h6v1M9 11h6M9 15h6" /></Icon>;
-}
-
-function FolderIcon() {
-  return <Icon><path d="M3 6h6l2 2h10v11H3z" /></Icon>;
 }
 
 function GearIcon() {

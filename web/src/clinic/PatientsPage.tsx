@@ -1,18 +1,18 @@
-import { useCallback, useState } from "react";
-import ListCard from "../ListCard";
-import PageLayout from "../PageLayout";
-import PdfUpload from "../documents/PdfUpload";
+import { useCallback, useEffect, useState } from "react";
+import { UploadStatus } from "../documents/PdfUpload";
 import SavedDocuments from "../documents/SavedDocuments";
-import type { SavedDocument } from "../documents/api";
 import { useUploads } from "../documents/useUploads";
 import { patientDocuments, patientLabel, type Patient } from "./api";
-import PatientRecord from "./PatientRecord";
+import PatientUpload from "./PatientUpload";
+import "./PatientsPage.css";
 
-// Patient files: upload the picked patient's PDFs and see the saved ones. The pick is in the menu.
-export default function PatientsPage({ visit, patients, patient }: {
+// Patient files: add the picked patient's PDFs on the left, see the saved ones on the right. The pick is in the top bar.
+export default function PatientsPage({ visit, patients, patient, onFiles, onWaiting }: {
   visit: number;
   patients: Patient[] | null; // null: not loaded yet
   patient: Patient | null;
+  onFiles: () => void; // the patient's PDFs changed
+  onWaiting: (patientId: string, count: number) => void; // files chosen, not yet uploaded
 }) {
   const chosen = patient?.id ?? "";
   const [picks, setPicks] = useState<Record<string, number>>({}); // by patient picked so far: a pick reloads that list only
@@ -22,46 +22,48 @@ export default function PatientsPage({ visit, patients, patient }: {
     if (chosen) setPicks((all) => ({ ...all, [chosen]: (all[chosen] ?? 0) + 1 }));
   }
 
-  const [lists, setLists] = useState<Record<string, SavedDocument[]>>({}); // each patient's PDFs, for the right column
-  const keep = useCallback((id: string, documents: SavedDocument[]) => setLists((all) => ({ ...all, [id]: documents })), []);
-  const shown = patient && lists[patient.id];
-
   return (
-    <PageLayout
-      title="Patient files"
-      intro="Upload and check one patient's PDFs. A scan without selectable text can't be read."
-      rail={
-        <>
-          <ListCard title="Good to upload" items={["Scan and MRI reports", "Referral and physio letters", "Lab results", "Discharge and surgery notes"]} />
-          {shown && <PatientRecord documents={shown} />}
-        </>
-      }
-    >
+    <main className="files-page">
       {/* One per patient, only hidden on a switch, so an upload stays with the patient it was chosen for.
           A patient no longer on the list is removed, with what was loaded. */}
       {patients
         ?.filter((patient) => patient.id in picks)
         .map((patient) => (
           <div key={patient.id} hidden={patient.id !== chosen}>
-            <PatientFiles patient={patient} reload={visit + picks[patient.id]} onList={keep} />
+            <PatientFiles patient={patient} reload={visit + picks[patient.id]} onFiles={onFiles} onWaiting={onWaiting} />
           </div>
         ))}
-    </PageLayout>
+    </main>
   );
 }
 
-function PatientFiles({ patient, reload, onList }: {
+function PatientFiles({ patient, reload, onFiles, onWaiting }: {
   patient: Patient;
   reload: number;
-  onList: (id: string, documents: SavedDocument[]) => void;
+  onFiles: () => void;
+  onWaiting: (patientId: string, count: number) => void;
 }) {
-  const listed = useCallback((documents: SavedDocument[]) => onList(patient.id, documents), [onList, patient.id]);
   const base = patientDocuments(patient.id);
   const uploads = useUploads(true, base);
+
+  useEffect(() => {
+    if (uploads.finished > 0) onFiles();
+  }, [uploads.finished, onFiles]);
+
+  const waiting = useCallback((count: number) => onWaiting(patient.id, count), [onWaiting, patient.id]);
+
   return (
-    <>
-      <PdfUpload {...uploads} hint={`For ${patientLabel(patient)} · up to 50 MB and 500 pages each`} />
-      <SavedDocuments base={base} title={`Documents for ${patientLabel(patient)}`} uploaded={uploads.finished + reload} onList={listed} />
-    </>
+    <div className="files">
+      <PatientUpload
+        busy={uploads.busy}
+        onCount={waiting}
+        onUpload={(files) => void uploads.uploadAll(files)}
+        hint={`For ${patientLabel(patient)} · up to 50 MB and 500 pages each. A scan without selectable text can't be read.`}
+      />
+      <section className="files-card">
+        <UploadStatus uploads={uploads.uploads} unreachable={uploads.unreachable} />
+        <SavedDocuments base={base} title={`Documents for ${patientLabel(patient)}`} uploaded={uploads.finished + reload} onChanged={onFiles} />
+      </section>
+    </div>
   );
 }

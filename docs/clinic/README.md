@@ -51,7 +51,7 @@ the same `404`. The model never sees or picks the owner: the tools are made for 
 one user today.
 
 **The clinic's web routes** list my patients, and upload, list, edit, delete and open one patient's PDFs, with the
-upload status, and ask about a patient. A clinician picks the patient once, under "Patient" in the menu, for both
+upload status, and ask about a patient. A clinician picks the patient once, under "Patient" in the menu (then in the bar on top), for both
 Patient files and the Ask page; each patient starts an empty chat. With a patient picked the menu shows only those two
 pages; with "My notes" it shows the notes pages.
 
