@@ -252,7 +252,7 @@ test("a PDF is listed under a readable name, and its row opens what was read fro
   await pickFiles(page, "p-a");
   await expect(page.getByRole("heading", { name: "MRI right knee" })).toBeVisible();
   await expect(page.getByText("made-up sprain")).toBeHidden();
-  await page.getByText("1 page", { exact: true }).click();
+  await page.getByRole("listitem").getByText("1 page", { exact: true }).click();
   await expect(page.getByText("made-up sprain")).toBeVisible();
   await expect(page.getByText(saved.title)).toBeVisible();
 });
@@ -311,4 +311,20 @@ test("the keyboard focus follows the PDF window, and Escape closes its menu befo
     await page.keyboard.press(key);
     expect(await inside()).toBe(true);
   }
+});
+
+test("the list's top row counts the files, a long list of regions is cut short, and the bar names the longest PDF", async ({ page }) => {
+  await open(page, "clinician");
+  const file = { doc_date: "2024-01-05", doctor: null, status: "ready", created_at: "2024-01-05T00:00:00Z" };
+  const documents = [
+    { ...file, id: 1, title: "a.pdf", page_count: 1, body_part: "hip, knee, neck, ankle, wrist" },
+  ];
+  await page.route("**/api/clinic/patients/p-a/documents", (route) => route.fulfill({ json: { documents } }));
+  await pick(page, "p-a");
+  await page.getByRole("button", { name: "Patient files" }).click();
+  await expect(page.locator(".list-count")).toHaveText("1");
+  await expect(page.locator(".patient-bar")).toContainText("Longest PDF1 page");
+  await expect(page.locator(".doc-row .region")).toHaveText(["hip", "knee", "neck", "+2"]);
+  await page.getByRole("button", { name: "More about A" }).click();
+  await expect(page.getByRole("button", { name: "More about A" })).toHaveAttribute("aria-expanded", "true");
 });

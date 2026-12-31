@@ -668,10 +668,6 @@ textarea {
     animation: fade-in var(--time-open) var(--ease-calm);
   }
 
-  .files > .fold {
-    transition: grid-template-rows var(--time-open) var(--ease-calm), opacity var(--time-open) var(--ease-calm),
-      margin var(--time-open) var(--ease-calm);
-  }
 }
 
 /* What opens in place (Fold.tsx): the room for it grows and shrinks, so nothing around it jumps. */

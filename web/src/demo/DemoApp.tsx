@@ -5,7 +5,7 @@ import Brand from "../Brand";
 import ClinicIcon from "../clinic/ClinicIcon";
 import DocumentRow, { DocumentHeading } from "../clinic/DocumentRow";
 import FilesSplit from "../clinic/FilesSplit";
-import YearFilter from "../clinic/YearFilter";
+import ListHead from "../clinic/ListHead";
 import { yearOf } from "../clinic/yearOf";
 import MenuToggle from "../clinic/MenuToggle";
 import "../clinic/PatientsPage.css";
@@ -21,9 +21,9 @@ const DOCTOR = { name: "Dr. Ellis Grey", role: "Sports doctor", initials: "EG" }
 
 // What each made-up patient is there to show, by name and birth date.
 const ABOUT: Record<string, string | undefined> = {
+  "Yuki Tanaka|1979-05-27": "One physiotherapy record runs to 485 pages. It shows whether the agent finds one line deep inside it.",
   "Sara Sample|1994-08-12": "Years of records, with back pain that comes back. It shows whether the agent keeps dates and unconfirmed findings right.",
   "David Berg|1983-04-18": "A shoulder injury with a second operation. It shows whether the agent finds causes and the latest result.",
-  "Jonas Berg|1979-05-27": "Another patient in the clinic has the same name. It shows that their records never mix.",
   "Maya Thornfield|1994-04-09": "Ten years of records in 100 PDFs. It shows whether the agent finds one fact in a long history.",
 };
 
@@ -141,7 +141,7 @@ export default function DemoApp() {
             patient={patient}
             records={records}
             onAddDocuments={() => {}}
-            welcome={{ about: ABOUT[`${patient.name}|${patient.born}`], onFiles: () => setPage("patients") }}
+            welcome={{ about: ABOUT[`${patient.name}|${patient.born}`] }}
           />
         </div>
         {page === "patients" && (
@@ -150,8 +150,7 @@ export default function DemoApp() {
               <FilesSplit key={patient.id} patientId={patient.id} documents={records.documents}>
                 <div className="files">
                   <section className="files-card">
-                    <h2>Documents</h2>
-                    <YearFilter documents={records.documents ?? []} value={year} onChange={(year) => setPicked({ patient: patient.id, year })} />
+                    <ListHead title="Documents" documents={records.documents} year={year} onYear={(year) => setPicked({ patient: patient.id, year })} />
                     <DocumentHeading />
                     <ul className="doc-list">
                       {records.documents?.map((document) => (

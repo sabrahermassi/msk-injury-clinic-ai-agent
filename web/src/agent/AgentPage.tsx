@@ -8,7 +8,7 @@ import RecordViewer from "../clinic/RecordViewer";
 import Elapsed from "./Elapsed";
 import { patientDocuments, type Patient } from "../clinic/api";
 import { DEMO_QUESTIONS } from "../clinic/demoQuestions";
-import { AgentTag, FilesCard, QuestionCard } from "../demo/AskCard";
+import { AgentTag, QuestionCard } from "../demo/AskCard";
 import { RECORDED } from "../demo/mode";
 import { sentenceCase } from "../journal/words";
 import { messageFor } from "../server-message";
@@ -388,7 +388,7 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
   patient: Patient | null; // null: your own journal
   records: { documents: SavedDocument[] | null; error: string; retry: () => void }; // the patient's PDFs
   onAddDocuments: () => void;
-  welcome?: { about?: string; onFiles: () => void }; // the demo's first screen: what this patient tests, and the files
+  welcome?: { about?: string }; // the demo's first screen: what this patient tests
 }) {
   const [conversationId] = useState(() => crypto.randomUUID()); // memory lives on the server, per id
   const [question, setQuestion] = useState("");
@@ -936,13 +936,6 @@ export default function AgentPage({ visible, askFor, onSearch, patient, records,
                           </button>
                         </li>
                       ))}
-                      {fresh && welcome && (
-                        <li>
-                          <button type="button" className="secondary" onClick={welcome.onFiles}>
-                            <FilesCard count={records.documents?.length} />
-                          </button>
-                        </li>
-                      )}
                     </ul>
                   </>
                 ) : (

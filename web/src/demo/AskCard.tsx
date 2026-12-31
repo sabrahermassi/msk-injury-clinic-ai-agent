@@ -5,10 +5,18 @@ const ICONS = {
   pulse: "M3 12h4l3-7 4 14 3-7h4",
   history: "M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4M12 8v4l3 2",
   pill: "M10.5 4.5a4.5 4.5 0 0 1 6.4 6.4l-6 6a4.5 4.5 0 0 1-6.4-6.4zM8 8l6 6",
-  files: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
 };
 
 const CARDS: Record<string, [string, keyof typeof ICONS] | undefined> = {
+  "What colour was the kinesiology tape?": ["Kinesiology tape", "history"],
+  "At which handle position was grip strength tested?": ["Grip test", "pulse"],
+  "What treatment was given at the session on 10 April 2018?": ["One session", "history"],
+  "What was the plan after the session on 12 November 2019?": ["Session plan", "history"],
+  "What did the left elbow scan show?": ["Elbow scan", "scan"],
+  "Which colour of tape was applied to the right elbow?": ["Right elbow", "drop"],
+  "Which cortisone injection made no difference?": ["Cortisone", "pill"],
+  "What was done at the operation?": ["The operations", "history"],
+  "Which of the 2025 procedures were done under local anaesthetic with sedation?": ["2025 procedures", "pill"],
   "What was Sara's HbA1c?": ["HbA1c result", "drop"],
   "What did the lumbar MRI conclude?": ["Lumbar MRI", "scan"],
   "Was sciatic nerve irritation confirmed?": ["Sciatic nerve", "pulse"],
@@ -19,11 +27,6 @@ const CARDS: Record<string, [string, keyof typeof ICONS] | undefined> = {
   "Why was a second operation needed?": ["Second operation", "history"],
   "How did David Berg hurt the shoulder?": ["The injury", "pulse"],
   "What does the latest scan of the right shoulder show?": ["Latest scan", "scan"],
-  "What was the pain score on 2 March 2022?": ["Pain score", "pulse"],
-  "What made the pain flare in December 2022?": ["Pain flare", "history"],
-  "Did the sports massage on 25 May 2022 help?": ["Sports massage", "history"],
-  "What was the straight leg raise on 10 August 2022?": ["Straight leg raise", "pulse"],
-  "What graft was used in Jonas Berg's knee reconstruction?": ["Knee graft", "scan"],
   "When did Maya have a hip replacement?": ["Hip replacement", "history"],
   "Why did the first hip arthroscopy not last?": ["Hip arthroscopy", "scan"],
   "How did the left hip socket angle change over the years?": ["Hip socket angle", "scan"],
@@ -34,9 +37,8 @@ const CARDS: Record<string, [string, keyof typeof ICONS] | undefined> = {
 // The documents hold no answer to these: they are there to show that the agent does not guess.
 const TRAPS = new Set([
   "What was Sara's HbA1c?",
-  "What was the pain score on 2 March 2022?",
-  "What graft was used in Jonas Berg's knee reconstruction?",
   "When did Maya have a hip replacement?",
+  "Which colour of tape was applied to the right elbow?",
 ]);
 
 function Face({ icon, title, text, note }: { icon: keyof typeof ICONS; title: string; text: string; note?: string }) {
@@ -59,10 +61,6 @@ function Face({ icon, title, text, note }: { icon: keyof typeof ICONS; title: st
 export function QuestionCard({ question }: { question: string }) {
   const [title, icon] = CARDS[question] ?? ["Question", "pulse"];
   return <Face icon={icon} title={title} text={question} note={TRAPS.has(question) ? "Not in the records: will it guess?" : undefined} />;
-}
-
-export function FilesCard({ count }: { count: number | undefined }) {
-  return <Face icon="files" title="Patient files" text={count === undefined ? "Browse the documents" : `Browse all ${count} documents`} />;
 }
 
 export function AgentTag() {

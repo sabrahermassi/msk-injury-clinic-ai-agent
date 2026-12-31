@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import YearFilter from "../clinic/YearFilter";
+import ListHead from "../clinic/ListHead";
 import { yearOf } from "../clinic/yearOf";
 import Failed from "../journal/Failed";
 import DocumentCard from "./DocumentCard";
@@ -17,6 +17,8 @@ export default function SavedDocuments({
   Item = DocumentCard,
   heading,
   byYear = false,
+  action,
+  under,
 }: {
   uploaded: number;
   onChanged?: () => void;
@@ -26,6 +28,8 @@ export default function SavedDocuments({
   Item?: typeof DocumentCard; // how one PDF is shown
   heading?: ReactNode; // over the list, when there is one
   byYear?: boolean; // a drop-down that narrows the list to one year
+  action?: ReactNode; // a button beside the year, only with byYear
+  under?: ReactNode; // between that row and the list, only with byYear
 }) {
   const [documents, setDocuments] = useState<SavedDocument[] | null>(null);
   const [error, setError] = useState("");
@@ -62,7 +66,14 @@ export default function SavedDocuments({
 
   return (
     <>
-      <h2 className="section-title">{title}</h2>
+      {byYear ? (
+        <ListHead title={title} documents={documents} year={year} onYear={setYear}>
+          {action}
+        </ListHead>
+      ) : (
+        <h2 className="section-title">{title}</h2>
+      )}
+      {under}
       {error && (
         <Failed
           message={error}
@@ -76,7 +87,6 @@ export default function SavedDocuments({
       {documents !== null && documents.length === 0 && <p className="empty">No documents yet.</p>}
       {documents !== null && documents.length > 0 && (
         <>
-          {byYear && <YearFilter documents={documents} value={year} onChange={setYear} />}
           {heading}
           <ul className="doc-list">
             {documents.map((document) => (

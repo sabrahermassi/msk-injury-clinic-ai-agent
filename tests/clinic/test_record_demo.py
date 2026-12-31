@@ -13,7 +13,7 @@ def test_every_demo_question_list_belongs_to_a_made_up_patient() -> None:
     made_up = set(record_demo.recorded_patients())
     assert len(wanted) == 4
     assert set(wanted) <= made_up
-    assert all(len(questions) == 5 for questions in wanted.values())
+    assert all(len(questions) == 6 for questions in wanted.values())
 
 
 def test_every_demo_question_has_a_card() -> None:

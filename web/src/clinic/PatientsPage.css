@@ -1,28 +1,7 @@
 /* Patient files: the saved PDFs as a table, adding behind a button. Only variables from index.css. */
 .files-page {
   max-width: none;
-  padding: 16px;
-}
-
-.files {
-  display: grid;
-  gap: 16px;
-}
-
-/* Closed, it takes its gap with it. */
-.files > .fold {
-  margin-bottom: 0;
-}
-
-.files > .fold.closing {
-  margin-bottom: -16px;
-}
-
-.files-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
+  padding: 0 16px 16px;
 }
 
 .files-card {
@@ -129,7 +108,7 @@
 .doc-columns,
 .doc-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 168px;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 128px;
   align-items: center;
   gap: 12px;
   padding: 12px;
@@ -296,5 +275,77 @@
 @media (max-width: 760px) {
   .staged li button {
     height: var(--height-tap);
+  }
+}
+
+/* The patient band and the list are one sheet. */
+.clinic .patient-bar.large {
+  margin-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.files > .files-card {
+  border-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.list-head h2 {
+  margin: 0;
+}
+
+.list-count,
+.region {
+  padding: 2px 8px;
+  border-radius: var(--radius-tag);
+  background: var(--sage);
+  font-size: var(--text-small);
+}
+
+.list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.list-tools .year-filter {
+  margin: 0;
+}
+
+/* The upload box sits inside the list's card, not as a card of its own. */
+.clinic .files-card .files-card {
+  padding: 0 0 16px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.regions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.doc-row .doc-actions > .more {
+  width: var(--height-button);
+  padding: 0;
+}
+
+@media (min-width: 1101px) {
+  .files-viewer {
+    margin-top: 16px;
   }
 }

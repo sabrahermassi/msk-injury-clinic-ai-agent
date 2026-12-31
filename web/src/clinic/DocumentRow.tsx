@@ -35,6 +35,7 @@ export default function DocumentRow({
   const [saving, setSaving] = useState(false);
   const name = readableName(document.title);
   const view = use(ViewDocument);
+  const regions = (document.body_part ?? "").split(",").map((region) => region.trim()).filter(Boolean);
 
   function toggle(event: MouseEvent) {
     if (!(event.target as Element).closest("a, button")) setOpen(!open);
@@ -49,13 +50,21 @@ export default function DocumentRow({
         </div>
         <span>{document.doc_date ? shortDate(document.doc_date) : "No date"}</span>
         <span>{document.doctor ?? "—"}</span>
-        <span>{document.body_part ?? "—"}</span>
+        <span className="regions" title={regions.length > 3 ? regions.join(", ") : undefined}>
+          {regions.length === 0 && "—"}
+          {regions.slice(0, 3).map((region, index) => (
+            <span key={index} className="region">
+              {region}
+            </span>
+          ))}
+          {regions.length > 3 && <span className="region">+{regions.length - 3}</span>}
+        </span>
         <div className="doc-actions">
           <button type="button" className="secondary" aria-label={`View ${name}`} onClick={(event) => view(document.id, event.currentTarget)}>
             View
           </button>
-          <button type="button" className="secondary" aria-label={`More about ${name}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-            More
+          <button type="button" className="secondary more" aria-label={`More about ${name}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+            ⋮
           </button>
         </div>
       </div>

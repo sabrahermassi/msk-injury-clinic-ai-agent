@@ -10,6 +10,11 @@ function age(born: string): number {
   return today.getFullYear() - year - (had ? 0 : 1);
 }
 
+function longest(documents: SavedDocument[]): string {
+  const most = documents.reduce((top, document) => Math.max(top, document.page_count), 0);
+  return most ? `${most} ${most === 1 ? "page" : "pages"}` : "—";
+}
+
 function lastDate(documents: SavedDocument[]): string {
   const newest = documents.map((document) => document.doc_date ?? "").sort((a, b) => a.localeCompare(b)).at(-1);
   return newest ? shortDate(newest) : "No date";
@@ -28,6 +33,7 @@ export default function PatientBar({ patient, documents, failed, picker, large =
     ["Born", patient.born ? shortDate(patient.born) : "not recorded"],
     ["Documents", documents?.length],
     ["Pages", documents?.reduce((sum, document) => sum + document.page_count, 0)],
+    ["Longest PDF", documents && longest(documents)],
     ...(large ? [["Last record", documents && lastDate(documents)] as const] : []),
   ] as const;
   return (

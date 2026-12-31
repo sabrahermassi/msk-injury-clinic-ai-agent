@@ -53,7 +53,7 @@ one user today.
 **The clinic's web routes** list my patients, and upload, list, edit, delete and open one patient's PDFs, with the
 upload status, and ask about a patient. A clinician picks the patient once, under "Patient" in the menu (then in the bar on top), for both
 Patient files and the Ask page; each patient starts an empty chat. With a patient picked the menu shows only those two
-pages; with "My notes" it shows the notes pages. The four demo patients have five ready-made questions under "Quick questions"
+pages; with "My notes" it shows the notes pages. The four demo patients have six ready-made questions under "Quick questions"
 at the top of the chat (a drop-down after the first one), taken from the eval question files and sent when pressed; other
 patients get three general ones.
 
@@ -318,12 +318,13 @@ answer to each of the three general ready-made questions, says it covers only th
 ## Static demo
 
 A page for recruiters with no log in, server or model: `cd web && npm run build:demo` writes it to `web/dist-demo/`
-(`npm run demo` serves it while editing). It opens on the agent with a made-up doctor, four made-up patients and five
+(`npm run demo` serves it while editing). It opens on the agent with a made-up doctor, four made-up patients and six
 questions each. A pressed question replays the recorded events at the pace they were recorded, and opens the PDFs
 beside the chat. The page says the answers were recorded. "Patient files" lists the
 patient's PDFs to view. The ask box is shown switched off. Uploading, editing and every other page are left out.
 
-Record again with `uv run --env-file .env.eval python -m app.clinic.record_demo`. It runs the real agent and writes
+Record again with `uv run --env-file .env.eval python -m app.clinic.record_demo`. Yuki's long record must be loaded first:
+build it with `eval/clinic/make_scale_pdfs.py`, then `load_fake` and the worker. It runs the real agent and writes
 the answers and the PDFs to `web/demo-public/`, and removes PDFs left there by an earlier run.
 
 ## Treatment timeline

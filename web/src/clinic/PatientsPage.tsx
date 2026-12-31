@@ -63,27 +63,6 @@ function PatientFiles({ patient, reload, onFiles, onWaiting }: {
   return (
     <FilesSplit patientId={patient.id} documents={documents}>
       <div className="files">
-        <div className="files-actions">
-          <button type="button" className="secondary" aria-expanded={open} disabled={uploads.busy} onClick={() => setAdding(!open)}>
-            Add PDFs
-          </button>
-        </div>
-        {/* Only hidden, so files chosen and not yet uploaded are kept. */}
-        <div className={open ? "fold" : "fold closing"} inert={!open}>
-          <div>
-            <PatientUpload
-              busy={uploads.busy}
-              onCount={waiting}
-              onUpload={(files) => {
-                setAdding(true); // the results stay until the panel is closed
-                void uploads.uploadAll(files);
-              }}
-              hint="PDF with selectable text · up to 50 MB and 500 pages"
-            >
-              <UploadStatus uploads={uploads.uploads} unreachable={uploads.unreachable} />
-            </PatientUpload>
-          </div>
-        </div>
         <section className="files-card">
           <SavedDocuments
             base={base}
@@ -94,6 +73,31 @@ function PatientFiles({ patient, reload, onFiles, onWaiting }: {
             onChanged={onFiles}
             onList={setDocuments}
             byYear
+            action={
+              <button type="button" className="secondary" aria-expanded={open} disabled={uploads.busy} onClick={() => setAdding(!open)}>
+                Add PDFs
+              </button>
+            }
+            under={
+              <>
+                {/* Only hidden, so files chosen and not yet uploaded are kept. */}
+                <div className={open ? "fold" : "fold closing"} inert={!open}>
+                  <div>
+                    <PatientUpload
+                      busy={uploads.busy}
+                      onCount={waiting}
+                      onUpload={(files) => {
+                        setAdding(true); // the results stay until the panel is closed
+                        void uploads.uploadAll(files);
+                      }}
+                      hint="PDF with selectable text · up to 50 MB and 500 pages"
+                    >
+                      <UploadStatus uploads={uploads.uploads} unreachable={uploads.unreachable} />
+                    </PatientUpload>
+                  </div>
+                </div>
+              </>
+            }
           />
         </section>
       </div>

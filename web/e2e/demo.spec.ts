@@ -42,7 +42,6 @@ test("the demo opens on the questions, replays an answer and never calls a serve
   await expect(page.getByRole("heading", { name: /^Ask about Sara Sample/ })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Patient records" })).toHaveCount(0);
   await expect(page.getByRole("searchbox")).toBeDisabled(); // shown, but the answers are recorded
-  await expect(page.getByRole("button", { name: /Patient files Browse all 1 documents/ })).toBeVisible();
   await page.getByRole("button", { name: QUESTION }).click();
   await expect(page.locator(".answer").getByText("Mild disc bulges.")).toBeVisible();
   await expect(page.getByRole("img", { name: "mri.pdf, page 1" })).toBeVisible();
