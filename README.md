@@ -6,7 +6,7 @@ An AI agent for clinicians. Pick a patient, ask about their medical PDFs, and ge
 
 | Demo | Link |
 | --- | --- |
-| Clinic app, with made-up patients | Coming soon |
+| Clinic app, with synthetic patients | [Watch the MSK Query AI demo](docs/demo/MSK%20QUERY%20AI%20demo.mp4)
 | Search comparison page | Coming soon (runs locally: `uv run streamlit run app/rag_evals/ui.py`) |
 
 ## Why you can trust an answer
